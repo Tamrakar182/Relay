@@ -1,0 +1,190 @@
+package com.tamrakar.relay.cli
+
+import com.tamrakar.relay.ConnectionState
+import com.tamrakar.relay.Device
+import com.tamrakar.relay.FileStore
+import com.tamrakar.relay.Relay
+import com.tamrakar.relay.RelayException
+import com.tamrakar.relay.direct.direct
+import com.tamrakar.relay.messaging.Messaging
+import com.tamrakar.relay.messaging.messaging
+import com.tamrakar.relay.messaging.send
+import com.tamrakar.relay.messaging.subscribe
+import com.tamrakar.relay.transfer.FolderDestination
+import com.tamrakar.relay.transfer.Transfers
+import com.tamrakar.relay.transfer.asSources
+import com.tamrakar.relay.transfer.transfers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.RandomAccessFile
+import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.minutes
+
+private const val USAGE = """Usage: relay [options] <command>
+
+  invite                        Print an invitation and wait for a device to use it
+  accept <code>                 Pair with the device that made the invitation
+  devices                       List paired devices
+  remove <device>               Unpair a device
+  send <device> <path>...       Send files and folders
+  message <device> <text>       Send a text message
+  receive <folder> [--invite]   Accept files and messages until stopped
+
+A device is its name or the start of its ID. Devices paired here may send
+files and messages, which are only accepted while `receive` runs.
+
+Options:
+  --lan-only        Don't use Tailcat to find devices on other networks
+  --tailcat-only    Don't use the local network
+  --trace <file>    Save a diagnostic trace, without names or contents, at the end
+
+RELAY_HOME sets where the identity is kept (default ~/.relay)."""
+
+private class UsageException(message: String) : Exception(message)
+
+fun main(args: Array<String>) {
+    val code = try {
+        runBlocking { run(args.toMutableList()) }
+        0
+    } catch (e: UsageException) {
+        System.err.println("${e.message}\n\n$USAGE")
+        2
+    } catch (e: RelayException) {
+        System.err.println("relay: ${e.message}")
+        1
+    }
+    exitProcess(code)
+}
+
+private fun MutableList<String>.option(name: String): String? {
+    val i = indexOf(name)
+    if (i < 0) return null
+    removeAt(i)
+    return if (i < size) removeAt(i) else throw UsageException("$name needs a value")
+}
+
+private suspend fun run(args: MutableList<String>) {
+    val trace = args.option("--trace")
+    val lanOnly = args.remove("--lan-only")
+    val tailcatOnly = args.remove("--tailcat-only")
+    val invite = args.remove("--invite")
+    if (lanOnly && tailcatOnly) throw UsageException("choose one of --lan-only and --tailcat-only")
+    val command = args.removeFirstOrNull() ?: throw UsageException("no command given")
+    if (command in listOf("help", "--help", "-h")) return println(USAGE)
+    val wanted = when (command) {
+        "invite", "devices" -> 0..0
+        "accept", "remove", "receive" -> 1..1
+        "send" -> 2..Int.MAX_VALUE
+        "message" -> 2..2
+        else -> throw UsageException("unknown command: $command")
+    }
+    if (args.size !in wanted) throw UsageException("wrong number of arguments for $command")
+
+    val home = File(System.getenv("RELAY_HOME") ?: "${System.getProperty("user.home")}/.relay").apply { mkdirs() }
+    // Two processes with one identity would take each other's connections.
+    val lock = RandomAccessFile(File(home, ".lock"), "rw").channel
+    if (lock.tryLock() == null) throw UsageException("relay is already running with $home")
+
+    val relay = Relay.create {
+        namespace = "com.tamrakar.relay.app"
+        store = FileStore(home)
+        defaultPermissions = setOf(Messaging.SEND, Transfers.SEND)
+        approvePairing = { println("${it.name} is pairing. Code on both devices: ${it.verificationCode}"); true }
+        direct {
+            if (!tailcatOnly) lan()
+            if (!lanOnly) tailcat()
+        }
+    }
+    val finish = {
+        runBlocking { relay.stop() }
+        trace?.let { File(it).writeText(relay.diagnostics.export()) }
+    }
+    val hook = Thread { finish() }
+    Runtime.getRuntime().addShutdownHook(hook)
+    relay.start()
+    try {
+        kotlinx.coroutines.coroutineScope { execute(relay, command, args, invite) }
+    } finally {
+        Runtime.getRuntime().removeShutdownHook(hook)
+        finish()
+    }
+}
+
+private suspend fun CoroutineScope.execute(relay: Relay, command: String, args: List<String>, invite: Boolean) {
+    when (command) {
+        "invite" -> {
+            val before = relay.devices.value.map { it.id }.toSet()
+            printInvitation(relay)
+            val d = withTimeoutOrNull(5.minutes) { relay.devices.first { l -> l.any { it.id !in before } } }
+                ?: throw UsageException("nobody used the invitation in time")
+            println("Paired with ${d.first { it.id !in before }.name}.")
+        }
+        "accept" -> relay.pairing.accept(args[0]).let { println("Paired with ${it.name}. Code on both devices: ${it.verificationCode}") }
+        "devices" -> relay.devices.value.forEach { println("${it.id.short}  ${it.platform}  ${it.name}") }
+        "remove" -> relay.find(args[0]).let { relay.remove(it.id); println("Removed ${it.name}.") }
+        "message" -> {
+            val r = relay.send(relay.find(args[0]).id, "text", args[1])
+            println("Delivered in ${r.took.inWholeMilliseconds} ms.")
+        }
+        "send" -> {
+            val device = relay.find(args[0])
+            val files = args.drop(1).map(::File)
+            files.firstOrNull { !it.exists() }?.let { throw UsageException("no such file: $it") }
+            val t = relay.transfers.send(device.id, files.flatMap { it.asSources() })
+            val shown = launch {
+                t.status.map { s ->
+                    if (s.phase.name == "Active") "${s.bytesDone * 20 / maxOf(1, s.bytesTotal) * 5}%" else "${s.phase}${s.error?.let { ": ${it.message}" }.orEmpty()}"
+                }.distinctUntilChanged().collect(::println)
+            }
+            t.await()
+            shown.cancel()
+            val s = t.status.value
+            println("Sent ${s.filesDone} file(s), ${s.bytesTotal} bytes.")
+        }
+        "receive" -> {
+            relay.transfers.receiveInto(FolderDestination(File(args[0]))) { true }
+            launch { relay.subscribe<String>("text").collect { m -> println("message from ${m.from.short}: ${m.payload}") } }
+            launch {
+                val seen = mutableSetOf<String>()
+                relay.transfers.all.collect { l ->
+                    for (t in l) if (seen.add("${t.device}/${t.id}")) launch {
+                        try {
+                            t.await()
+                            t.savedTo.value.forEach { println("received $it") }
+                        } catch (e: RelayException) {
+                            println("transfer failed: ${e.message}")
+                        }
+                    }
+                }
+            }
+            launch {
+                relay.devices.map { l -> l.map(::describe) }.distinctUntilChanged().collect { l -> l.forEach(::println) }
+            }
+            if (invite) printInvitation(relay)
+            println("Receiving into ${args[0]}. Press Ctrl+C to stop.")
+            awaitCancellation()
+        }
+    }
+}
+
+private fun describe(d: Device): String {
+    val p = d.path?.takeIf { d.state == ConnectionState.Connected } ?: return "${d.name}: ${d.state}"
+    return "${d.name}: ${d.state}, ${p.kind} through ${p.networkInterface}, found by ${p.coordination}"
+}
+
+private suspend fun printInvitation(relay: Relay) {
+    println("Anyone with this code can pair once in the next 5 minutes:\n${relay.pairing.createInvite().code}")
+}
+
+private fun Relay.find(text: String): Device {
+    val all = devices.value
+    val hits = all.filter { it.name.equals(text, true) }.ifEmpty { all.filter { it.id.value.startsWith(text.lowercase()) } }
+    return hits.singleOrNull() ?: throw UsageException(if (hits.isEmpty()) "no paired device matches $text" else "$text matches several devices")
+}
