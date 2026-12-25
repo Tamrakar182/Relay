@@ -3,10 +3,13 @@ package com.tamrakar.relay
 import com.tamrakar.relay.protocol.FrameType
 import com.tamrakar.relay.protocol.Empty
 import com.tamrakar.relay.protocol.Hello
+import kotlinx.coroutines.async
+import com.tamrakar.relay.protocol.PairNonce
 import com.tamrakar.relay.protocol.Hints
 import com.tamrakar.relay.protocol.PROTOCOL_VERSION
 import com.tamrakar.relay.protocol.PairRequest
 import com.tamrakar.relay.protocol.PairResponse
+import com.tamrakar.relay.protocol.Services
 import com.tamrakar.relay.protocol.StreamOpen
 import com.tamrakar.relay.protocol.Wire
 import com.tamrakar.relay.protocol.WireError
@@ -27,6 +30,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
@@ -51,6 +56,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
+import kotlin.concurrent.Volatile
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -105,7 +111,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
         val error: RelayError? = null,
     )
 
-    internal class Running(val scope: CoroutineScope, val active: ActiveTransport)
+    internal class Running(val scope: CoroutineScope, val active: ActiveTransport, val trusted: StateFlow<Set<DeviceId>>)
 
     private class Service(val name: String, val permission: Permission?, val handler: suspend (IncomingStream) -> Unit)
 
@@ -180,14 +186,17 @@ public class Relay private constructor(internal val config: RelayConfig) {
                         override val scope = scope
                         override val store = config.store
                         override val trusted = trusted
-                        override val pairing = this@Relay.pairing.isOpen
+                        override val pairing = this@Relay.pairing.strangers
                         override fun onIncoming(link: Link) {
                             scope.launch { welcome(link) }
                         }
                     },
                 )
                 seed.fill(0)
-                current.value = Running(scope, active)
+                startLock.withLockBlocking {
+                    current.value = Running(scope, active, trusted)
+                    for (work in onStart) scope.launch { work() }
+                }
             }
         } catch (e: Throwable) {
             scope.cancel()
@@ -239,6 +248,18 @@ public class Relay private constructor(internal val config: RelayConfig) {
     }
 
     private val extensionLock = BlockingLock()
+    private val startLock = BlockingLock()
+    private val onStart = mutableListOf<suspend () -> Unit>()
+
+    /**
+     * Runs [work] now if Relay is running, and again each time it starts. It's
+     * cancelled when Relay stops. For SDK modules.
+     */
+    public fun whileRunning(work: suspend () -> Unit): Unit = startLock.withLockBlocking {
+        onStart += work
+        current.value?.scope?.launch { work() }
+        Unit
+    }
 
     /** Opens a stream to a service on a paired device, connecting first if needed. */
     public suspend fun openStream(device: DeviceId, service: String, trace: TraceContext = TraceContext.create()): RelayStream {
@@ -256,16 +277,38 @@ public class Relay private constructor(internal val config: RelayConfig) {
     /** Checks the other side's verdict before the first read, which saves a round trip. */
     private class ConfirmedStream(private val raw: RelayStream) : RelayStream by raw {
         private val lock = Mutex()
-        private var confirmed = false
+        @Volatile private var confirmed = false
+        private var refusal: RelayException? = null
+
+        private suspend fun confirm() {
+            if (confirmed) return
+            lock.withLock {
+                refusal?.let { throw RelayException(it.error, cause = it) }
+                if (confirmed) return
+                try {
+                    raw.expect<Empty>(FrameType.STREAM_ACCEPT)
+                } catch (e: RelayException) {
+                    refusal = e
+                    throw e
+                }
+                confirmed = true
+            }
+        }
 
         override suspend fun read(into: ByteArray, offset: Int, length: Int): Int {
-            if (!confirmed) {
-                lock.withLock {
-                    if (!confirmed) raw.expect<Empty>(FrameType.STREAM_ACCEPT)
-                    confirmed = true
-                }
-            }
+            confirm()
             return raw.read(into, offset, length)
+        }
+
+        // A device that refuses hangs up, perhaps while this side is still
+        // writing. Its reason is there to be read, and says more than the failure.
+        override suspend fun write(from: ByteArray, offset: Int, length: Int) {
+            try {
+                raw.write(from, offset, length)
+            } catch (e: RelayException) {
+                if (e.error == RelayError.ConnectionLost) confirm()
+                throw e
+            }
         }
     }
 
@@ -317,7 +360,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
 
     private fun hello(peer: DeviceId) = Hello(
         PROTOCOL_VERSION, PROTOCOL_VERSION, config.deviceName, config.platform.name, config.namespace,
-        services.value.keys.toList(), paired = peer in peers.value,
+        services.value.keys.toList(), paired = peer in peers.value, visible = pairing.isVisible,
     )
 
     private fun check(h: Hello) {
@@ -390,6 +433,18 @@ public class Relay private constructor(internal val config: RelayConfig) {
             withTimeoutOrNull(2.seconds) { link.accept() }
             throw RelayException(error)
         }
+        if (request.commitment.isNotEmpty()) {
+            pairing.asking { approve ->
+                val nonce = secureRandomBytes(NONCE)
+                control.send(FrameType.PAIR_NONCE, PairNonce(nonce))
+                val theirs = withTimeoutAs(SETUP_TIMEOUT) { control.expect<PairNonce>(FrameType.PAIR_NONCE, 1024) }.nonce
+                val me = running().active.deviceId
+                if (theirs.size != NONCE || !constantTimeEquals(Pairing.commitment(link.peer, me, theirs), request.commitment)) refuse(RelayError.MalformedData)
+                val digits = Pairing.verificationCode(me, link.peer, theirs + nonce)
+                agree(link, control, { approve(PairingRequest(link.peer, hello.name, platformOf(hello.platform), digits)) }) { remember(link.peer, hello) }
+            } ?: refuse(RelayError.PairingRejected)
+            return
+        }
         // Redeeming comes first, so an invitation can't be tried twice.
         if (!pairing.redeem(request.secret)) refuse(RelayError.InvitationInvalid)
         val me = running().active.deviceId
@@ -400,7 +455,77 @@ public class Relay private constructor(internal val config: RelayConfig) {
         control.send(FrameType.PAIR_RESPONSE, PairResponse(true))
     }
 
-    internal suspend fun pairWith(id: DeviceId, secret: ByteArray, hints: List<String>): PairingResult {
+    /**
+     * Returns once both people said yes. The side with [save] waits for the
+     * other's answer and saves before giving its own, so the dialer never
+     * finishes with a device that doesn't know it.
+     */
+    private suspend fun agree(link: Link, control: RelayStream, ask: suspend () -> Boolean, save: (suspend () -> Unit)?): Unit = coroutineScope {
+        // If the other side declines or leaves, this fails and ends the question here.
+        val theirs = async {
+            val r = withTimeoutAs(APPROVAL_TIMEOUT + SETUP_TIMEOUT) { control.expect<PairResponse>(FrameType.PAIR_RESPONSE, 1024) }
+            if (!r.accepted) throw WireError(r.error).toException()
+        }
+        val mine = async { withTimeoutOrNull(APPROVAL_TIMEOUT) { ask() } ?: false }
+        if (!mine.await()) {
+            control.send(FrameType.PAIR_RESPONSE, PairResponse(false, RelayError.PairingRejected.name))
+            theirs.cancel()
+            withTimeoutOrNull(2.seconds) { link.accept() } // until the other side has read it
+            throw RelayException(RelayError.PairingRejected)
+        }
+        if (save != null) {
+            theirs.await()
+            save()
+        }
+        control.send(FrameType.PAIR_RESPONSE, PairResponse(true))
+        theirs.await()
+    }
+
+    /** Asks an unpaired device who it is. Null if it isn't visible. */
+    internal suspend fun look(id: DeviceId): NearbyDevice? {
+        if (id in peers.value) return null
+        return try {
+            val link = running().active.dial(id, emptyList())
+            try {
+                greet(link).second.takeIf { it.visible }?.let { NearbyDevice(id, it.name, platformOf(it.platform)) }
+            } finally {
+                link.close()
+            }
+        } catch (_: RelayException) {
+            null
+        }
+    }
+
+    internal suspend fun pairWithNearby(id: DeviceId, confirm: suspend (PairingRequest) -> Boolean): PairingResult {
+        val r = running()
+        return diagnostics.span("pair", id) {
+            val link = r.active.dial(id, emptyList())
+            closingOnFailure(link) {
+                val control = link.open()
+                val nonce = secureRandomBytes(NONCE)
+                val (hello, theirs) = withTimeoutAs(SETUP_TIMEOUT) {
+                    control.send(FrameType.HELLO, hello(id).copy(paired = false))
+                    val hello = control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
+                    if (!hello.visible) throw RelayException(RelayError.PairingRejected)
+                    control.send(FrameType.PAIR_REQUEST, PairRequest(commitment = Pairing.commitment(r.active.deviceId, id, nonce)))
+                    val f = control.readFrame(1024) ?: throw RelayException(RelayError.ConnectionLost)
+                    // It may be busy with another device.
+                    if (f.type == FrameType.PAIR_RESPONSE) throw WireError(Wire.decode<PairResponse>(f.body).error).toException()
+                    if (f.type != FrameType.PAIR_NONCE) throw RelayException(RelayError.MalformedData)
+                    hello to Wire.decode<PairNonce>(f.body).nonce
+                }
+                if (theirs.size != NONCE) throw RelayException(RelayError.MalformedData)
+                control.send(FrameType.PAIR_NONCE, PairNonce(nonce))
+                val digits = Pairing.verificationCode(r.active.deviceId, id, nonce + theirs)
+                agree(link, control, { confirm(PairingRequest(id, hello.name, platformOf(hello.platform), digits)) }, null)
+                remember(id, hello)
+                adopt(r, link, control, hello, initiator = r.active.deviceId)
+                PairingResult(id, hello.name, digits)
+            }
+        }
+    }
+
+    internal suspend fun pairWith(id: DeviceId, secret: ByteArray, hints: List<String>, onWaiting: (String, String) -> Unit): PairingResult {
         val r = running()
         if (id == r.active.deviceId) throw RelayException(RelayError.InvitationInvalid, "this device made it")
         return diagnostics.span("pair", id) {
@@ -412,24 +537,30 @@ public class Relay private constructor(internal val config: RelayConfig) {
                     control.send(FrameType.HELLO, hello(id).copy(paired = false))
                     control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
                 }
+                val digits = Pairing.verificationCode(r.active.deviceId, id, secret)
                 control.send(FrameType.PAIR_REQUEST, PairRequest(secret))
+                onWaiting(hello.name, digits)
                 val res = withTimeoutAs(APPROVAL_TIMEOUT + SETUP_TIMEOUT) { control.expect<PairResponse>(FrameType.PAIR_RESPONSE, 1024) }
                 if (!res.accepted) throw WireError(res.error).toException()
-                remember(id, hello)
+                // Kept in case the link ends before the other side sends its own.
+                remember(id, hello, hints)
                 adopt(r, link, control, hello, initiator = r.active.deviceId)
-                PairingResult(id, hello.name, Pairing.verificationCode(r.active.deviceId, id, secret))
+                PairingResult(id, hello.name, digits)
             }
         }
     }
 
-    private suspend fun remember(id: DeviceId, hello: Hello) {
+    private suspend fun remember(id: DeviceId, hello: Hello, hints: List<String>? = null) {
         val old = peers.getAndUpdate { m ->
-            val record = m[id]?.record?.copy(name = hello.name, platform = hello.platform)
+            val known = m[id]?.record?.copy(name = hello.name, platform = hello.platform)
                 ?: PeerRecord(id.value, hello.name, hello.platform, permissions = config.defaultPermissions.map { it.name })
+            val record = if (hints == null) known else known.copy(hints = hints)
             m + (id to (m[id]?.copy(record = record) ?: Peer(record)))
         }
         publish()
         savePeers()
+        // The transport learns of it a moment later. The device may dial as soon as it's told.
+        current.value?.trusted?.first { id in it || id !in peers.value }
         if (config.autoConnect && id !in old) keepConnected(id)
     }
 
@@ -492,7 +623,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
         if (loser != null) r.scope.launch { delay(LOSER_GRACE); loser.close() }
 
         val job = r.scope.launch {
-            launch { exchangeHints(r, id, control) }
+            launch { exchangeUpdates(r, new, control) }
             launch {
                 while (true) {
                     val s = link.accept() ?: break
@@ -515,14 +646,36 @@ public class Relay private constructor(internal val config: RelayConfig) {
         return if (won) link else peers.value[id]?.link?.link ?: link
     }
 
-    private suspend fun exchangeHints(r: Running, id: DeviceId, control: RelayStream) {
+    /** Tells the peer about this device's services and addresses, and learns its own. */
+    private suspend fun exchangeUpdates(r: Running, active: ActiveLink, control: RelayStream) {
+        val id = active.link.peer
         try {
-            control.send(FrameType.HINTS, Hints(r.active.hints()))
-            while (true) {
-                val f = control.readFrame(64 * 1024) ?: return
-                if (f.type != FrameType.HINTS) continue // from a newer version
-                val hints = Wire.decode<Hints>(f.body).hints.filter { it.length <= 4096 }.take(32)
-                if (peers.value[id]?.record?.hints != hints) editRecord(id) { it.copy(hints = hints) }
+            coroutineScope {
+                val writing = Mutex()
+                launch {
+                    services.map { it.keys }.distinctUntilChanged().collect { names ->
+                        writing.withLock { control.send(FrameType.SERVICES, Services(names.toList())) }
+                    }
+                }
+                launch {
+                    val hints = Hints(r.active.hints()) // may wait for the Internet
+                    writing.withLock { control.send(FrameType.HINTS, hints) }
+                }
+                while (true) {
+                    val f = control.readFrame(MAX_HELLO) ?: break
+                    when (f.type) {
+                        FrameType.HINTS -> {
+                            val hints = Wire.decode<Hints>(f.body).hints.filter { it.length <= 4096 }.take(32)
+                            if (peers.value[id]?.record?.hints != hints) editRecord(id) { it.copy(hints = hints) }
+                        }
+                        FrameType.SERVICES -> {
+                            val names = Wire.decode<Services>(f.body).services.take(1000).toSet()
+                            change(id) { if (it.link === active) it.copy(services = names) else it }
+                        }
+                        // Others come from a newer version.
+                    }
+                }
+                coroutineContext.job.cancel() // the link ended
             }
         } catch (_: RelayException) {
             // The link ended, or the device was removed.
@@ -587,6 +740,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
         private const val KEY_PEERS = "peers"
         private const val MAX_HELLO = 64 * 1024
         private val SETUP_TIMEOUT = 10.seconds
+        private const val NONCE = 16
         private val APPROVAL_TIMEOUT = 2.minutes
         private val SIMULTANEOUS = 10.seconds
         private val LOSER_GRACE = 5.seconds

@@ -5,7 +5,7 @@
 | Way | How | Notes |
 |---|---|---|
 | LAN | mDNS service `_relay._tcp`, and addresses exchanged on earlier connections | Mutual TLS over TCP |
-| Existing Tailscale or Headscale | The same listener, reached at the device's Tailscale address | Signaling only. Not verified yet |
+| Existing Tailscale or Headscale | The same listener, reached at the device's Tailscale address | Signaling only. Verified from an emulator to a Mac |
 | Tailcat | Public relays run by Tailscale | Rate-limited, no uptime promise. The address is secret and stable across restarts |
 
 Paired devices exchange current addresses each time they connect.
@@ -18,8 +18,11 @@ Interfaces that may carry data: `en*` on macOS; `en*`, `eth*`, `wl*` on Linux; o
 
 `DataPath.kind` is `DirectLan` if the peer's address is private or on this device's subnet, otherwise `DirectInternet`. Both are direct.
 
+Sockets are bound to their interface. Android refuses that while a VPN that apps may not bypass is on, such as Tailscale's. Relay then leaves the socket to the system's own routes, and before sending to an address asks the system which source address it would use. If that isn't the interface's own address, the VPN would carry the traffic, and nothing is sent. The answer is reused for 250 ms.
+
 ## Limits
 
+- On Android, a VPN that carries all traffic, such as Tailscale with an exit node, makes connecting fail with `DisallowedPath`. The user can exclude the app in the VPN's own settings.
 - Two symmetric NATs, common with some mobile carriers, can't connect without IPv6.
 - On IPv6-only mobile networks, only IPv6 candidates are offered.
-- One QUIC session on loopback reaches about 13 MB/s, and 66 MB/s at a simulated 4 ms round trip. The cause isn't established.
+- One session on loopback moves about 200 MB/s, and 75 MB/s at a simulated 40 ms round trip. Packets stay at 1200 bytes, because the path's real limit isn't probed.

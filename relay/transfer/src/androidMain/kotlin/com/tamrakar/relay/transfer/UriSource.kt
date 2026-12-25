@@ -2,6 +2,8 @@ package com.tamrakar.relay.transfer
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import com.tamrakar.relay.RelayError
 import com.tamrakar.relay.RelayException
@@ -25,10 +27,41 @@ public suspend fun Uri.asSource(context: Context): FileSource = withContext(Disp
             if (!c.isNull(1)) length = c.getLong(1)
         }
     }
-    if (length < 0) length = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
+    source(context, uri, name, length)
+}
+
+/**
+ * Every file in a folder chosen with `ACTION_OPEN_DOCUMENT_TREE`, ready to send.
+ * Paths start with the folder's own name. Empty folders are left out.
+ */
+public suspend fun Uri.asSources(context: Context): List<FileSource> = withContext(Dispatchers.IO) {
+    val resolver = context.applicationContext.contentResolver
+    val tree = this@asSources
+    val root = DocumentsContract.getTreeDocumentId(tree)
+    val name = resolver.query(DocumentsContract.buildDocumentUriUsingTree(tree, root), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
+        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "Folder"
+    val found = mutableListOf<FileSource>()
+    val folders = ArrayDeque(listOf(root to name))
+    while (folders.isNotEmpty() && found.size <= Transfers.MAX_FILES) {
+        val (id, path) = folders.removeFirst()
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        resolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), columns, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val child = path + "/" + (c.getString(1) ?: "file")
+                if (c.getString(2) == Document.MIME_TYPE_DIR) folders += c.getString(0) to child
+                else found += source(context, DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)), child, if (c.isNull(3)) -1 else c.getLong(3))
+            }
+        }
+    }
+    found
+}
+
+private fun source(context: Context, uri: Uri, name: String, knownSize: Long): FileSource {
+    val resolver = context.applicationContext.contentResolver
+    val length = if (knownSize >= 0) knownSize else resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1
     if (length < 0) throw RelayException(RelayError.SourceChanged, "the app that owns it doesn't say how large it is")
     val total = length
-    object : FileSource {
+    return object : FileSource {
         override val path = name
         override val size = total
         override val mimeType = resolver.getType(uri)

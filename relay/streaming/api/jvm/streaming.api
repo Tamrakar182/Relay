@@ -1,0 +1,27 @@
+public final class com/tamrakar/relay/streaming/DataStream {
+	public final fun finish (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun finishAndWait (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getDevice-e1w6pbA ()Ljava/lang/String;
+	public final fun getIncoming ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getTrace ()Lcom/tamrakar/relay/TraceContext;
+	public final fun send (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/streaming/StreamOptions {
+	public fun <init> ()V
+	public fun <init> (ILjava/lang/Long;)V
+	public synthetic fun <init> (ILjava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBuffer ()I
+	public final fun getBytesPerSecond ()Ljava/lang/Long;
+}
+
+public final class com/tamrakar/relay/streaming/StreamingKt {
+	public static final fun byteStream-MnJUPhg (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/streaming/StreamOptions;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun byteStream-MnJUPhg$default (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/streaming/StreamOptions;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun getOpenStreams ()Ljava/lang/String;
+	public static final fun onByteStream-NtMS2bU (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/streaming/StreamOptions;Lkotlin/jvm/functions/Function2;)Lcom/tamrakar/relay/Registration;
+	public static synthetic fun onByteStream-NtMS2bU$default (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/streaming/StreamOptions;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/tamrakar/relay/Registration;
+	public static final fun onStreamWith-CTI34PU (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/streaming/StreamOptions;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)Lcom/tamrakar/relay/Registration;
+	public static final fun streamWith-0D8LYc0 (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/streaming/StreamOptions;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

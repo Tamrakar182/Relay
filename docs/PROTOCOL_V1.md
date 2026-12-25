@@ -29,18 +29,44 @@ One type byte, a four-byte big-endian length, then a body of at most 1 MiB. Bodi
 | 7 | STREAM_OPEN | 35 | TRANSFER_FILE |
 | 8 | STREAM_ACCEPT | 36 | TRANSFER_RESUME |
 | 9 | ERROR | 37 | TRANSFER_CHUNK |
-| 16 | EVENT | 38 | TRANSFER_FILE_END |
-| | | 39 | TRANSFER_COMPLETE |
+| 10 | SERVICES | 38 | TRANSFER_FILE_END |
+| 11 | PAIR_NONCE | 39 | TRANSFER_COMPLETE |
+| 16 | EVENT | 48 | STREAM_DATA |
+| | | 49 | STREAM_CLOSE |
 
-The dialer opens a control stream with HELLO, which stays open for HINTS. Every other stream starts with STREAM_OPEN naming a service, answered by STREAM_ACCEPT or ERROR. Errors are the names in `RelayError`; unknown ones read as `Internal`.
+The dialer opens a control stream with HELLO, which stays open for HINTS and SERVICES. SERVICES replaces the list from HELLO and is sent whenever it changes. Every other stream starts with STREAM_OPEN naming a service, answered by STREAM_ACCEPT or ERROR. Errors are the names in `RelayError`; unknown ones read as `Internal`.
+
+## Pairing
+
+With an invitation: PAIR_REQUEST carries its secret, and the other side answers PAIR_RESPONSE.
+
+With a device nearby, whose HELLO_ACK says `visible`, there is no shared secret:
+
+1. The dialer sends PAIR_REQUEST with `commitment = SHA-256("relay-nearby-v1\n" + dialer ID + "\n" + other ID + "\n" + nonce)`.
+2. The other side answers PAIR_NONCE with 16 random bytes, or PAIR_RESPONSE if it's busy or not visible.
+3. The dialer sends PAIR_NONCE with its own nonce, which must fit the commitment.
+4. Both show six digits made from both IDs and both nonces, dialer's first, and a person on each side compares them.
+5. Each side sends PAIR_RESPONSE. The dialed side saves the pairing and says yes last.
 
 ## Messages: `relay.messaging`
 
-EVENT frames on a lasting stream, each confirmed by an ACK with the message ID. A receiver remembers the last 4096 IDs per sender and answers repeats without handling them again. This memory is lost when the app restarts.
+EVENT frames on a lasting stream, each confirmed by an ACK with the message ID. A receiver remembers the last 4096 IDs per sender and answers repeats without handling them again. This memory is lost when the app restarts. A message saved by the sender keeps its ID and time across restarts and is an ordinary EVENT otherwise.
 
 ## Calls: `rpc:<method>`
 
 One stream per call: REQUEST, then RESPONSE or ERROR. The caller cancels by closing the stream.
+
+## Streams: `stream:<name>`
+
+STREAM_DATA frames in both directions, one item each. STREAM_CLOSE says that a side has nothing more to send; it still receives. When the handler ends, its side sends STREAM_CLOSE or ERROR and finishes the QUIC stream. A QUIC stream that ends without STREAM_CLOSE was abandoned.
+
+## Services
+
+Version `v` of service `ns` is advertised as `service:ns/v`. Its messages, calls and streams are named `ns/v/<name>`. All need the service's permission.
+
+## Clipboard: `stream:relay.clipboard`
+
+One stream per clip. The first item is a header with the ID, origin, sequence, time left and the sizes of the text, HTML and image, which follow in that order, split into items. At most 16 MiB. A new clip's sequence is one more than the highest seen. The highest sequence, then the highest origin ID, is what every clipboard shows.
 
 ## Transfers: `relay.transfer`
 

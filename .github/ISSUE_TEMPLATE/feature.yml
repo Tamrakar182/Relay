@@ -1,0 +1,14 @@
+name: Idea
+description: Something Relay should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Relay never sends application data through a server, so ideas that need one won't fit.

@@ -38,3 +38,12 @@ tasks.named<Test>("jvmTest") {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
+
+// These variables turn on tests that use a real device, network or window.
+// Gradle must not answer them with an earlier result.
+tasks.withType<Test>().configureEach {
+    val switches = providers.environmentVariablesPrefixedBy("RELAY_")
+    inputs.property("switches", switches)
+    outputs.upToDateWhen { switches.get().isEmpty() }
+    outputs.cacheIf { switches.get().isEmpty() }
+}

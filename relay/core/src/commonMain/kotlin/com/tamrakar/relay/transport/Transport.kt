@@ -4,7 +4,9 @@ import com.tamrakar.relay.DataPath
 import com.tamrakar.relay.DeviceId
 import com.tamrakar.relay.RelayStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Finds devices and opens links to them. Implementations must authenticate the
@@ -26,7 +28,7 @@ public interface TransportHost {
     /** Devices that may connect now. */
     public val trusted: StateFlow<Set<DeviceId>>
 
-    /** True while an invitation is open, when unknown devices may connect too. */
+    /** True while an invitation is open or this device is visible, when unknown devices may connect too. */
     public val pairing: StateFlow<Boolean>
 
     /** Hands over a link that another device opened. */
@@ -41,6 +43,9 @@ public interface ActiveTransport {
      * so they're only given to paired devices and put in invitations.
      */
     public suspend fun hints(): List<String>
+
+    /** Devices seen on this network, which can be dialed without hints. */
+    public val nearby: Flow<Set<DeviceId>> get() = flowOf(emptySet())
 
     /** Opens a link to [peer], trying [hints] in order of preference. */
     public suspend fun dial(peer: DeviceId, hints: List<String>): Link

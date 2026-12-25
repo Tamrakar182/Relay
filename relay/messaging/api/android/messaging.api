@@ -1,0 +1,102 @@
+public final class com/tamrakar/relay/messaging/Delivery : java/lang/Enum {
+	public static final field AtLeastOnce Lcom/tamrakar/relay/messaging/Delivery;
+	public static final field AtMostOnce Lcom/tamrakar/relay/messaging/Delivery;
+	public static final field BestEffort Lcom/tamrakar/relay/messaging/Delivery;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/messaging/Delivery;
+	public static fun values ()[Lcom/tamrakar/relay/messaging/Delivery;
+}
+
+public final class com/tamrakar/relay/messaging/Message {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;JLcom/tamrakar/relay/TraceContext;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getChannel ()Ljava/lang/String;
+	public final fun getFrom-e1w6pbA ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPayload ()Ljava/lang/Object;
+	public final fun getSentAtMillis ()J
+	public final fun getTrace ()Lcom/tamrakar/relay/TraceContext;
+}
+
+public final class com/tamrakar/relay/messaging/Messaging {
+	public static final field Companion Lcom/tamrakar/relay/messaging/Messaging$Companion;
+	public static final field MAX_PAYLOAD I
+	public final fun broadcastBytes-1Y68eR8 (Ljava/lang/String;[BJLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun cancelQueued (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun enqueueBytes-C7XIQso (Ljava/lang/String;Ljava/lang/String;[BJLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun enqueueBytes-C7XIQso$default (Lcom/tamrakar/relay/messaging/Messaging;Ljava/lang/String;Ljava/lang/String;[BJLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getQueued ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getUndelivered ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun onBytes-eaU27g4 (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lcom/tamrakar/relay/Registration;
+	public static synthetic fun onBytes-eaU27g4$default (Lcom/tamrakar/relay/messaging/Messaging;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/tamrakar/relay/Registration;
+	public final fun sendBytes-w-IXUk4 (Ljava/lang/String;Ljava/lang/String;[BLcom/tamrakar/relay/messaging/Delivery;Lcom/tamrakar/relay/messaging/Priority;JLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun sendBytes-w-IXUk4$default (Lcom/tamrakar/relay/messaging/Messaging;Ljava/lang/String;Ljava/lang/String;[BLcom/tamrakar/relay/messaging/Delivery;Lcom/tamrakar/relay/messaging/Priority;JLjava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun subscribeBytes (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public final fun subscribeWith (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/tamrakar/relay/messaging/Messaging$Companion {
+	public final fun getSEND-3sdPybc ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/messaging/MessagingKt {
+	public static final fun getMessaging (Lcom/tamrakar/relay/Relay;)Lcom/tamrakar/relay/messaging/Messaging;
+	public static final fun map (Lcom/tamrakar/relay/messaging/Message;Lkotlin/jvm/functions/Function1;)Lcom/tamrakar/relay/messaging/Message;
+}
+
+public final class com/tamrakar/relay/messaging/Priority : java/lang/Enum {
+	public static final field High Lcom/tamrakar/relay/messaging/Priority;
+	public static final field Normal Lcom/tamrakar/relay/messaging/Priority;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/messaging/Priority;
+	public static fun values ()[Lcom/tamrakar/relay/messaging/Priority;
+}
+
+public final class com/tamrakar/relay/messaging/QueuedMessage {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2-e1w6pbA ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()I
+	public final fun component5 ()J
+	public final fun component6 ()J
+	public final fun copy-MnJUPhg (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJJ)Lcom/tamrakar/relay/messaging/QueuedMessage;
+	public static synthetic fun copy-MnJUPhg$default (Lcom/tamrakar/relay/messaging/QueuedMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJJILjava/lang/Object;)Lcom/tamrakar/relay/messaging/QueuedMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChannel ()Ljava/lang/String;
+	public final fun getDevice-e1w6pbA ()Ljava/lang/String;
+	public final fun getExpiresAtMillis ()J
+	public final fun getId ()Ljava/lang/String;
+	public final fun getQueuedAtMillis ()J
+	public final fun getSize ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/messaging/Receipt {
+	public synthetic fun <init> (Ljava/lang/String;ZJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3-UwyO8pc ()J
+	public final fun copy-SxA4cEA (Ljava/lang/String;ZJ)Lcom/tamrakar/relay/messaging/Receipt;
+	public static synthetic fun copy-SxA4cEA$default (Lcom/tamrakar/relay/messaging/Receipt;Ljava/lang/String;ZJILjava/lang/Object;)Lcom/tamrakar/relay/messaging/Receipt;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessageId ()Ljava/lang/String;
+	public final fun getProcessed ()Z
+	public final fun getTook-UwyO8pc ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/messaging/Undelivered {
+	public fun <init> (Lcom/tamrakar/relay/messaging/QueuedMessage;Lcom/tamrakar/relay/RelayError;)V
+	public final fun component1 ()Lcom/tamrakar/relay/messaging/QueuedMessage;
+	public final fun component2 ()Lcom/tamrakar/relay/RelayError;
+	public final fun copy (Lcom/tamrakar/relay/messaging/QueuedMessage;Lcom/tamrakar/relay/RelayError;)Lcom/tamrakar/relay/messaging/Undelivered;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/messaging/Undelivered;Lcom/tamrakar/relay/messaging/QueuedMessage;Lcom/tamrakar/relay/RelayError;ILjava/lang/Object;)Lcom/tamrakar/relay/messaging/Undelivered;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lcom/tamrakar/relay/RelayError;
+	public final fun getMessage ()Lcom/tamrakar/relay/messaging/QueuedMessage;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

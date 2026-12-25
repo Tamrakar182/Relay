@@ -1,5 +1,6 @@
 package com.tamrakar.relay.messaging
 
+import com.tamrakar.relay.InMemoryStore
 import com.tamrakar.relay.Relay
 import com.tamrakar.relay.RelayError
 import com.tamrakar.relay.RelayException
@@ -10,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -101,6 +103,83 @@ class MessagingTest {
         assertEquals(RelayError.MalformedData, assertFailsWith<RelayException> { a.send(b.deviceId!!, "n", "text") }.error)
         a.setPermissions(b.deviceId!!, emptySet())
         assertEquals(RelayError.PermissionDenied, assertFailsWith<RelayException> { b.send(a.deviceId!!, "n", 1) }.error)
+    }
+
+    private fun counting(list: MutableList<Int>, r: Relay, channel: String = "n") = r.messaging.on<Int>(channel) { list += it.payload }
+
+    @Test
+    fun queuedMessagesOutlastTheApp() = runBlocking(Dispatchers.Default) {
+        val store = InMemoryStore()
+        fun sender() = testRelay("Desktop", net, setOf(Messaging.SEND)) { this.store = store }
+        val b = testRelay("Phone", net, setOf(Messaging.SEND))
+        var a = sender()
+        a.start(); b.start(); a.messaging; b.messaging
+        pair(a, b)
+        withTimeout(30.seconds) {
+            val id = b.deviceId!!
+            b.stop()
+            for (i in 0 until 50) a.messaging.enqueue(id, "n", i)
+            val gone = a.messaging.enqueue(id, "n", 99)
+            a.messaging.enqueue(id, "n", 98, expiresIn = 1.milliseconds)
+            a.messaging.cancelQueued(gone)
+            a.stop()
+
+            a = sender()
+            assertFailsWith<RelayException> { a.messaging.enqueue(id, "n", 1) } // not running yet
+            a.start()
+            a.messaging.queued.first { it.size >= 50 }
+            val got = Collections.synchronizedList(mutableListOf<Int>())
+            counting(got, b)
+            b.start()
+            a.messaging.queued.first { it.isEmpty() }
+            assertEquals((0 until 50).toList(), got)
+            assertEquals(RelayError.Expired, a.messaging.undelivered.first().error)
+            // Nothing is left behind, and a second start sends nothing again.
+            assertEquals(null, store.get("outbox-$gone"))
+            a.stop(); a.start()
+            a.messaging.enqueue(id, "n", 50)
+            a.messaging.queued.first { it.isEmpty() }
+            assertEquals((0..50).toList(), got)
+        }
+        a.stop(); b.stop()
+    }
+
+    @Test
+    fun aChannelNobodyListensToHoldsUpNoOther() = test { a, b ->
+        val id = b.deviceId!!
+        val got = Collections.synchronizedList(mutableListOf<Int>())
+        a.messaging.enqueue(id, "later", 1)
+        a.messaging.enqueue(id, "later", 2)
+        counting(got, b)
+        a.messaging.enqueue(id, "n", 3)
+        a.messaging.queued.first { l -> l.none { it.channel == "n" } }
+        assertEquals(listOf(3), got)
+        assertEquals(2, a.messaging.queued.value.size)
+        counting(got, b, "later")
+        a.messaging.queued.first { it.isEmpty() }
+        assertEquals(listOf(3, 1, 2), got)
+        // A handler that fails gives up on that message only.
+        b.messaging.on<Int>("bad") { if (it.payload == 1) error("no") else got += it.payload }
+        a.messaging.enqueue(id, "bad", 1); a.messaging.enqueue(id, "bad", 2)
+        a.messaging.queued.first { it.isEmpty() }
+        assertEquals(2, got.last())
+        assertEquals(RelayError.HandlerFailed, a.messaging.undelivered.first().error)
+        // Removing the device gives up on what waits for it.
+        b.stop()
+        a.messaging.enqueue(id, "n", 4)
+        a.remove(id)
+        assertEquals(RelayError.NotPaired, a.messaging.undelivered.first { it.message.channel == "n" }.error)
+    }
+
+    @Test
+    fun queuedMessagesArriveOnceOverFlappingLinks() = test { a, b ->
+        val got = Collections.synchronizedList(mutableListOf<Int>())
+        counting(got, b)
+        val chaos = launch { while (true) { delay(40); net.dropLinks() } }
+        for (i in 0 until 60) a.messaging.enqueue(b.deviceId!!, "n", i)
+        a.messaging.queued.first { it.isEmpty() }
+        chaos.cancel()
+        assertEquals((0 until 60).toList(), got)
     }
 
     @Test

@@ -14,12 +14,15 @@ import com.tamrakar.relay.transfer.asSources
 import com.tamrakar.relay.transfer.transfers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.security.MessageDigest
 import java.util.Random
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -31,6 +34,9 @@ data class BuildCompleted(val project: String, val durationMs: Long)
 
 /** The whole SDK over the native engine, with two devices in one process. */
 class EndToEndTest {
+    @Before
+    fun needsDirectSockets() = assumeTrue("a VPN forbids direct sockets", directAllowed())
+
     private fun device(name: String, block: DirectBuilder.() -> Unit) = Relay.create {
         namespace = "com.tamrakar.relay.e2e"
         device { this.name = name }
@@ -99,6 +105,29 @@ class EndToEndTest {
     }
 
     /** Only mDNS knows the address here: pairing over one port, then a restart on another. */
+    /** Finds, names and pairs a device over real multicast, without an invitation. */
+    @Test
+    fun pairsWithANearbyDevice(): Unit = runBlocking(Dispatchers.Default) {
+        val a = device("Desktop") { lan(); stunServers() }
+        val b = device("Phone") { lan(); stunServers() }
+        try {
+            withTimeout(40.seconds) {
+                a.start(); b.start()
+                var there = ""
+                val open = launch { b.pairing.beVisible { there = it.verificationCode; true } }
+                val d = a.pairing.nearby().first { l -> l.any { it.id == b.deviceId } }.first { it.id == b.deviceId }
+                assertEquals("Phone", d.name)
+                assertEquals(a.pairing.pairNearby(d.id) { true }.verificationCode, there)
+                open.cancel()
+                assertEquals("lan", a.devices.first { it.singleOrNull()?.path != null }.single().path!!.coordination)
+                a.disconnect(d.id)
+                a.connect(d.id)
+            }
+        } finally {
+            a.stop(); b.stop()
+        }
+    }
+
     @Test
     fun discoveryFindsAMovedDevice(): Unit = runBlocking(Dispatchers.Default) {
         val store = InMemoryStore()

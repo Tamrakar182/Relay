@@ -66,7 +66,7 @@ public data class Device(
     val permissions: Set<Permission>,
     val state: ConnectionState = ConnectionState.Disconnected,
     val path: DataPath? = null,
-    /** Services the other device offered when it last connected. */
+    /** Services the other device offers, kept up to date while connected. */
     val services: Set<String> = emptySet(),
     val lastError: RelayError? = null,
 )

@@ -1,0 +1,826 @@
+public final class com/tamrakar/relay/AndroidStore : com/tamrakar/relay/RelayStore {
+	public fun <init> (Landroid/content/Context;Ljava/lang/String;)V
+	public synthetic fun <init> (Landroid/content/Context;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun put (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/ConnectionState : java/lang/Enum {
+	public static final field Connected Lcom/tamrakar/relay/ConnectionState;
+	public static final field Connecting Lcom/tamrakar/relay/ConnectionState;
+	public static final field Disconnected Lcom/tamrakar/relay/ConnectionState;
+	public static final field Failed Lcom/tamrakar/relay/ConnectionState;
+	public static final field Paused Lcom/tamrakar/relay/ConnectionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/ConnectionState;
+	public static fun values ()[Lcom/tamrakar/relay/ConnectionState;
+}
+
+public final class com/tamrakar/relay/DataPath {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/tamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/tamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/tamrakar/relay/DataPath$Kind;
+	public final fun component3-FghU774 ()Lkotlin/time/Duration;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy-5_5nbZA (Ljava/lang/String;Lcom/tamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;)Lcom/tamrakar/relay/DataPath;
+	public static synthetic fun copy-5_5nbZA$default (Lcom/tamrakar/relay/DataPath;Ljava/lang/String;Lcom/tamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/DataPath;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoordination ()Ljava/lang/String;
+	public final fun getKind ()Lcom/tamrakar/relay/DataPath$Kind;
+	public final fun getNetworkInterface ()Ljava/lang/String;
+	public final fun getRoundTrip-FghU774 ()Lkotlin/time/Duration;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/DataPath$Kind : java/lang/Enum {
+	public static final field DirectInternet Lcom/tamrakar/relay/DataPath$Kind;
+	public static final field DirectLan Lcom/tamrakar/relay/DataPath$Kind;
+	public static final field Simulated Lcom/tamrakar/relay/DataPath$Kind;
+	public static final field Usb Lcom/tamrakar/relay/DataPath$Kind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/DataPath$Kind;
+	public static fun values ()[Lcom/tamrakar/relay/DataPath$Kind;
+}
+
+public final class com/tamrakar/relay/Device {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/util/Set;Lcom/tamrakar/relay/ConnectionState;Lcom/tamrakar/relay/DataPath;Ljava/util/Set;Lcom/tamrakar/relay/RelayError;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/util/Set;Lcom/tamrakar/relay/ConnectionState;Lcom/tamrakar/relay/DataPath;Ljava/util/Set;Lcom/tamrakar/relay/RelayError;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-e1w6pbA ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/tamrakar/relay/Platform;
+	public final fun component4 ()Ljava/util/Set;
+	public final fun component5 ()Lcom/tamrakar/relay/ConnectionState;
+	public final fun component6 ()Lcom/tamrakar/relay/DataPath;
+	public final fun component7 ()Ljava/util/Set;
+	public final fun component8 ()Lcom/tamrakar/relay/RelayError;
+	public final fun copy-SxKv9XA (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/util/Set;Lcom/tamrakar/relay/ConnectionState;Lcom/tamrakar/relay/DataPath;Ljava/util/Set;Lcom/tamrakar/relay/RelayError;)Lcom/tamrakar/relay/Device;
+	public static synthetic fun copy-SxKv9XA$default (Lcom/tamrakar/relay/Device;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/util/Set;Lcom/tamrakar/relay/ConnectionState;Lcom/tamrakar/relay/DataPath;Ljava/util/Set;Lcom/tamrakar/relay/RelayError;ILjava/lang/Object;)Lcom/tamrakar/relay/Device;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId-e1w6pbA ()Ljava/lang/String;
+	public final fun getLastError ()Lcom/tamrakar/relay/RelayError;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPath ()Lcom/tamrakar/relay/DataPath;
+	public final fun getPermissions ()Ljava/util/Set;
+	public final fun getPlatform ()Lcom/tamrakar/relay/Platform;
+	public final fun getServices ()Ljava/util/Set;
+	public final fun getState ()Lcom/tamrakar/relay/ConnectionState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/DeviceId {
+	public static final field Companion Lcom/tamrakar/relay/DeviceId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/tamrakar/relay/DeviceId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public static final fun getShort-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/DeviceId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/DeviceId$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-JVOazpY (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-Ie5jPfs (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/DeviceId$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/Diagnostics {
+	public final fun export ()Ljava/lang/String;
+	public final fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun record (Lcom/tamrakar/relay/TraceEvent;)V
+	public final fun span-wL0Hxco (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/TraceContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun span-wL0Hxco$default (Lcom/tamrakar/relay/Diagnostics;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/TraceContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/FileStore : com/tamrakar/relay/RelayStore {
+	public fun <init> (Ljava/io/File;)V
+	public fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun put (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/InMemoryStore : com/tamrakar/relay/RelayStore {
+	public fun <init> ()V
+	public fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun put (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/IncomingStream {
+	public final fun getDevice-e1w6pbA ()Ljava/lang/String;
+	public final fun getStream ()Lcom/tamrakar/relay/transport/RelayStream;
+	public final fun getTrace ()Lcom/tamrakar/relay/TraceContext;
+}
+
+public final class com/tamrakar/relay/Invitation {
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getExpiresAt ()Lkotlin/time/Instant;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/NearbyDevice {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-e1w6pbA ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/tamrakar/relay/Platform;
+	public final fun copy-P90SKY4 (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;)Lcom/tamrakar/relay/NearbyDevice;
+	public static synthetic fun copy-P90SKY4$default (Lcom/tamrakar/relay/NearbyDevice;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;ILjava/lang/Object;)Lcom/tamrakar/relay/NearbyDevice;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId-e1w6pbA ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPlatform ()Lcom/tamrakar/relay/Platform;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/Pairing {
+	public final fun accept (Lcom/tamrakar/relay/Invitation;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun accept (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun accept$default (Lcom/tamrakar/relay/Pairing;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun beVisible (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun createInvite-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun createInvite-VtjQ1oo$default (Lcom/tamrakar/relay/Pairing;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun isOpen ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun nearby ()Lkotlinx/coroutines/flow/Flow;
+	public final fun pairNearby-P90SKY4 (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun revoke (Lcom/tamrakar/relay/Invitation;)V
+}
+
+public final class com/tamrakar/relay/PairingRequest {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-e1w6pbA ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/tamrakar/relay/Platform;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy-swf_uis (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/lang/String;)Lcom/tamrakar/relay/PairingRequest;
+	public static synthetic fun copy-swf_uis$default (Lcom/tamrakar/relay/PairingRequest;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/Platform;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/PairingRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId-e1w6pbA ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPlatform ()Lcom/tamrakar/relay/Platform;
+	public final fun getVerificationCode ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/PairingResult {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDevice-e1w6pbA ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getVerificationCode ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/Permission {
+	public static final field Companion Lcom/tamrakar/relay/Permission$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/tamrakar/relay/Permission;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/Permission$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/Permission$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize-arAhFrE (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize-lZ2Z9Po (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/Permission$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/Platform : java/lang/Enum {
+	public static final field Android Lcom/tamrakar/relay/Platform;
+	public static final field Ios Lcom/tamrakar/relay/Platform;
+	public static final field Linux Lcom/tamrakar/relay/Platform;
+	public static final field MacOS Lcom/tamrakar/relay/Platform;
+	public static final field Unknown Lcom/tamrakar/relay/Platform;
+	public static final field Windows Lcom/tamrakar/relay/Platform;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/Platform;
+	public static fun values ()[Lcom/tamrakar/relay/Platform;
+}
+
+public final class com/tamrakar/relay/PlatformAndroidKt {
+	public static final fun getCurrentPlatform ()Lcom/tamrakar/relay/Platform;
+}
+
+public final class com/tamrakar/relay/PlatformJvmKt {
+	public static final fun secureRandomBytes (I)[B
+	public static final fun sha256 ([[B)[B
+}
+
+public abstract interface class com/tamrakar/relay/Registration {
+	public abstract fun cancel ()V
+}
+
+public final class com/tamrakar/relay/Relay {
+	public static final field Companion Lcom/tamrakar/relay/Relay$Companion;
+	public final fun connect-pSVoIOQ (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun disconnect-J1AnDHI (Ljava/lang/String;)V
+	public final fun extension (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+	public final fun getDeviceId-CNbbG20 ()Ljava/lang/String;
+	public final fun getDeviceName ()Ljava/lang/String;
+	public final fun getDevices ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getDiagnostics ()Lcom/tamrakar/relay/Diagnostics;
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getPairing ()Lcom/tamrakar/relay/Pairing;
+	public final fun getScope ()Lkotlinx/coroutines/CoroutineScope;
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getStore ()Lcom/tamrakar/relay/RelayStore;
+	public final fun openStream-swf_uis (Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/TraceContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun openStream-swf_uis$default (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lcom/tamrakar/relay/TraceContext;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun remove-pSVoIOQ (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun rename-P90SKY4 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun serve-eaU27g4 (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lcom/tamrakar/relay/Registration;
+	public final fun setPermissions-P90SKY4 (Ljava/lang/String;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun whileRunning (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class com/tamrakar/relay/Relay$Companion {
+	public final fun create (Lkotlin/jvm/functions/Function1;)Lcom/tamrakar/relay/Relay;
+}
+
+public final class com/tamrakar/relay/Relay$State : java/lang/Enum {
+	public static final field Running Lcom/tamrakar/relay/Relay$State;
+	public static final field Starting Lcom/tamrakar/relay/Relay$State;
+	public static final field Stopped Lcom/tamrakar/relay/Relay$State;
+	public static final field Stopping Lcom/tamrakar/relay/Relay$State;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/Relay$State;
+	public static fun values ()[Lcom/tamrakar/relay/Relay$State;
+}
+
+public final class com/tamrakar/relay/RelayConfig {
+	public final fun getApprovePairing ()Lkotlin/jvm/functions/Function2;
+	public final fun getAutoConnect ()Z
+	public final fun getDefaultPermissions ()Ljava/util/Set;
+	public final fun getDeviceName ()Ljava/lang/String;
+	public final fun getDiagnosticsCapacity ()I
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getPlatform ()Lcom/tamrakar/relay/Platform;
+	public final fun getStore ()Lcom/tamrakar/relay/RelayStore;
+	public final fun getTransport ()Lcom/tamrakar/relay/transport/RelayTransport;
+}
+
+public final class com/tamrakar/relay/RelayConfig$Builder {
+	public final fun device (Lkotlin/jvm/functions/Function1;)V
+	public final fun getApprovePairing ()Lkotlin/jvm/functions/Function2;
+	public final fun getAutoConnect ()Z
+	public final fun getDefaultPermissions ()Ljava/util/Set;
+	public final fun getDiagnosticsCapacity ()I
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getStore ()Lcom/tamrakar/relay/RelayStore;
+	public final fun getTransport ()Lcom/tamrakar/relay/transport/RelayTransport;
+	public final fun setApprovePairing (Lkotlin/jvm/functions/Function2;)V
+	public final fun setAutoConnect (Z)V
+	public final fun setDefaultPermissions (Ljava/util/Set;)V
+	public final fun setDiagnosticsCapacity (I)V
+	public final fun setNamespace (Ljava/lang/String;)V
+	public final fun setStore (Lcom/tamrakar/relay/RelayStore;)V
+	public final fun setTransport (Lcom/tamrakar/relay/transport/RelayTransport;)V
+}
+
+public final class com/tamrakar/relay/RelayConfig$DeviceBuilder {
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPlatform ()Lcom/tamrakar/relay/Platform;
+	public final fun setName (Ljava/lang/String;)V
+	public final fun setPlatform (Lcom/tamrakar/relay/Platform;)V
+}
+
+public abstract interface annotation class com/tamrakar/relay/RelayDsl : java/lang/annotation/Annotation {
+}
+
+public final class com/tamrakar/relay/RelayError : java/lang/Enum {
+	public static final field AuthenticationFailed Lcom/tamrakar/relay/RelayError;
+	public static final field ConnectionLost Lcom/tamrakar/relay/RelayError;
+	public static final field CoordinationUnavailable Lcom/tamrakar/relay/RelayError;
+	public static final field DeviceOffline Lcom/tamrakar/relay/RelayError;
+	public static final field DirectPathUnavailable Lcom/tamrakar/relay/RelayError;
+	public static final field DisallowedPath Lcom/tamrakar/relay/RelayError;
+	public static final field Expired Lcom/tamrakar/relay/RelayError;
+	public static final field HandlerFailed Lcom/tamrakar/relay/RelayError;
+	public static final field IceNegotiationFailed Lcom/tamrakar/relay/RelayError;
+	public static final field InsufficientStorage Lcom/tamrakar/relay/RelayError;
+	public static final field IntegrityFailure Lcom/tamrakar/relay/RelayError;
+	public static final field Internal Lcom/tamrakar/relay/RelayError;
+	public static final field InvitationInvalid Lcom/tamrakar/relay/RelayError;
+	public static final field MalformedData Lcom/tamrakar/relay/RelayError;
+	public static final field NoPhysicalNetwork Lcom/tamrakar/relay/RelayError;
+	public static final field NotPaired Lcom/tamrakar/relay/RelayError;
+	public static final field NotRunning Lcom/tamrakar/relay/RelayError;
+	public static final field PairingRejected Lcom/tamrakar/relay/RelayError;
+	public static final field PermissionDenied Lcom/tamrakar/relay/RelayError;
+	public static final field ProtocolIncompatible Lcom/tamrakar/relay/RelayError;
+	public static final field QuicHandshakeFailed Lcom/tamrakar/relay/RelayError;
+	public static final field ServiceUnavailable Lcom/tamrakar/relay/RelayError;
+	public static final field SourceChanged Lcom/tamrakar/relay/RelayError;
+	public static final field Timeout Lcom/tamrakar/relay/RelayError;
+	public static final field TransferCancelled Lcom/tamrakar/relay/RelayError;
+	public static final field TransferRejected Lcom/tamrakar/relay/RelayError;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMessage ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/RelayError;
+	public static fun values ()[Lcom/tamrakar/relay/RelayError;
+}
+
+public final class com/tamrakar/relay/RelayException : java/lang/Exception {
+	public fun <init> (Lcom/tamrakar/relay/RelayError;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Lcom/tamrakar/relay/RelayError;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getError ()Lcom/tamrakar/relay/RelayError;
+}
+
+public abstract interface class com/tamrakar/relay/RelayStore {
+	public abstract fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun put (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/TraceContext {
+	public static final field Companion Lcom/tamrakar/relay/TraceContext$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun child ()Lcom/tamrakar/relay/TraceContext;
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/tamrakar/relay/TraceContext;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/TraceContext;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/TraceContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSpanId ()Ljava/lang/String;
+	public final fun getTraceId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/TraceContext$Companion {
+	public final fun create ()Lcom/tamrakar/relay/TraceContext;
+}
+
+public final class com/tamrakar/relay/TraceEvent {
+	public static final field Companion Lcom/tamrakar/relay/TraceEvent$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJLjava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJLjava/lang/String;Ljava/util/Map;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/util/Map;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJLjava/lang/String;Ljava/util/Map;Ljava/lang/String;)Lcom/tamrakar/relay/TraceEvent;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/TraceEvent;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJLjava/lang/String;Ljava/util/Map;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/TraceEvent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAttributes ()Ljava/util/Map;
+	public final fun getDurationMicros ()J
+	public final fun getError ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPeer ()Ljava/lang/String;
+	public final fun getSpanId ()Ljava/lang/String;
+	public final fun getStartedAtMillis ()J
+	public final fun getTraceId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/TraceEvent$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/TraceEvent$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/TraceEvent;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/TraceEvent;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/TraceEvent$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Empty {
+	public static final field Companion Lcom/tamrakar/relay/protocol/Empty$Companion;
+	public fun <init> ()V
+}
+
+public final synthetic class com/tamrakar/relay/protocol/Empty$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/Empty$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/Empty;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/Empty;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Empty$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Frame {
+	public fun <init> (I[B)V
+	public final fun getBody ()[B
+	public final fun getType ()I
+}
+
+public final class com/tamrakar/relay/protocol/FrameType {
+	public static final field ACK I
+	public static final field ERROR I
+	public static final field EVENT I
+	public static final field GOODBYE I
+	public static final field HELLO I
+	public static final field HELLO_ACK I
+	public static final field HINTS I
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/FrameType;
+	public static final field PAIR_NONCE I
+	public static final field PAIR_REQUEST I
+	public static final field PAIR_RESPONSE I
+	public static final field REQUEST I
+	public static final field RESPONSE I
+	public static final field SERVICES I
+	public static final field STREAM_ACCEPT I
+	public static final field STREAM_CLOSE I
+	public static final field STREAM_DATA I
+	public static final field STREAM_OPEN I
+	public static final field TRANSFER_ACCEPT I
+	public static final field TRANSFER_CHUNK I
+	public static final field TRANSFER_COMPLETE I
+	public static final field TRANSFER_FILE I
+	public static final field TRANSFER_FILE_END I
+	public static final field TRANSFER_OFFER I
+	public static final field TRANSFER_REJECT I
+	public static final field TRANSFER_RESUME I
+}
+
+public final class com/tamrakar/relay/protocol/Hello {
+	public static final field Companion Lcom/tamrakar/relay/protocol/Hello$Companion;
+	public fun <init> ()V
+	public fun <init> (IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZ)V
+	public synthetic fun <init> (IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public final fun copy (IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZ)Lcom/tamrakar/relay/protocol/Hello;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/protocol/Hello;IILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZZILjava/lang/Object;)Lcom/tamrakar/relay/protocol/Hello;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxVersion ()I
+	public final fun getMinVersion ()I
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNamespace ()Ljava/lang/String;
+	public final fun getPaired ()Z
+	public final fun getPlatform ()Ljava/lang/String;
+	public final fun getServices ()Ljava/util/List;
+	public final fun getVisible ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/protocol/Hello$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/Hello$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/Hello;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/Hello;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Hello$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Hints {
+	public static final field Companion Lcom/tamrakar/relay/protocol/Hints$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/tamrakar/relay/protocol/Hints;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/protocol/Hints;Ljava/util/List;ILjava/lang/Object;)Lcom/tamrakar/relay/protocol/Hints;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHints ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/protocol/Hints$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/Hints$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/Hints;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/Hints;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Hints$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/PairNonce {
+	public static final field Companion Lcom/tamrakar/relay/protocol/PairNonce$Companion;
+	public fun <init> ()V
+	public fun <init> ([B)V
+	public synthetic fun <init> ([BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getNonce ()[B
+}
+
+public final synthetic class com/tamrakar/relay/protocol/PairNonce$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/PairNonce$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/PairNonce;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/PairNonce;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/PairNonce$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/PairRequest {
+	public static final field Companion Lcom/tamrakar/relay/protocol/PairRequest$Companion;
+	public fun <init> ()V
+	public fun <init> ([B[B)V
+	public synthetic fun <init> ([B[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCommitment ()[B
+	public final fun getSecret ()[B
+}
+
+public final synthetic class com/tamrakar/relay/protocol/PairRequest$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/PairRequest$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/PairRequest;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/PairRequest;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/PairRequest$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/PairResponse {
+	public static final field Companion Lcom/tamrakar/relay/protocol/PairResponse$Companion;
+	public fun <init> ()V
+	public fun <init> (ZLjava/lang/String;)V
+	public synthetic fun <init> (ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (ZLjava/lang/String;)Lcom/tamrakar/relay/protocol/PairResponse;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/protocol/PairResponse;ZLjava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/protocol/PairResponse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccepted ()Z
+	public final fun getError ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/protocol/PairResponse$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/PairResponse$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/PairResponse;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/PairResponse;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/PairResponse$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Services {
+	public static final field Companion Lcom/tamrakar/relay/protocol/Services$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/tamrakar/relay/protocol/Services;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/protocol/Services;Ljava/util/List;ILjava/lang/Object;)Lcom/tamrakar/relay/protocol/Services;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getServices ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/protocol/Services$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/Services$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/Services;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/Services;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Services$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/StreamOpen {
+	public static final field Companion Lcom/tamrakar/relay/protocol/StreamOpen$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/tamrakar/relay/protocol/StreamOpen;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/protocol/StreamOpen;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/protocol/StreamOpen;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getService ()Ljava/lang/String;
+	public final fun getSpanId ()Ljava/lang/String;
+	public final fun getTraceId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/protocol/StreamOpen$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/StreamOpen$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/StreamOpen;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/StreamOpen;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/StreamOpen$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/Wire {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/Wire;
+	public final fun decode (Lkotlinx/serialization/DeserializationStrategy;[B)Ljava/lang/Object;
+	public final fun encode (Lkotlinx/serialization/SerializationStrategy;Ljava/lang/Object;)[B
+	public final fun getProto ()Lkotlinx/serialization/protobuf/ProtoBuf;
+}
+
+public final class com/tamrakar/relay/protocol/WireError {
+	public static final field Companion Lcom/tamrakar/relay/protocol/WireError$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/tamrakar/relay/protocol/WireError;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/protocol/WireError;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/protocol/WireError;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getError ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun toException ()Lcom/tamrakar/relay/RelayException;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/tamrakar/relay/protocol/WireError$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/tamrakar/relay/protocol/WireError$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/tamrakar/relay/protocol/WireError;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/tamrakar/relay/protocol/WireError;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/WireError$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/tamrakar/relay/protocol/WireKt {
+	public static final field MAX_FRAME I
+	public static final field PROTOCOL_VERSION I
+	public static final fun decodeJson (Lkotlinx/serialization/DeserializationStrategy;[B)Ljava/lang/Object;
+	public static final fun getRelayJson ()Lkotlinx/serialization/json/Json;
+	public static final fun readFrame (Lcom/tamrakar/relay/transport/RelayStream;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun readFrame$default (Lcom/tamrakar/relay/transport/RelayStream;ILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun readFully (Lcom/tamrakar/relay/transport/RelayStream;[BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun readFully$default (Lcom/tamrakar/relay/transport/RelayStream;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun writeFrame (Lcom/tamrakar/relay/transport/RelayStream;I[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transport/ActiveTransport {
+	public abstract fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun dial-P90SKY4 (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getDeviceId-e1w6pbA ()Ljava/lang/String;
+	public fun getNearby ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun hints (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/transport/ActiveTransport$DefaultImpls {
+	public static fun getNearby (Lcom/tamrakar/relay/transport/ActiveTransport;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public abstract interface class com/tamrakar/relay/transport/Link {
+	public abstract fun accept (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun close ()V
+	public abstract fun getPeer-e1w6pbA ()Ljava/lang/String;
+	public abstract fun getStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun open (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transport/LinkStatus {
+}
+
+public final class com/tamrakar/relay/transport/LinkStatus$Down : com/tamrakar/relay/transport/LinkStatus {
+	public static final field INSTANCE Lcom/tamrakar/relay/transport/LinkStatus$Down;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/transport/LinkStatus$Paused : com/tamrakar/relay/transport/LinkStatus {
+	public static final field INSTANCE Lcom/tamrakar/relay/transport/LinkStatus$Paused;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/transport/LinkStatus$Up : com/tamrakar/relay/transport/LinkStatus {
+	public fun <init> (Lcom/tamrakar/relay/DataPath;)V
+	public final fun component1 ()Lcom/tamrakar/relay/DataPath;
+	public final fun copy (Lcom/tamrakar/relay/DataPath;)Lcom/tamrakar/relay/transport/LinkStatus$Up;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/transport/LinkStatus$Up;Lcom/tamrakar/relay/DataPath;ILjava/lang/Object;)Lcom/tamrakar/relay/transport/LinkStatus$Up;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPath ()Lcom/tamrakar/relay/DataPath;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/tamrakar/relay/transport/RelayStream {
+	public abstract fun close ()V
+	public abstract fun finish (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun read ([BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun read$default (Lcom/tamrakar/relay/transport/RelayStream;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun write ([BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun write$default (Lcom/tamrakar/relay/transport/RelayStream;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/transport/RelayStream$DefaultImpls {
+	public static synthetic fun read$default (Lcom/tamrakar/relay/transport/RelayStream;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun write$default (Lcom/tamrakar/relay/transport/RelayStream;[BIILkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transport/RelayTransport {
+	public abstract fun start ([BLcom/tamrakar/relay/transport/TransportHost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transport/TransportHost {
+	public abstract fun getPairing ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getScope ()Lkotlinx/coroutines/CoroutineScope;
+	public abstract fun getStore ()Lcom/tamrakar/relay/RelayStore;
+	public abstract fun getTrusted ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun onIncoming (Lcom/tamrakar/relay/transport/Link;)V
+}
+
+public final class com/tamrakar/relay/transport/TransportKt {
+	public static final fun use (Lcom/tamrakar/relay/transport/RelayStream;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
+}
+

@@ -5,6 +5,10 @@ import com.tamrakar.relay.Device
 import com.tamrakar.relay.FileStore
 import com.tamrakar.relay.Relay
 import com.tamrakar.relay.RelayException
+import com.tamrakar.relay.clipboard.ClipContent
+import com.tamrakar.relay.clipboard.Clipboard
+import com.tamrakar.relay.clipboard.DesktopClipboard
+import com.tamrakar.relay.clipboard.clipboard
 import com.tamrakar.relay.direct.direct
 import com.tamrakar.relay.messaging.Messaging
 import com.tamrakar.relay.messaging.messaging
@@ -24,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.channels.FileLock
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.minutes
 
@@ -36,9 +41,14 @@ private const val USAGE = """Usage: relay [options] <command>
   send <device> <path>...       Send files and folders
   message <device> <text>       Send a text message
   receive <folder> [--invite]   Accept files and messages until stopped
+  copy <device> [text]          Send text, or what's on the clipboard, to a device
+  clipboard                     Share the clipboard with connected devices until
+                                stopped. Copies made here are sent on macOS only.
+                                Entries marked secret by password managers aren't.
 
 A device is its name or the start of its ID. Devices paired here may send
-files and messages, which are only accepted while `receive` runs.
+files, messages and clipboard entries, which are only accepted while `receive`
+or `clipboard` runs.
 
 Options:
   --lan-only        Don't use Tailcat to find devices on other networks
@@ -70,6 +80,9 @@ private fun MutableList<String>.option(name: String): String? {
     return if (i < size) removeAt(i) else throw UsageException("$name needs a value")
 }
 
+// Kept here because Java closes an unreachable file, which would end the lock.
+private var lock: FileLock? = null
+
 private suspend fun run(args: MutableList<String>) {
     val trace = args.option("--trace")
     val lanOnly = args.remove("--lan-only")
@@ -79,23 +92,24 @@ private suspend fun run(args: MutableList<String>) {
     val command = args.removeFirstOrNull() ?: throw UsageException("no command given")
     if (command in listOf("help", "--help", "-h")) return println(USAGE)
     val wanted = when (command) {
-        "invite", "devices" -> 0..0
+        "invite", "devices", "clipboard" -> 0..0
         "accept", "remove", "receive" -> 1..1
         "send" -> 2..Int.MAX_VALUE
         "message" -> 2..2
+        "copy" -> 1..2
         else -> throw UsageException("unknown command: $command")
     }
     if (args.size !in wanted) throw UsageException("wrong number of arguments for $command")
 
     val home = File(System.getenv("RELAY_HOME") ?: "${System.getProperty("user.home")}/.relay").apply { mkdirs() }
     // Two processes with one identity would take each other's connections.
-    val lock = RandomAccessFile(File(home, ".lock"), "rw").channel
-    if (lock.tryLock() == null) throw UsageException("relay is already running with $home")
+    lock = RandomAccessFile(File(home, ".lock"), "rw").channel.tryLock()
+    if (lock == null) throw UsageException("relay is already running with $home")
 
     val relay = Relay.create {
         namespace = "com.tamrakar.relay.app"
         store = FileStore(home)
-        defaultPermissions = setOf(Messaging.SEND, Transfers.SEND)
+        defaultPermissions = setOf(Messaging.SEND, Transfers.SEND, Clipboard.SEND)
         approvePairing = { println("${it.name} is pairing. Code on both devices: ${it.verificationCode}"); true }
         direct {
             if (!tailcatOnly) lan()
@@ -126,12 +140,31 @@ private suspend fun CoroutineScope.execute(relay: Relay, command: String, args: 
                 ?: throw UsageException("nobody used the invitation in time")
             println("Paired with ${d.first { it.id !in before }.name}.")
         }
-        "accept" -> relay.pairing.accept(args[0]).let { println("Paired with ${it.name}. Code on both devices: ${it.verificationCode}") }
+        "accept" -> relay.pairing.accept(args[0]) { name, code -> println("Waiting for $name. Code on both devices: $code") }.let { println("Paired with ${it.name}.") }
         "devices" -> relay.devices.value.forEach { println("${it.id.short}  ${it.platform}  ${it.name}") }
         "remove" -> relay.find(args[0]).let { relay.remove(it.id); println("Removed ${it.name}.") }
         "message" -> {
             val r = relay.send(relay.find(args[0]).id, "text", args[1])
             println("Delivered in ${r.took.inWholeMilliseconds} ms.")
+        }
+        "copy" -> {
+            val content = args.getOrNull(1)?.let { ClipContent(it) } ?: DesktopClipboard().read() ?: throw UsageException("the clipboard is empty")
+            val device = relay.find(args[0])
+            relay.clipboard.send(device.id, relay.clipboard.add(content))
+            println("Sent to ${device.name}.")
+        }
+        "clipboard" -> {
+            relay.clipboard.sync(DesktopClipboard())
+            launch {
+                var last: String? = null
+                relay.clipboard.history.collect { l ->
+                    val c = l.firstOrNull()?.takeIf { it.id != last } ?: return@collect
+                    last = c.id
+                    println("${c.content.mimeType} from ${if (c.origin == relay.deviceId) "here" else c.origin.short}")
+                }
+            }
+            println("Sharing the clipboard. Press Ctrl+C to stop.")
+            awaitCancellation()
         }
         "send" -> {
             val device = relay.find(args[0])
@@ -150,6 +183,10 @@ private suspend fun CoroutineScope.execute(relay: Relay, command: String, args: 
         }
         "receive" -> {
             relay.transfers.receiveInto(FolderDestination(File(args[0]))) { true }
+            launch {
+                val seen = mutableSetOf<String>()
+                relay.clipboard.history.collect { l -> l.filter { seen.add(it.id) }.forEach { println("${it.content.mimeType} copied by ${it.origin.short}") } }
+            }
             launch { relay.subscribe<String>("text").collect { m -> println("message from ${m.from.short}: ${m.payload}") } }
             launch {
                 val seen = mutableSetOf<String>()

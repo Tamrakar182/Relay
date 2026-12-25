@@ -3,7 +3,8 @@
 // Rejecting ICE relay candidates is not enough: a host candidate on a VPN
 // interface, or an unbound socket following a VPN default route, can still be
 // carried by a relay underneath. So every socket handed to ICE is created
-// here, bound to an approved interface, and creation fails otherwise.
+// here, bound to an approved interface. Where Android forbids binding, each
+// destination's route is checked instead: see routed.
 package route
 
 import (
@@ -157,9 +158,11 @@ type Net struct {
 	*stdnet.Net
 	policy Policy
 
-	mu      sync.Mutex
-	sockets map[netip.AddrPort]string // local address -> interface it is bound to
-	refused int
+	mu       sync.Mutex
+	sockets  map[netip.AddrPort]string // local address -> interface it is bound to
+	refused  int
+	denied   int // of those, sockets the system wouldn't bind
+	rerouted int // addresses that the system would send elsewhere
 }
 
 // NewNet returns a Net enforcing p. It fails if no interface is eligible.
@@ -263,6 +266,29 @@ func (n *Net) Refused() int {
 	return n.refused
 }
 
+// Denied reports whether the system refused every socket, as it does under a
+// VPN that apps may not bypass.
+func (n *Net) Denied() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.denied > 0 && len(n.sockets) == 0
+}
+
+// Rerouted reports whether an address was refused because the system would
+// have sent its traffic through a VPN or another interface.
+func (n *Net) Rerouted() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.rerouted > 0
+}
+
+// mayFollowRoutes reports whether a failed bind means that the system forbids
+// choosing an interface. Tests replace these two.
+var (
+	mayFollowRoutes = func(err error) bool { return runtime.GOOS == "android" && errors.Is(err, syscall.EPERM) }
+	routeSource     = systemSource
+)
+
 // ListenUDP opens a socket on laddr, bound to the interface that owns it.
 func (n *Net) ListenUDP(network string, laddr *net.UDPAddr) (transport.UDPConn, error) {
 	if laddr == nil || laddr.IP == nil || laddr.IP.IsUnspecified() {
@@ -275,15 +301,22 @@ func (n *Net) ListenUDP(network string, laddr *net.UDPAddr) (transport.UDPConn, 
 		return nil, n.refuse("local address is not on an approved interface")
 	}
 	var bindErr error
+	var follow bool
 	lc := net.ListenConfig{Control: func(_, _ string, c syscall.RawConn) error {
 		if err := c.Control(func(fd uintptr) { bindErr = bindSocket(fd, ifc, ip.Is6()) }); err != nil {
 			return err
+		}
+		if bindErr != nil && mayFollowRoutes(bindErr) {
+			follow, bindErr = true, nil
 		}
 		return bindErr
 	}}
 	pc, err := lc.ListenPacket(context.Background(), network, laddr.String())
 	if err != nil {
 		if bindErr != nil {
+			n.mu.Lock()
+			n.denied++
+			n.mu.Unlock()
 			return nil, errors.Join(n.refuse("could not bind the socket to its interface"), bindErr)
 		}
 		return nil, err
@@ -297,17 +330,86 @@ func (n *Net) ListenUDP(network string, laddr *net.UDPAddr) (transport.UDPConn, 
 	n.mu.Lock()
 	n.sockets[la] = ifc.Name
 	n.mu.Unlock()
-	return &boundConn{UDPConn: uc, onClose: func() {
+	bc := &boundConn{UDPConn: uc, onClose: func() {
 		n.mu.Lock()
 		delete(n.sockets, la)
 		n.mu.Unlock()
-	}}, nil
+	}}
+	if follow {
+		bc.routed = &routed{local: ip.WithZone(""), source: routeSource, known: map[netip.Addr]verdict{}, onDeny: func() {
+			n.mu.Lock()
+			n.rerouted++
+			n.mu.Unlock()
+		}}
+	}
+	return bc, nil
 }
 
 type boundConn struct {
 	*net.UDPConn
 	once    sync.Once
 	onClose func()
+	routed  *routed // nil when bound to an interface
+}
+
+func (b *boundConn) allow(to netip.AddrPort) error {
+	if b.routed == nil {
+		return nil
+	}
+	return b.routed.check(to)
+}
+
+func (b *boundConn) allowUDP(to *net.UDPAddr) error {
+	if to == nil {
+		return b.allow(netip.AddrPort{})
+	}
+	return b.allow(to.AddrPort())
+}
+
+func (b *boundConn) WriteTo(p []byte, to net.Addr) (int, error) {
+	u, _ := to.(*net.UDPAddr)
+	return b.WriteToUDP(p, u)
+}
+
+func (b *boundConn) WriteToUDP(p []byte, to *net.UDPAddr) (int, error) {
+	if err := b.allowUDP(to); err != nil {
+		return 0, err
+	}
+	return b.UDPConn.WriteToUDP(p, to)
+}
+
+func (b *boundConn) WriteToUDPAddrPort(p []byte, to netip.AddrPort) (int, error) {
+	if err := b.allow(to); err != nil {
+		return 0, err
+	}
+	return b.UDPConn.WriteToUDPAddrPort(p, to)
+}
+
+func (b *boundConn) WriteMsgUDP(p, oob []byte, to *net.UDPAddr) (int, int, error) {
+	if err := b.allowUDP(to); err != nil {
+		return 0, 0, err
+	}
+	return b.UDPConn.WriteMsgUDP(p, oob, to)
+}
+
+func (b *boundConn) WriteMsgUDPAddrPort(p, oob []byte, to netip.AddrPort) (int, int, error) {
+	if err := b.allow(to); err != nil {
+		return 0, 0, err
+	}
+	return b.UDPConn.WriteMsgUDPAddrPort(p, oob, to)
+}
+
+// These sockets are never connected, and the raw one would skip the checks.
+
+func (b *boundConn) Write([]byte) (int, error) {
+	return 0, fail.New(fail.Internal, "socket isn't connected")
+}
+
+func (b *boundConn) SyscallConn() (syscall.RawConn, error) {
+	if b.routed != nil {
+		return nil, fail.New(fail.DisallowedPath, "no raw access to a checked socket")
+	}
+	return b.UDPConn.SyscallConn()
 }
 
 func (b *boundConn) Close() error {

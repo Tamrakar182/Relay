@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/setup"]
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: gomod
+    directory: /native/relaynet
+    schedule: { interval: weekly }
+    ignore:
+      # Must stay at the version Tailcat expects. Update both together, by hand.
+      - dependency-name: tailscale.com
+      - dependency-name: github.com/tailscale/tailcat
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      libraries: { patterns: ["*"], update-types: [minor, patch] }

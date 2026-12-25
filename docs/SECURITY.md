@@ -1,15 +1,25 @@
 # Security
 
+## Reporting a problem
+
+Use **Report a vulnerability** on the repository's Security tab, not a public issue. Leave out pairing codes and keys. Only the newest version gets fixes.
+
 ## What Relay protects
 
 - **Identity.** Each installation has an Ed25519 key. The device ID is the SHA-256 of its public key, so an ID can't be claimed without the key.
 - **Data in transit.** TLS 1.3 inside QUIC. Certificates are self-signed; both sides instead check that the peer's key matches the expected device ID, which replaces the usual authority check.
-- **Direct path only.** Relay and TURN candidates are rejected. Sockets are bound to physical interfaces, and the chosen path is checked before any data is sent. Being on a VPN interface counts as not direct, because a VPN may relay.
+- **Direct path only.** Relay and TURN candidates are rejected. Sockets are bound to physical interfaces, or where Android forbids that, checked against the system's route for each address. A route that changes to a VPN is noticed within 250 ms. The chosen path is checked before any data is sent. Being on a VPN interface counts as not direct, because a VPN may relay.
 - **Pairing.** An invitation holds a 128-bit secret, works once and expires (5 minutes by default). Both sides show the same six digits.
+- **Pairing with a device nearby.** Here only the digits stand between you and someone pretending to be your device, so both people have to confirm them. Each attempt has a one in a million chance of matching by luck; a commitment keeps anyone from trying out values until they match. A device answers such requests, and tells its name, only while the application makes it visible. The example app does so while its pairing screen is open, for at most 10 minutes.
 - **Permissions.** Each paired device holds a set of permissions here. New devices get none unless the application sets defaults. Only registered services and methods can be reached.
 - **Received files.** Paths are made relative and safe, existing files are never replaced, links aren't followed out of the folder, and every chunk is checked.
 
-On Android, interfaces are approved by the system's own network type rather than by name. A VPN with lockdown makes the connection fail, and Relay doesn't try to get around it.
+- **Shelf in the example app.** Devices you pair can see and fetch what is on this device's shelf; a switch per device turns that off. Files on it are copies in the app's private storage. Items go after a week unless kept.
+- **Example app.** It keeps the names of the last 200 transfers in its private storage until "Clear finished". On Android 10 and later, received files go to shared folders, where other apps with access to media or files can read them.
+- **Saved messages.** `enqueue` keeps a message in Relay's store until it's delivered, cancelled or expired. On Android that's encrypted; on desktop it's a file only its owner can read.
+- **Clipboard.** Entries that password managers mark as secret are never recorded or sent automatically. Where Relay can't see that marker (Windows, Linux), it captures nothing by itself. Secrets that aren't marked can't be recognised. History stays in memory, except pinned entries.
+
+On Android, interfaces are approved by the system's own network type rather than by name. If a VPN carries the traffic, the connection fails, and Relay doesn't try to get around it.
 
 ## What it doesn't protect against
 

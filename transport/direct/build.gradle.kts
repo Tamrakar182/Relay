@@ -1,4 +1,4 @@
-plugins { id("relay.library") }
+plugins { id("relay.published") }
 
 kotlin {
     android {
@@ -14,6 +14,7 @@ kotlin {
             kotlin.srcDir("src/jvmSharedTest/kotlin")
             dependencies {
                 implementation(project(":relay:messaging"))
+                implementation(project(":relay:services"))
                 implementation(project(":relay:transfer"))
             }
         }
@@ -21,6 +22,7 @@ kotlin {
             kotlin.srcDir("src/jvmSharedTest/kotlin")
             dependencies {
                 implementation(project(":relay:messaging"))
+                implementation(project(":relay:services"))
                 implementation(project(":relay:transfer"))
                 implementation(kotlin("test-junit"))
                 implementation(libs.androidx.test.runner)

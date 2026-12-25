@@ -1,0 +1,378 @@
+package com.tamrakar.relay.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import com.tamrakar.relay.ConnectionState
+import com.tamrakar.relay.InMemoryStore
+import com.tamrakar.relay.RelayConfig
+import androidx.compose.ui.graphics.luminance
+import com.tamrakar.relay.app.ui.App
+import com.tamrakar.relay.app.ui.Licenses
+import com.tamrakar.relay.app.ui.Shell
+import com.tamrakar.relay.app.ui.palette
+import com.tamrakar.relay.app.ui.RelayTheme
+import com.tamrakar.relay.app.ui.Scanner
+import com.tamrakar.relay.app.ui.Tab
+import com.tamrakar.relay.clipboard.ClipContent
+import com.tamrakar.relay.clipboard.SystemClipboard
+import com.tamrakar.relay.testing.SimulatedNetwork
+import com.tamrakar.relay.transfer.FolderDestination
+import com.tamrakar.relay.transfer.TransferStatus.Phase
+import com.tamrakar.relay.transfer.asSources
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.jetbrains.skia.EncodedImageFormat
+import java.awt.RenderingHints
+import java.awt.geom.Rectangle2D
+import java.awt.image.BufferedImage
+import java.awt.image.ConvolveOp
+import java.awt.image.DataBufferByte
+import java.awt.image.Kernel
+import java.io.File
+import java.util.Base64
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+private class Fake(val name: String, val net: SimulatedNetwork, val folder: File) : AppPlatform {
+    val saved = InMemoryStore()
+    @Volatile var copied: ClipContent? = null
+    override val clipboard = object : SystemClipboard {
+        override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+        override suspend fun read() = copied
+        override suspend fun write(content: ClipContent) { copied = content; changes.emit(Unit) }
+    }
+    override val clipboardLimit: String? = null
+    override val destination = FolderDestination(folder)
+    override val shelf = FolderShelf(File(folder.path + "-shelf"))
+    override fun configure(builder: RelayConfig.Builder) {
+        builder.device { name = this@Fake.name }
+        builder.store = saved
+        builder.transport = net.transport()
+    }
+    override fun open(location: String) = Unit
+}
+
+class AppTest {
+    private val dir = File("build/app-test").apply { deleteRecursively(); mkdirs() }
+    private val net = SimulatedNetwork()
+
+    private class Device(val model: AppModel, val platform: Fake) { val id get() = model.relay.deviceId!! }
+
+    private suspend fun device(name: String) = Fake(name, net, File(dir, name)).let { Device(AppModel(it).apply { start() }, it) }.also { d -> d.model.ready.first { it } }
+
+    private suspend fun AppModel.answerNext(yes: Boolean) = questions.first { it.isNotEmpty() }.first().also { answer(it, yes) }
+
+    private fun test(block: suspend CoroutineScope.(Device, Device) -> Unit) = runBlocking(Dispatchers.Default) {
+        withTimeout(50.seconds) {
+            val mac = device("Studio Mac")
+            val phone = device("Pocket Phone")
+            mac.model.invite()
+            phone.model.accept(mac.model.invitation.first { it != null }!!.code)
+            mac.model.answerNext(true)
+            for (d in listOf(mac, phone)) d.model.devices.first { it.singleOrNull()?.state == ConnectionState.Connected }
+            block(mac, phone)
+            mac.model.stop(); phone.model.stop()
+        }
+    }
+
+    @Test
+    fun filesAreAcceptedUnlessToldToAsk() = test { mac, phone ->
+        val file = File(dir, "photo.jpg").apply { writeBytes(ByteArray(300_000) { it.toByte() }) }
+        mac.model.change { it.copy(acceptFiles = false) }
+        mac.model.settings.first { !it.acceptFiles }
+        phone.model.send(mac.id) { file.asSources() }
+        mac.model.answerNext(false)
+        phone.model.transfers.first { it.isNotEmpty() }.single().status.first { it.phase.isFinal }.let { assertTrue(it.phase != Phase.Completed) }
+        mac.model.change { it.copy(acceptFiles = true) }
+        mac.model.settings.first { it.acceptFiles }
+        phone.model.send(mac.id) { file.asSources() }
+        val news = async(start = CoroutineStart.UNDISPATCHED) { mac.model.received.first() }
+        phone.model.transfers.first { it.size == 2 }.last().await()
+        news.await().let { assertEquals("photo.jpg from Pocket Phone", "${it.what} from ${it.from}"); assertTrue(File(it.location).exists()) }
+        assertContentEquals(file.readBytes(), File(mac.platform.folder, "photo.jpg").readBytes())
+    }
+
+    @Test
+    fun clipboardIsSharedOnlyWhenOn() = test { mac, phone ->
+        for (d in listOf(mac, phone)) d.model.change { it.copy(syncClipboard = true) }
+        for (d in listOf(mac, phone)) d.model.settings.first { it.syncClipboard }
+        delay(200)
+        mac.platform.clipboard.write(ClipContent("hello"))
+        while (phone.platform.copied?.text != "hello") delay(10)
+        mac.model.change { it.copy(syncClipboard = false) }
+        delay(200)
+        mac.platform.clipboard.write(ClipContent("later"))
+        delay(300)
+        assertEquals("hello", phone.platform.copied?.text)
+        phone.model.sendClipboard(mac.id) // an explicit send still works
+        mac.model.clips.first { l -> l.any { it.content.text == "hello" } }
+    }
+
+    @Test
+    fun settingsSurviveARestart(): Unit = runBlocking(Dispatchers.Default) {
+        val p = Fake("Mac", net, File(dir, "x"))
+        AppModel(p).apply { start(); ready.first { it }; change { it.copy(theme = Theme.Black) }; while (p.saved.get("app-settings") == null) delay(5); stop() }
+        AppModel(p).apply { start(); ready.first { it }; assertEquals(Theme.Black, settings.value.theme); stop() }
+    }
+
+    @Test
+    fun nearbyDevicesPairWithoutACode(): Unit = runBlocking(Dispatchers.Default) {
+        val mac = AppModel(Fake("Studio Mac", net, File(dir, "near-mac")))
+        val phone = AppModel(Fake("Pocket Phone", net, File(dir, "near-phone")))
+        withTimeout(30.seconds) {
+            mac.start(); phone.start()
+            val seeking = listOf(launch { mac.seekNearby() }, launch { phone.seekNearby() })
+            val found = mac.nearby.first { it.isNotEmpty() }.single()
+            assertEquals("Pocket Phone", found.name)
+            draw("nearby", mac, act = { click(Offset(1800f, 104f)) })
+            mac.pairNearby(found)
+            val here = mac.questions.first { it.isNotEmpty() }.single()
+            val there = phone.questions.first { it.isNotEmpty() }.single()
+            assertEquals((here.ask as Ask.Pair).request.verificationCode, (there.ask as Ask.Pair).request.verificationCode)
+            mac.answer(here, false)
+            phone.questions.first { it.isEmpty() } // goes away there too
+            assertTrue(mac.devices.value.isEmpty() && phone.devices.value.isEmpty())
+
+            mac.joining.first { it == null }
+            while (mac.questions.value.isEmpty()) { mac.pairNearby(found); delay(20) }
+            mac.answer(mac.questions.value.single(), true)
+            phone.answer(phone.questions.first { it.isNotEmpty() }.single(), true)
+            mac.devices.first { it.size == 1 }; phone.devices.first { it.size == 1 }
+            mac.nearby.first { it.isEmpty() }
+            seeking.forEach { it.cancel() }
+        }
+        mac.stop(); phone.stop()
+    }
+
+    @Test
+    fun theShelfIsSeenAndFetchedFromOtherDevices(): Unit = test { mac, phone ->
+        for (d in listOf(mac, phone)) d.model.change { it.copy(acceptFiles = false) }
+        val file = File(dir, "plan é.pdf").apply { writeBytes(Random(9).nextBytes(400_000)) }
+        val bytes = file.readBytes()
+        mac.model.shelveFiles { file.asSources() }
+        mac.model.shelf.mine.first { it.size == 1 }
+        mac.model.shelveText("https://kotlinlang.org")
+        val seen = phone.model.shelf.others.first { it[mac.id]?.size == 2 }.getValue(mac.id)
+        assertEquals(listOf("https://kotlinlang.org", null), seen.map { it.text })
+        file.delete() // the shelf has its own copy
+        draw("shelf", phone.model, 400, 820, tab = Tab.Shelf)
+        draw("shelf-mine", mac.model, tab = Tab.Shelf)
+
+        // Asked for here, so it arrives without a question.
+        phone.model.fetch(mac.id, seen[1])
+        val got = phone.model.received.first()
+        assertContentEquals(bytes, File(got.location).readBytes())
+        assertEquals("plan é.pdf", got.name)
+
+        val item = mac.model.shelf.mine.value.last()
+        mac.model.keep(item, true)
+        phone.model.shelf.others.first { l -> l[mac.id]!!.any { it.expiresAtMillis == null } }
+        mac.model.unshelve(item)
+        phone.model.shelf.others.first { it[mac.id]?.size == 1 }
+        while (File(mac.platform.folder.path + "-shelf").list()!!.isNotEmpty()) delay(5)
+        phone.model.fetch(mac.id, item)
+        assertTrue("gone" in phone.model.messages.first { "Paired" !in it })
+
+        // A device that may not look sees nothing new.
+        mac.model.allow(mac.model.devices.value.single(), Shelf.SEE, false)
+        mac.model.devices.first { Shelf.SEE !in it.single().permissions }
+        mac.model.shelveText("private")
+        mac.model.shelf.mine.first { it.size == 2 }
+        delay(300)
+        assertTrue(phone.model.shelf.others.value.values.flatten().none { it.text == "private" })
+        // It's still there after a restart.
+        mac.model.stop()
+        AppModel(mac.platform).apply { start(); ready.first { it }; assertEquals(2, shelf.mine.value.size); stop() }
+    }
+
+    @Test
+    fun historySurvivesARestart(): Unit = test { mac, phone ->
+        val file = File(dir, "note.txt").apply { writeText("hi") }
+        phone.model.send(mac.id) { file.asSources() }
+        mac.model.history.first { it.isNotEmpty() }
+        while (mac.platform.saved.get("app-history") == null) delay(5)
+        mac.model.stop()
+        val again = AppModel(mac.platform).apply { start(); ready.first { it } }
+        val p = again.history.value.single()
+        assertEquals(listOf("note.txt", "Pocket Phone", false, Outcome.Done), listOf(p.name, p.device, p.outgoing, p.outcome))
+        assertEquals("hi", File(p.location!!).readText())
+        draw("history", again, 400, 820, tab = Tab.Transfers)
+        again.clearFinished()
+        again.history.first { it.isEmpty() }
+        again.stop()
+    }
+
+    @Test
+    fun aCameraCanReadTheCode() {
+        val text = "relay://pair/" + "Ab3_".repeat(120)
+        val q = qr(text)
+        val s = 4
+        val n = (q.size + 8) * s
+        val stride = n + 7 // cameras pad their rows
+        val luma = ByteArray(stride * n) { i ->
+            val (x, y) = i % stride to i / stride
+            if (q.getOrNull(y / s - 4)?.getOrNull(x / s - 4) == true) 20 else 220.toByte()
+        }
+        assertEquals(text, readQr(luma, stride, n, n))
+        assertEquals(null, readQr(ByteArray(stride * n), stride, n, n))
+    }
+
+    /** Invitations with an Internet address are about 750 characters, which makes a dense code. */
+    @Test
+    fun aLongCodeReadsInARoughPicture() {
+        val text = "relay://pair/" + Random(1).nextBytes(551).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        val q = qr(text)
+        val unreadable = mutableListOf<String>()
+        for (part in listOf(0.9, 0.7, 0.55, 0.45)) for (angle in listOf(0.0, 8.0, 90.0, 187.0)) {
+            val image = BufferedImage(1920, 1080, BufferedImage.TYPE_BYTE_GRAY)
+            val s = 1080 * part * (if (angle % 90 == 0.0) 1.0 else 0.88) / (q.size + 8)
+            image.createGraphics().apply {
+                setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                color = java.awt.Color(200, 200, 200)
+                fillRect(0, 0, 1920, 1080)
+                translate(960, 540)
+                rotate(Math.toRadians(angle))
+                color = java.awt.Color(70, 70, 70)
+                val o = -q.size * s / 2
+                q.forEachIndexed { y, row -> row.forEachIndexed { x, on -> if (on) fill(Rectangle2D.Double(o + x * s, o + y * s, s, s)) } }
+            }.dispose()
+            val soft = ConvolveOp(Kernel(3, 3, FloatArray(9) { 1 / 9f }), ConvolveOp.EDGE_NO_OP, null).filter(image, null)
+            val luma = (soft.raster.dataBuffer as DataBufferByte).data
+            if (readQr(luma, 1920, 1920, 1080) != text) unreadable += "$part of the height at $angle degrees"
+        }
+        assertEquals(emptyList(), unreadable)
+    }
+
+    /** The person approving is told to compare codes, so the other device must show one by then. */
+    @Test
+    fun bothDevicesShowTheCodeBeforeApproval() = runBlocking(Dispatchers.Default) {
+        withTimeout(20.seconds) {
+            val mac = device("Mac")
+            val phone = device("Phone")
+            mac.model.invite()
+            phone.model.accept(mac.model.invitation.first { it != null }!!.code)
+            val asked = mac.model.questions.first { it.isNotEmpty() }.first()
+            val shown = phone.model.joining.first { it?.code != null }!!
+            assertEquals((asked.ask as Ask.Pair).request.verificationCode, shown.code)
+            assertEquals("Mac", shown.name)
+            draw("joining", phone.model)
+            mac.model.answer(asked, true)
+            phone.model.joining.first { it == null }
+            assertEquals(1, phone.model.devices.value.size)
+
+            for ((i, st) in listOf(Settings(Theme.Dark, hue = 185), Settings(Theme.Light, hue = 295, vivid = false, roundLetters = false), Settings(Theme.Black, hue = 130)).withIndex()) {
+                mac.model.change { st }
+                mac.model.settings.first { it == st }
+                draw("look-$i", mac.model, 400, 1500, settings = st, tab = Tab.Settings)
+            }
+
+            // A failure stays on screen until it's been read.
+            phone.model.accept("relay://pair/nonsense")
+            assertTrue("expired" in phone.model.joining.first { it?.problem != null }!!.problem!!)
+            draw("failed", phone.model)
+            phone.model.stopJoining()
+            assertEquals(null, phone.model.joining.value)
+
+            // Closing the dialog withdraws the invitation.
+            mac.model.invite()
+            mac.model.invitation.first { it != null }
+            mac.model.stopInviting()
+            mac.model.relay.pairing.isOpen.first { !it }
+            draw("pairing", mac.model) { click(Offset(1820f, 104f)) }
+            draw("pairing-phone", mac.model, 400, 820, { m, _ -> Box(m.background(Color.DarkGray)) }) { click(Offset(690f, 104f)) }
+            mac.model.stop(); phone.model.stop()
+        }
+    }
+
+    /** Text must be readable with any color a person picks. */
+    @Test
+    fun everyColorIsReadable() {
+        val poor = mutableListOf<String>()
+        for (hue in 0..359 step 3) for (vivid in listOf(true, false)) for (dark in listOf(true, false)) palette(hue, vivid, dark).run {
+            for ((name, text, behind) in listOf(
+                Triple("primary", onPrimary, primary), Triple("primaryContainer", onPrimaryContainer, primaryContainer),
+                Triple("secondaryContainer", onSecondaryContainer, secondaryContainer), Triple("surface", onSurface, surface),
+                Triple("card", onSurfaceVariant, surfaceContainer), Triple("link", primary, surfaceContainer), Triple("highest", onSurfaceVariant, surfaceContainerHighest),
+            )) {
+                val (a, b) = listOf(text.luminance(), behind.luminance()).sortedDescending()
+                if ((a + 0.05) / (b + 0.05) < 4.5) poor += "$name at $hue, vivid $vivid, dark $dark: ${(a + 0.05) / (b + 0.05)}"
+            }
+        }
+        assertEquals(emptyList(), poor)
+    }
+
+    @Test
+    fun everyLicenseHasItsText() = runBlocking<Unit> {
+        val all = Licenses.load()
+        assertTrue(all.libraries.size > 50)
+        for (l in all.libraries) assertTrue(l.license.isNotEmpty() && all.texts[l.text].length > 200, l.name)
+        for (name in listOf("tailscale.com", "github.com/quic-go/quic-go", "Google Sans Flex", "Go standard library")) assertTrue(all.libraries.any { it.name == name }, name)
+    }
+
+    private fun ImageComposeScene.click(at: Offset) {
+        sendPointerEvent(PointerEventType.Press, at)
+        sendPointerEvent(PointerEventType.Release, at)
+    }
+
+    private suspend fun draw(name: String, model: AppModel, w: Int = 980, h: Int = 680, scanner: Scanner? = null, settings: Settings = Settings(theme = Theme.Light), tab: Tab = Tab.Devices, then: Offset? = null, act: ImageComposeScene.() -> Unit = {}) {
+        val scene = ImageComposeScene(w * 2, h * 2, Density(2f)) { RelayTheme(settings) { App(model, Shell({}, scanner, dropped = { null }), tab) } }
+        try {
+            var t = 0L
+            repeat(60) { if (it == 20) scene.act(); if (it == 35 && then != null) scene.click(then); scene.render(t); t += 33_000_000; delay(8) }
+            File("build/screens").mkdirs()
+            File("build/screens/$name.png").writeBytes(scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        } finally {
+            scene.close()
+        }
+    }
+
+    /** Draws every screen to build/screens, for looking at. Fails if one can't be drawn. */
+    @Test
+    fun screensRender() = test { mac, phone ->
+        net.bandwidth = 1_500_000
+        mac.model.change { it.copy(acceptFiles = true) }
+        val video = File(dir, "Holiday video.mp4").apply { writeBytes(ByteArray(8_000_000)) }
+        val note = File(dir, "Notes.pdf").apply { writeBytes(ByteArray(40_000)) }
+        phone.model.send(mac.id) { note.asSources() }
+        phone.model.transfers.first { it.isNotEmpty() }.single().await()
+        phone.model.send(mac.id) { video.asSources() }
+        phone.model.sendText(mac.id, "https://kotlinlang.org/docs/multiplatform.html")
+        mac.model.sendText(phone.id, "val relay = Relay.create {\n    namespace = \"com.example.app\"\n}")
+        mac.model.clips.first { it.size == 2 }
+        mac.model.pin(mac.model.clips.value.last())
+        mac.model.transfers.first { it.size == 2 }.last().status.first { it.bytesDone > 1_500_000 }
+        val out = File("build/screens").apply { mkdirs() }
+        draw("connection", mac.model, 400, 820, then = Offset(510f, 500f)) { click(Offset(700f, 280f)) }
+        mac.model.copyReport(mac.model.devices.value.single())
+        while (mac.platform.copied?.text?.startsWith("state: Connected") != true) delay(5)
+        for (secret in listOf("Holiday", "Notes", "Pocket", "Studio", "kotlinlang")) assertTrue(secret !in mac.platform.copied!!.text!!, secret)
+        for ((kind, w, h) in listOf(Triple("wide", 980, 680), Triple("phone", 400, 820))) for (tab in Tab.entries) {
+            val theme = if (kind == "wide") Theme.Light else Theme.Dark
+            val scene = ImageComposeScene(w * 2, h * 2, Density(2f)) { RelayTheme(Settings(theme)) { App(mac.model, Shell({}, dropped = { null }), tab) } }
+            try {
+                var t = 0L
+                repeat(30) { scene.render(t); t += 33_000_000; delay(5) }
+                File(out, "$kind-$tab.png").writeBytes(scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            } finally {
+                scene.close()
+            }
+        }
+    }
+}

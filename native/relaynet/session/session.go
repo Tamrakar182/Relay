@@ -192,6 +192,10 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 		m := sig(coordination.EndOfCandidates)
 		if c != nil {
 			m.Type, m.Candidate = coordination.Candidate, c.Marshal()
+		} else if agent.Denied() {
+			// Nothing can connect without a socket, so don't wait for a timeout.
+			cancel(fail.New(fail.DisallowedPath, "the system doesn't allow direct sockets"))
+			return
 		}
 		select {
 		case out <- m:
@@ -257,7 +261,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 	wg.Go(func() {
 		select {
 		case <-iceFailed:
-			cancel(fail.New(fail.DirectPathUnavailable, "no direct path between the devices"))
+			cancel(noPath(agent, "no direct path between the devices"))
 		case <-sigCtx.Done():
 		}
 	})
@@ -276,7 +280,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 		if ctx.Err() != nil {
 			// Out of time with checks still running means no path was found.
 			if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
-				return nil, fail.New(fail.DirectPathUnavailable, "no direct path found in time")
+				return nil, noPath(agent, "no direct path found in time")
 			}
 			return nil, ctx.Err()
 		}
@@ -476,3 +480,12 @@ func (s *Session) Timing() Timing { return s.timing }
 func (s *Session) RTT() time.Duration { return s.ConnectionStats().SmoothedRTT }
 
 var _ net.PacketConn = (*quicpath.PacketConn)(nil)
+
+// noPath says why no path was found: a VPN in the way is something the user can
+// change.
+func noPath(a *icepath.Agent, msg string) error {
+	if a.Rerouted() {
+		return fail.New(fail.DisallowedPath, "a VPN would carry the traffic")
+	}
+	return fail.New(fail.DirectPathUnavailable, msg)
+}

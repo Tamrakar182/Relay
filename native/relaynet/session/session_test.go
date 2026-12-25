@@ -7,6 +7,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net"
+	"net/netip"
 	"runtime"
 	"strings"
 	"sync"
@@ -283,4 +284,25 @@ func BenchmarkThroughput(b *testing.B) {
 	}
 	st := x.ConnectionStats()
 	b.Logf("rtt %v, packets sent %d, lost %d", st.SmoothedRTT, st.PacketsSent, st.PacketsLost)
+}
+
+// As under a VPN that apps may not bypass: the interface exists, but the system
+// won't bind a socket to it.
+func TestDeniedSocketsFailAtOnce(t *testing.T) {
+	a, b := newID(t), newID(t)
+	ca, cb := pipe(t)
+	denied := loopback()
+	denied.Policy.Provider = func() ([]route.Interface, error) {
+		return []route.Interface{{Name: "nope0", Index: 99999, MTU: 1500, Addrs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}}}, nil
+	}
+	start := time.Now()
+	ra, rb := connect(t.Context(), ca, cb, Config{Identity: a, Peer: b.ID(), ICE: loopback()}, Config{Identity: b, Peer: a.ID(), ICE: denied})
+	for _, r := range []result{ra, rb} {
+		if fail.CodeOf(r.err) != fail.DisallowedPath {
+			t.Errorf("got %v", r.err)
+		}
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
 }

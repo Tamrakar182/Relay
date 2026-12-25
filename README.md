@@ -1,8 +1,42 @@
+<img src="docs/images/icon.png" alt="" width="96">
+
 # Relay
 
-A Kotlin Multiplatform SDK that connects a person's own devices directly: typed messages, calls and resumable file transfers, without an account and without any server that carries the data.
+[![Tests](../../actions/workflows/test.yml/badge.svg)](../../actions/workflows/test.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-**Status: 0.1.0, in development.** It works between macOS (Apple silicon) and Android emulators. It has not been tried on a physical phone or a real mobile network. [PROGRESS.md](PROGRESS.md) lists what has been verified and what hasn't.
+Send files, text and your clipboard straight between your own devices. No account, and no server that ever carries your data.
+
+Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Mac and Android that uses it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-transfers-dark.png">
+  <img src="docs/images/mac-transfers-light.png" alt="The Mac app sending a video to a phone, with a progress bar, speed and time left" width="800">
+</picture>
+
+<table><tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-devices-dark.png"><img src="docs/images/android-devices-light.png" alt="The Android app connected to a Mac over the local network" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-transfers-dark.png"><img src="docs/images/android-transfers-light.png" alt="The Android app receiving a video from the Mac" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-clipboard-dark.png"><img src="docs/images/android-clipboard-light.png" alt="Text and a link sent from the Mac, in the clipboard history" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-shelf-dark.png"><img src="docs/images/android-shelf-light.png" alt="Files and text on the Mac&#39;s shelf, ready to fetch" width="100%"></picture></td>
+</tr></table>
+
+> [!WARNING]
+> **Relay is young.** It works between Macs with Apple silicon and Android, tried on emulators with Android 10 and 17 and on one Android 16 phone over Wi-Fi. It hasn't been tried on a real mobile network, and has had no outside security review. [PROGRESS.md](PROGRESS.md) lists what has been verified and what hasn't.
+
+## The app
+
+- Pair by scanning a code, or tap a device nearby and compare six digits.
+- Send files and folders. Transfers pause, resume, and survive a lost connection or a restart.
+- Share the clipboard. What password managers mark as secret is left out.
+- Put things on the shelf for your other devices to fetch when they want.
+- Runs in the background, from the menu bar or a notification.
+
+Downloads are on the [releases page](../../releases). The Mac app isn't notarized by Apple: if macOS refuses to open it, go to System Settings, Privacy & Security, and choose Open Anyway.
+
+There are also a command-line tool and an [MCP server](docs/MCP.md) that lets an AI assistant send things to your devices, asking you each time.
+
+## The SDK
 
 ```kotlin
 val relay = Relay.create {
@@ -21,14 +55,40 @@ val mac = relay.pairing.accept(codeFromTheOtherDevice).device
 relay.messaging.on<BuildCompleted>("build.completed") { println(it.payload) }
 relay.send(mac, "build.completed", BuildCompleted("Collector", 12_000))
 
+// Or save it, and let it arrive whenever the device is next reachable
+relay.messaging.enqueue(mac, "build.completed", BuildCompleted("Collector", 12_000))
+
 // Calls
 relay.handle<Unit, String>("status") { "ok" }
 val status: String = relay.request(mac, "status")
+
+// Streams, in both directions, slowed to the receiver's pace
+relay.onStream<Unit, NetworkEvent>("network.events") { events.collect { send(it) } }
+relay.stream<NetworkEvent, Unit, _>(mac, "network.events") { incoming.collect(::show) }
+
+// Or group them into a versioned service that other devices can discover
+relay.registerService("com.example.builds", version = 2) {
+    event<BuildCompleted>("completed") { println(it.payload) }
+    request<Unit, String>("status") { "ok" }
+}
+val builds = relay.service(mac, "com.example.builds", versions = setOf(1, 2))
+
+// Clipboard, on both devices
+relay.clipboard.sync(DesktopClipboard())             // AndroidClipboard(context) on Android
 
 // Files: pause, resume, and continue after a lost connection or a restart
 relay.transfers.receiveInto(FolderDestination(downloads)) { offer -> askUser(offer) }
 val transfer = relay.transfers.send(mac, File("video.mp4").asSources())
 ```
+
+It isn't on Maven Central yet. Unpack `relay-sdk-<version>.zip` from a release and point Gradle at the folder:
+
+```kotlin
+repositories { maven("path/to/relay-sdk") }
+dependencies { implementation("com.tamrakar.relay:relay-direct:0.1.0") }
+```
+
+The other modules are `relay-messaging`, `relay-rpc`, `relay-streaming`, `relay-services`, `relay-clipboard` and `relay-transfer`, with `relay-testing` for a simulated network in tests. [samples/desktop](samples/desktop) is a small complete project.
 
 ## Direct or not at all
 
@@ -38,21 +98,20 @@ Relay sends application data only over a direct path between the two devices, on
 
 ## Build
 
-Needs JDK 21, Go 1.27, and the Android SDK with NDK 28.2 for Android.
+Needs JDK 21, Go 1.27.5 or newer, and for Android the SDK with NDK 28.2. The Mac library needs an Apple silicon Mac.
 
 ```sh
 scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
-./gradlew :apps:cli:installDist
-apps/cli/build/install/relay/bin/relay help
+
+./gradlew :apps:relay:desktop:run             # Mac app
+./gradlew :apps:relay:android:installDebug    # Android app
+./gradlew :apps:cli:installDist               # then apps/cli/build/install/relay/bin/relay help
 ```
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Security](docs/SECURITY.md)
-- [Networking](docs/NETWORKING.md)
-- [Protocol v1](docs/PROTOCOL_V1.md)
-- [Testing](docs/TESTING.md)
-- [Decisions](docs/DECISIONS.md)
+[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Networking](docs/NETWORKING.md) · [Protocol v1](docs/PROTOCOL_V1.md) · [Testing](docs/TESTING.md) · [Decisions](docs/DECISIONS.md) · [Releasing](docs/RELEASING.md)
 
-Licensed under [Apache 2.0](LICENSE).
+Questions, bugs and connection reports from your own network are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems [privately](docs/SECURITY.md#reporting-a-problem).
+
+Licensed under [Apache 2.0](LICENSE). Relay isn't affiliated with Tailscale.

@@ -1,0 +1,4 @@
+<paths>
+    <external-files-path name="received" path="received/" />
+    <cache-path name="clips" path="clips/" />
+</paths>

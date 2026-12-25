@@ -6,6 +6,7 @@ import com.tamrakar.relay.RelayException
 import com.tamrakar.relay.testing.SimulatedNetwork
 import com.tamrakar.relay.testing.pair
 import com.tamrakar.relay.testing.testRelay
+import com.tamrakar.relay.transport.use
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,18 @@ class RpcTest {
         error(RelayError.PermissionDenied) { b.request<Int, Int>(to, "private", 1) }
         error(RelayError.ServiceUnavailable) { b.request<Int, Int>(to, "missing", 1) }
         error(RelayError.PermissionDenied) { a.request<Int, Int>(b.deviceId!!, "m", 1) }
+    }
+
+    /** The other side may refuse and hang up while the request is still being sent. */
+    @Test
+    fun aRefusalIsHeardBeforeTheRequestIsSent() = test { a, b ->
+        a.handle<Int, Int>("private", com.tamrakar.relay.Permission("other")) { it }
+        for ((method, error) in listOf("private" to RelayError.PermissionDenied, "missing" to RelayError.ServiceUnavailable)) error(error) {
+            b.openStream(a.deviceId!!, "rpc:$method").use { s ->
+                kotlinx.coroutines.delay(100)
+                s.write(ByteArray(10))
+            }
+        }
     }
 
     @Test

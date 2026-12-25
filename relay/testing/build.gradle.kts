@@ -1,4 +1,4 @@
-plugins { id("relay.library") }
+plugins { id("relay.published") }
 
 kotlin {
     sourceSets {

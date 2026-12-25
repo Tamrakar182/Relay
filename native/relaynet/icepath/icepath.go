@@ -121,6 +121,12 @@ func (a *Agent) AddRemote(raw string) error {
 	return a.AddRemoteCandidate(c)
 }
 
+// Denied reports whether the system refused every socket.
+func (a *Agent) Denied() bool { return a.net != nil && a.net.Denied() }
+
+// Rerouted reports whether the system would have sent traffic through a VPN.
+func (a *Agent) Rerouted() bool { return a.net != nil && a.net.Rerouted() }
+
 // Verify checks a candidate pair against the policy.
 func (a *Agent) Verify(local, remote ice.Candidate) (Path, error) {
 	p := Path{LocalType: local.Type().String(), RemoteType: remote.Type().String(),

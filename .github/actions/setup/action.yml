@@ -1,0 +1,23 @@
+name: Set up the build
+description: Go, JDK 21, Gradle, and the NDK the native libraries need
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: native/relaynet/go.mod
+        cache-dependency-path: native/relaynet/go.sum
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-provider: basic
+    # GitHub's machines point ANDROID_NDK_HOME at another version.
+    - name: Choose the NDK
+      shell: bash
+      run: |
+        ndk="$ANDROID_HOME/ndk/28.2.13676358"
+        [[ -d $ndk ]] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"
+        echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"

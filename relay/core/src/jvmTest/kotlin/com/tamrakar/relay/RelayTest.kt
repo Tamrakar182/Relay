@@ -1,6 +1,12 @@
 package com.tamrakar.relay
 
+import com.tamrakar.relay.protocol.FrameType
 import com.tamrakar.relay.protocol.Hello
+import com.tamrakar.relay.protocol.PairNonce
+import com.tamrakar.relay.protocol.PairRequest
+import com.tamrakar.relay.protocol.PairResponse
+import com.tamrakar.relay.protocol.expect
+import com.tamrakar.relay.protocol.send
 import com.tamrakar.relay.protocol.Wire
 import com.tamrakar.relay.testing.SimulatedNetwork
 import com.tamrakar.relay.testing.pair
@@ -82,8 +88,8 @@ class RelayTest {
         assertEquals(ConnectionState.Connected, b.devices.value.single().state)
         assertEquals("Desktop", b.devices.value.single().name)
         assertFalse(a.pairing.isOpen.value)
-        // Both sides' traces share an ID through the stream header.
-        assertTrue(a.diagnostics.export().contains("accept"))
+        // Recorded once the link is set up, which can be after the first stream.
+        a.diagnostics.events.first { it.name == "accept" }
         a.stop(); b.stop()
         assertEquals(ConnectionState.Disconnected, b.devices.value.single().state)
     }
@@ -124,6 +130,99 @@ class RelayTest {
         a.stop(); b.stop()
     }
 
+    private suspend fun visible(relay: Relay, approve: suspend (PairingRequest) -> Boolean, block: suspend () -> Unit) = kotlinx.coroutines.coroutineScope {
+        val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { relay.pairing.beVisible(approve) } // visible from here on
+        block()
+        job.cancel()
+        job.join()
+    }
+
+    @Test
+    fun nearbyDevicesPairWhenBothPeopleAgree() = test {
+        two { a, b ->
+            b.serveEcho()
+            // Not visible, so not found and not to be paired with.
+            assertNull(kotlinx.coroutines.withTimeoutOrNull(300) { a.pairing.nearby().first { it.isNotEmpty() } })
+            error(RelayError.NotPaired) { a.pairing.pairNearby(b.deviceId!!) { true } }
+            b.pairing.createInvite() // lets strangers connect, but doesn't make it visible
+            error(RelayError.PairingRejected) { a.pairing.pairNearby(b.deviceId!!) { true } }
+
+            var there: PairingRequest? = null
+            var here: PairingRequest? = null
+            visible(b, { there = it; delay(100); assertTrue(a.devices.value.isEmpty() && b.devices.value.isEmpty()); true }) {
+                val d = a.pairing.nearby().first { it.isNotEmpty() }.single()
+                assertEquals(b.deviceId to "Phone", d.id to d.name)
+                val r = a.pairing.pairNearby(d.id) { here = it; true }
+                assertEquals(r.verificationCode, there!!.verificationCode)
+            }
+            assertEquals(here!!.verificationCode, there!!.verificationCode)
+            assertEquals("Desktop" to "Phone", there!!.name to here!!.name)
+            assertEquals("hi", a.echo(b, "hi"))
+        }
+    }
+
+    @Test
+    fun nearbyPairingNeedsBothToAgree() = test {
+        two { a, b ->
+            fun nothing() = assertTrue(a.devices.value.isEmpty() && b.devices.value.isEmpty())
+            visible(b, { false }) { error(RelayError.PairingRejected) { a.pairing.pairNearby(b.deviceId!!) { delay(20_000); true } } } // ends the question here
+            nothing()
+            val shown = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val ended = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val waits: suspend (PairingRequest) -> Boolean = { shown.complete(Unit); try { delay(20_000); true } finally { ended.complete(Unit) } }
+            visible(b, waits) {
+                error(RelayError.PairingRejected) { a.pairing.pairNearby(b.deviceId!!) { shown.await(); false } }
+                ended.await()
+            }
+            nothing()
+            // One question at a time.
+            val c = testRelay("Other", net)
+            c.start()
+            val asked = kotlinx.coroutines.CompletableDeferred<Unit>()
+            visible(b, { asked.complete(Unit); delay(20_000); true }) {
+                kotlinx.coroutines.coroutineScope {
+                    val first = launch { a.pairing.pairNearby(b.deviceId!!) { true } }
+                    asked.await()
+                    error(RelayError.PairingRejected) { c.pairing.pairNearby(b.deviceId!!) { true } }
+                    first.cancel()
+                }
+            }
+            nothing()
+            c.stop()
+        }
+    }
+
+    /** Someone in between must not be able to choose a nonce after seeing the other. */
+    @Test
+    fun nearbyPairingRefusesAChangedNonce() = test {
+        val b = testRelay("Phone", net)
+        b.start()
+        var asked = false
+        val stranger = net.transport().start(ByteArray(32) { 5 }, object : com.tamrakar.relay.transport.TransportHost {
+            override val scope = b.scope
+            override val store = InMemoryStore()
+            override val trusted = kotlinx.coroutines.flow.MutableStateFlow(emptySet<DeviceId>())
+            override val pairing = kotlinx.coroutines.flow.MutableStateFlow(false)
+            override fun onIncoming(link: com.tamrakar.relay.transport.Link) = Unit
+        })
+        visible(b, { asked = true; true }) {
+            b.pairing.strangers.first { it }
+            var dialed: com.tamrakar.relay.transport.Link? = null
+            while (dialed == null) dialed = runCatching { stranger.dial(b.deviceId!!, emptyList()) }.getOrNull() ?: null.also { delay(20) }
+            val link = dialed
+            val s = link.open()
+            s.send(FrameType.HELLO, Hello(1, 1, "Evil", "Desktop", b.namespace))
+            assertTrue(s.expect<Hello>(FrameType.HELLO_ACK).visible)
+            s.send(FrameType.PAIR_REQUEST, PairRequest(commitment = Pairing.commitment(stranger.deviceId, b.deviceId!!, ByteArray(16))))
+            s.expect<PairNonce>(FrameType.PAIR_NONCE)
+            s.send(FrameType.PAIR_NONCE, PairNonce(ByteArray(16) { 1 }))
+            assertEquals(PairResponse(false, "MalformedData"), s.expect<PairResponse>(FrameType.PAIR_RESPONSE))
+        }
+        assertFalse(asked)
+        assertTrue(b.devices.value.isEmpty())
+        b.stop()
+    }
+
     @Test
     fun permissionsAndServicesAreEnforced() = test {
         two(emptySet()) { a, b ->
@@ -162,6 +261,18 @@ class RelayTest {
             net.dropLinks()
             // Without being asked, too.
             a.devices.first { it.single().state == ConnectionState.Connected }
+        }
+    }
+
+    /** Pairing used to finish before the transport let the device in. */
+    @Test
+    fun newDevicesCanDialAtOnce() = test {
+        repeat(200) {
+            two { a, b ->
+                pair(a, b)
+                net.dropLinks()
+                awaitAll(async0 { a.connect(b.deviceId!!) }, async0 { b.connect(a.deviceId!!) })
+            }
         }
     }
 

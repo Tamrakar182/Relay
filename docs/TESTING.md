@@ -6,6 +6,17 @@
 | `cd native/relaynet && go test -race ./...` | The engine, simulated NATs, and proof that a relay carries no data |
 | `scripts/test-android.sh <apk> <test package>` | A test APK on every connected device |
 | `scripts/test-cross-device.sh <serial> <lan\|tailcat\|any> [--handover] [MB]` | One Android device against this computer |
+| `RELAY_APP_DEVICE=<serial> ./gradlew :apps:relay:desktop:test` | The Android app through its own screens. Install it and clear its data first. Add `RELAY_APP_CAMERA=<png>` for an emulator started with `-camera-back imagefile:<png>` to pair by scanning |
+| `RELAY_WINDOW_TEST=1 ./gradlew :apps:relay:desktop:test` | The Mac app's real window for a few seconds: dropped files, closing to the menu bar |
+| `RELAY_SCREENSHOTS=$PWD/docs/images RELAY_APP_DEVICE=<serial> ./gradlew :apps:relay:desktop:test --tests '*ScreenshotTest*'` | Retakes the README's pictures with an emulator and the Mac app's screens. Install the app and clear its data first |
+| `RELAY_BENCH=1 ./gradlew :transport:direct:jvmTest --tests '*ThroughputTest*'` | Speed of real files through the whole SDK on this computer |
+| `scripts/test-vpn.sh <emulator serial>` | The Android app beside a VPN like Tailscale's. Build `:transport:direct:assembleAndroidDeviceTest :apps:relay:android:assembleDebug` first |
+
+`:apps:relay:shared:jvmTest` draws every screen to `apps/relay/shared/build/screens`.
+
+`./gradlew checkKotlinAbi` fails if the public API changed. If that was intended, run `updateKotlinAbi` and look at the difference in `api/`.
+
+To try the packaged library, run `./gradlew publishAllPublicationsToLocalRepository`, then `./gradlew -p samples/desktop installDist`. `samples/desktop/src/main/kotlin/Main.kt` says how to use it.
 
 Rebuild native libraries first if Go code changed.
 

@@ -1,0 +1,13 @@
+public final class com/tamrakar/relay/rpc/Call {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/tamrakar/relay/TraceContext;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getFrom-e1w6pbA ()Ljava/lang/String;
+	public final fun getTrace ()Lcom/tamrakar/relay/TraceContext;
+}
+
+public final class com/tamrakar/relay/rpc/RpcKt {
+	public static final fun getCallMethods ()Ljava/lang/String;
+	public static final fun handleBytes-FK-4sVU (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function3;)Lcom/tamrakar/relay/Registration;
+	public static final fun requestBytes-8XwD-og (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;[BJZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun requestBytes-8XwD-og$default (Lcom/tamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;[BJZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+

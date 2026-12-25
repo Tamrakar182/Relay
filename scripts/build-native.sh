@@ -3,7 +3,7 @@
 #   scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
 # Output, not checked in: transport/relaynet/native/<target>/, or
 # transport/relaynet/src/androidMain/jniLibs/<abi>/ for Android.
-# Needs Go 1.27.4, a JDK (JAVA_HOME) for desktop and NDK r28 for Android.
+# Needs Go 1.27.5, a JDK (JAVA_HOME) for desktop and NDK r28 for Android.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$root/transport/relaynet/native

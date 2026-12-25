@@ -16,4 +16,20 @@
 
 **8. The Tailscale version is pinned** to the one Tailcat is built against, because Tailcat reaches into its internals.
 
-**9. Fewer modules than first planned.** A module is split out when something needs it separately.
+**9. Streams aren't resumed.** Only the application knows where a stream of its own should continue. A lost link is reported as different from a clean end.
+
+**10. One registration per service version.** Handlers for two versions can differ freely, and the caller picks the highest version both know.
+
+**11. The Mac's clipboard is watched through `osascript`.** Java shows neither the change count nor the marker for secrets, and polling without the marker would send passwords.
+
+**12. Fewer modules than first planned.** A module is split out when something needs it separately.
+
+**13. Beside a VPN on Android, follow the system's routes and check them.** Binding to Wi-Fi is forbidden there, but Android still sends what the VPN doesn't claim over Wi-Fi. Refusing to connect made Relay useless next to Tailscale. Checking the source address of the route for each destination keeps the rule that a VPN never carries data, without going around the VPN.
+
+**14. Saved messages are a separate call.** `send` waits for a receipt and `enqueue` returns once the message is on disk, so an application always knows which promise it has. Each device and channel has its own line, because a channel nobody listens to could otherwise hold up everything for a week.
+
+**15. Nearby pairing is a separate way in.** `approvePairing` may be set to always agree, which is fine for an invitation but would let in anyone on the network here. So `beVisible` takes its own question, and both sides have to answer one.
+
+**16. Nearby devices are asked for their name.** Announcing names over mDNS would show them to everyone all the time. Asking works only while the device is visible.
+
+**17. The shelf isn't merged.** Each device holds its own items and shows them to the others. One shared list would need rules for conflicts and copies of every file everywhere.

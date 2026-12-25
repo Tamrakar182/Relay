@@ -1,0 +1,115 @@
+public final class com/tamrakar/relay/nativenet/NativeError : java/lang/Enum {
+	public static final field AuthenticationFailed Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field Cancelled Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field Closed Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field Companion Lcom/tamrakar/relay/nativenet/NativeError$Companion;
+	public static final field CoordinationFailed Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field DirectPathUnavailable Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field DisallowedPath Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field IceFailed Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field Internal Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field InvalidArgument Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field NoPhysicalInterface Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field ProtocolIncompatible Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field QuicHandshakeFailed Lcom/tamrakar/relay/nativenet/NativeError;
+	public static final field Timeout Lcom/tamrakar/relay/nativenet/NativeError;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/nativenet/NativeError;
+	public static fun values ()[Lcom/tamrakar/relay/nativenet/NativeError;
+}
+
+public final class com/tamrakar/relay/nativenet/NativeError$Companion {
+	public final fun of (I)Lcom/tamrakar/relay/nativenet/NativeError;
+}
+
+public final class com/tamrakar/relay/nativenet/NativeException : java/lang/Exception {
+	public fun <init> (Lcom/tamrakar/relay/nativenet/NativeError;)V
+	public final fun getError ()Lcom/tamrakar/relay/nativenet/NativeError;
+}
+
+public abstract class com/tamrakar/relay/nativenet/NativeHandle : java/lang/AutoCloseable {
+	public fun close ()V
+}
+
+public final class com/tamrakar/relay/nativenet/NativeIdentity : com/tamrakar/relay/nativenet/NativeHandle {
+	public static final field Companion Lcom/tamrakar/relay/nativenet/NativeIdentity$Companion;
+	public fun <init> ([B)V
+	public final fun getDeviceId ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/nativenet/NativeIdentity$Companion {
+	public final fun generateSeed ()[B
+}
+
+public final class com/tamrakar/relay/nativenet/NativeSession : com/tamrakar/relay/nativenet/NativeHandle {
+	public final fun acceptStream-8Mi8wO0 (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun acceptStream-8Mi8wO0$default (Lcom/tamrakar/relay/nativenet/NativeSession;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getPeer ()Ljava/lang/String;
+	public final fun info ()Ljava/lang/String;
+	public final fun openStream-8Mi8wO0 (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun openStream-8Mi8wO0$default (Lcom/tamrakar/relay/nativenet/NativeSession;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun states ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/tamrakar/relay/nativenet/NativeSessionState : java/lang/Enum {
+	public static final field Checking Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static final field Closed Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static final field Connected Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static final field Coordinating Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static final field Establishing Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static final field Gathering Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static final field Paused Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getValue ()I
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/nativenet/NativeSessionState;
+	public static fun values ()[Lcom/tamrakar/relay/nativenet/NativeSessionState;
+}
+
+public final class com/tamrakar/relay/nativenet/NativeStream : com/tamrakar/relay/nativenet/NativeHandle {
+	public final fun finish ()V
+	public final fun read (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun write (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/nativenet/RelayNet {
+	public static final field INSTANCE Lcom/tamrakar/relay/nativenet/RelayNet;
+	public final fun dialTailcat-8Mi8wO0 (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun dialTailcat-8Mi8wO0$default (Lcom/tamrakar/relay/nativenet/RelayNet;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun dialTcp-zkXUZaI (Lcom/tamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun dialTcp-zkXUZaI$default (Lcom/tamrakar/relay/nativenet/RelayNet;Lcom/tamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getLiveHandles ()J
+}
+
+public final class com/tamrakar/relay/nativenet/SignalingChannel : com/tamrakar/relay/nativenet/NativeHandle {
+	public final fun connect-myKFqkg (Lcom/tamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;ZLjava/util/List;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun connect-myKFqkg$default (Lcom/tamrakar/relay/nativenet/SignalingChannel;Lcom/tamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;ZLjava/util/List;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun getAuthenticatedPeer ()Ljava/lang/String;
+	public final fun getMethod ()Ljava/lang/String;
+}
+
+public abstract class com/tamrakar/relay/nativenet/SignalingListener : com/tamrakar/relay/nativenet/NativeHandle {
+	public synthetic fun <init> (JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun accept-VtjQ1oo (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun accept-VtjQ1oo$default (Lcom/tamrakar/relay/nativenet/SignalingListener;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/nativenet/TailcatSignalingListener : com/tamrakar/relay/nativenet/SignalingListener {
+	public static final field Companion Lcom/tamrakar/relay/nativenet/TailcatSignalingListener$Companion;
+	public final fun getAddress ()Ljava/lang/String;
+	public final fun save ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/nativenet/TailcatSignalingListener$Companion {
+	public final fun start-8Mi8wO0 (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun start-8Mi8wO0$default (Lcom/tamrakar/relay/nativenet/TailcatSignalingListener$Companion;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/nativenet/TcpSignalingListener : com/tamrakar/relay/nativenet/SignalingListener {
+	public fun <init> (Lcom/tamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;)V
+	public synthetic fun <init> (Lcom/tamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun allow (Ljava/util/Collection;Z)V
+	public static synthetic fun allow$default (Lcom/tamrakar/relay/nativenet/TcpSignalingListener;Ljava/util/Collection;ZILjava/lang/Object;)V
+	public final fun getPort ()I
+}
+

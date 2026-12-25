@@ -16,8 +16,8 @@ import (
 	"syscall"
 )
 
-// Under a VPN with lockdown the system denies this with EPERM. That is the
-// user's or administrator's choice, so the connection fails.
+// Under a VPN that apps may not bypass the system denies this with EPERM. That
+// is the user's or administrator's choice: see routed for what happens then.
 func bindSocket(fd uintptr, i Interface, _ bool) error {
 	if i.NetworkHandle == 0 {
 		return errors.New("interface has no Android network handle")

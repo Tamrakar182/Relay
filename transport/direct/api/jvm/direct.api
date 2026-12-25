@@ -1,0 +1,11 @@
+public final class com/tamrakar/relay/direct/DirectBuilder {
+	public final fun lan (Z)V
+	public static synthetic fun lan$default (Lcom/tamrakar/relay/direct/DirectBuilder;ZILjava/lang/Object;)V
+	public final fun stunServers ([Ljava/lang/String;)V
+	public final fun tailcat ()V
+}
+
+public final class com/tamrakar/relay/direct/DirectDesktopKt {
+	public static final fun direct (Lcom/tamrakar/relay/RelayConfig$Builder;Lkotlin/jvm/functions/Function1;)V
+}
+

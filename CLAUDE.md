@@ -14,15 +14,22 @@ Kotlin Multiplatform SDK for direct device-to-device communication, with a Go en
 
 - `native/relaynet`: Go engine. `route` owns sockets and interfaces, `coordination` signaling, `icepath` + `quicpath` + `session` the connection, `bindings` the C and JNI interface.
 - `transport/relaynet`: Kotlin wrapper over the engine. `transport/direct`: connects it to the SDK.
-- `relay/core`, `messaging`, `rpc`, `transfer`: the SDK. `relay/testing`: simulated network.
-- `apps/cli`: command-line tool, public API only.
+- `relay/core`, `messaging`, `rpc`, `streaming`, `services`, `transfer`, `clipboard`: the SDK. `relay/testing`: simulated network.
+- `samples/desktop`: a separate project that uses the packaged library.
+- `apps/mcp`: MCP server, see docs/MCP.md. `apps/cli`: command-line tool. `apps/relay`: example app (`shared`, `desktop`, `android`). Public API only.
 
 ## Commands
 
 Set `JAVA_HOME` to JDK 21. Rebuild native libraries after changing Go code; Gradle doesn't.
 
     scripts/build-native.sh macos-arm64
-    ./gradlew :relay:core:jvmTest :relay:messaging:jvmTest :relay:rpc:jvmTest :relay:transfer:jvmTest :transport:direct:jvmTest
+    ./gradlew :relay:core:jvmTest :relay:messaging:jvmTest :relay:rpc:jvmTest :relay:streaming:jvmTest :relay:services:jvmTest :relay:transfer:jvmTest :relay:clipboard:jvmTest :apps:relay:shared:jvmTest :apps:mcp:test :transport:direct:jvmTest
     (cd native/relaynet && go vet ./... && go test -race ./...)
+
+After changing the public API on purpose, run `./gradlew updateKotlinAbi`.
+
+After changing dependencies, run `scripts/licenses.py`: it writes the list the example app shows and `apps/THIRD_PARTY_LICENSES.txt`.
+
+Workflows are in `.github`; docs/RELEASING.md says how to release. Pin actions to a commit.
 
 docs/TESTING.md covers emulators, phones and the tests that use public relays.

@@ -1,0 +1,35 @@
+name: Something doesn't work
+description: A bug in the SDK, the engine or the example app
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "For security problems, use **Report a vulnerability** on the Security tab instead. Don't paste pairing codes."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+    validations: { required: true }
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices
+      description: Both sides, with system versions, how they reach the network, and whether a VPN such as Tailscale is on.
+      placeholder: "Mac mini M2, macOS 26.1, Ethernet. Pixel 9, Android 16, Wi-Fi, Tailscale on."
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Relay version or commit
+    validations: { required: true }
+  - type: textarea
+    id: report
+    attributes:
+      label: Connection report
+      description: "In the app: the device's menu, Connection details, Copy report. It holds no names, addresses or contents."
+      render: text

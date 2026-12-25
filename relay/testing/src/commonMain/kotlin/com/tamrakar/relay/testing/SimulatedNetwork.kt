@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -73,6 +74,7 @@ public class SimulatedNetwork {
 
     private inner class Node(override val deviceId: DeviceId, val host: TransportHost) : ActiveTransport {
         override suspend fun hints(): List<String> = listOf("sim:${deviceId.value}")
+        override val nearby = nodes.map { it.keys - deviceId }
 
         override suspend fun dial(peer: DeviceId, hints: List<String>): Link {
             delay(latency)

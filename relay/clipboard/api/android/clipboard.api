@@ -1,0 +1,73 @@
+public final class com/tamrakar/relay/clipboard/AndroidClipboard : com/tamrakar/relay/clipboard/SystemClipboard {
+	public fun <init> (Landroid/content/Context;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Landroid/content/Context;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getChanges ()Lkotlinx/coroutines/flow/Flow;
+	public fun getReportedWithin-UwyO8pc ()J
+	public fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun write (Lcom/tamrakar/relay/clipboard/ClipContent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/clipboard/Clip {
+	public final fun getContent ()Lcom/tamrakar/relay/clipboard/ClipContent;
+	public final fun getCopiedAtMillis ()J
+	public final fun getExpiresAtMillis ()Ljava/lang/Long;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOrigin-e1w6pbA ()Ljava/lang/String;
+	public final fun getPinned ()Z
+	public final fun getSequence ()J
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/clipboard/ClipContent {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHtml ()Ljava/lang/String;
+	public final fun getImage ()[B
+	public final fun getImageType ()Ljava/lang/String;
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getSensitive ()Z
+	public final fun getText ()Ljava/lang/String;
+	public final fun isUrl ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/clipboard/Clipboard {
+	public static final field Companion Lcom/tamrakar/relay/clipboard/Clipboard$Companion;
+	public static final field MAX_SIZE I
+	public final fun add (Lcom/tamrakar/relay/clipboard/ClipContent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun copySecret (Lcom/tamrakar/relay/clipboard/SystemClipboard;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getExpiresIn-UwyO8pc ()J
+	public final fun getHistory ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getPrivateMode ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun loadPinned (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun pin (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun pin$default (Lcom/tamrakar/relay/clipboard/Clipboard;Ljava/lang/String;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun send-P90SKY4 (Ljava/lang/String;Lcom/tamrakar/relay/clipboard/Clip;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setExpiresIn-LRDsOJo (J)V
+	public final fun setPrivateMode (Z)V
+	public final fun sync (Lcom/tamrakar/relay/clipboard/SystemClipboard;ZLkotlin/jvm/functions/Function1;)Lcom/tamrakar/relay/Registration;
+	public static synthetic fun sync$default (Lcom/tamrakar/relay/clipboard/Clipboard;Lcom/tamrakar/relay/clipboard/SystemClipboard;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/tamrakar/relay/Registration;
+}
+
+public final class com/tamrakar/relay/clipboard/Clipboard$Companion {
+	public final fun getSEND-3sdPybc ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/clipboard/ClipboardKt {
+	public static final fun getClipboard (Lcom/tamrakar/relay/Relay;)Lcom/tamrakar/relay/clipboard/Clipboard;
+}
+
+public abstract interface class com/tamrakar/relay/clipboard/SystemClipboard {
+	public abstract fun getChanges ()Lkotlinx/coroutines/flow/Flow;
+	public fun getReportedWithin-UwyO8pc ()J
+	public abstract fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun write (Lcom/tamrakar/relay/clipboard/ClipContent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/clipboard/SystemClipboard$DefaultImpls {
+	public static fun getReportedWithin-UwyO8pc (Lcom/tamrakar/relay/clipboard/SystemClipboard;)J
+}
+

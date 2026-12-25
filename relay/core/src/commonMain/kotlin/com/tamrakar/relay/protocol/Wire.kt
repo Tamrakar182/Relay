@@ -29,6 +29,8 @@ public object FrameType {
     public const val STREAM_OPEN: Int = 7
     public const val STREAM_ACCEPT: Int = 8
     public const val ERROR: Int = 9
+    public const val SERVICES: Int = 10
+    public const val PAIR_NONCE: Int = 11
     public const val EVENT: Int = 16
     public const val ACK: Int = 17
     public const val REQUEST: Int = 24
@@ -41,6 +43,8 @@ public object FrameType {
     public const val TRANSFER_CHUNK: Int = 37
     public const val TRANSFER_FILE_END: Int = 38
     public const val TRANSFER_COMPLETE: Int = 39
+    public const val STREAM_DATA: Int = 48
+    public const val STREAM_CLOSE: Int = 49
 }
 
 public class Frame(public val type: Int, public val body: ByteArray)
@@ -56,11 +60,21 @@ public data class Hello(
     @ProtoNumber(6) val services: List<String> = emptyList(),
     /** False if the sender doesn't have the receiver paired. */
     @ProtoNumber(7) val paired: Boolean = false,
+    /** True if the sender takes requests from devices nearby. */
+    @ProtoNumber(8) val visible: Boolean = false,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
-public class PairRequest(@ProtoNumber(1) public val secret: ByteArray = ByteArray(0))
+public class PairRequest(
+    @ProtoNumber(1) public val secret: ByteArray = ByteArray(0),
+    /** Set instead of [secret] when pairing without an invitation. */
+    @ProtoNumber(2) public val commitment: ByteArray = ByteArray(0),
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+public class PairNonce(@ProtoNumber(1) public val nonce: ByteArray = ByteArray(0))
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -69,6 +83,11 @@ public data class PairResponse(@ProtoNumber(1) val accepted: Boolean = false, @P
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Hints(@ProtoNumber(1) val hints: List<String> = emptyList())
+
+/** Replaces the services listed in [Hello]. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+public data class Services(@ProtoNumber(1) val services: List<String> = emptyList())
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

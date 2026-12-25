@@ -19,6 +19,12 @@ RELAY_HOME=$tmp/home apps/cli/build/install/relay/bin/relay ${flag[@]+"${flag[@]
 for _ in $(seq 120); do grep -q '^Receiving' "$tmp/mac" && break; sleep 0.5; done
 code=$(grep '^relay://' "$tmp/mac") || { cat "$tmp/mac"; exit 1; }
 "$adb" -s "$serial" install -r -t transport/direct/build/outputs/apk/androidTest/direct-androidTest.apk >/dev/null || exit 1
+# Handover proves nothing unless the connection starts on Wi-Fi, which an
+# earlier run may have just switched back on.
+if [[ ${#extra[@]} -gt 0 ]]; then
+  for _ in $(seq 30); do "$adb" -s "$serial" shell ip -4 addr show wlan0 | grep -q inet && break; sleep 1; done
+  sleep 3
+fi
 "$adb" -s "$serial" logcat -c
 "$adb" -s "$serial" shell am instrument -w -e class com.tamrakar.relay.direct.CrossDeviceTest \
   -e invite "$code" -e via "$via" -e name "$name" -e megabytes "$size" ${extra[@]+"${extra[@]}"} \

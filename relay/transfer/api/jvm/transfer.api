@@ -1,0 +1,133 @@
+public abstract interface class com/tamrakar/relay/transfer/FileDestination {
+	public abstract fun freeSpace (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun open (Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transfer/FileDestination$PartialFile : java/lang/AutoCloseable {
+	public abstract fun commit (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun discard (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun flush (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getLength ()J
+	public abstract fun write (J[BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transfer/FileSource {
+	public abstract fun getMimeType ()Ljava/lang/String;
+	public abstract fun getModifiedMillis ()J
+	public abstract fun getPath ()Ljava/lang/String;
+	public abstract fun getSize ()J
+	public abstract fun open (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/tamrakar/relay/transfer/FileSource$Reader : java/lang/AutoCloseable {
+	public abstract fun read ([BIILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/transfer/FilesKt {
+	public static final fun asSources (Ljava/io/File;)Ljava/util/List;
+}
+
+public final class com/tamrakar/relay/transfer/FolderDestination : com/tamrakar/relay/transfer/FileDestination {
+	public fun <init> (Ljava/io/File;)V
+	public fun freeSpace (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun open (Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/tamrakar/relay/transfer/Offer {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2-e1w6pbA ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy-Gx4chB4 (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/tamrakar/relay/transfer/Offer;
+	public static synthetic fun copy-Gx4chB4$default (Lcom/tamrakar/relay/transfer/Offer;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/tamrakar/relay/transfer/Offer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFiles ()Ljava/util/List;
+	public final fun getFrom-e1w6pbA ()Ljava/lang/String;
+	public final fun getTotalBytes ()J
+	public final fun getTransferId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/transfer/OfferedFile {
+	public fun <init> (Ljava/lang/String;JLjava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;JLjava/lang/String;)Lcom/tamrakar/relay/transfer/OfferedFile;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/transfer/OfferedFile;Ljava/lang/String;JLjava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/transfer/OfferedFile;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMimeType ()Ljava/lang/String;
+	public final fun getPath ()Ljava/lang/String;
+	public final fun getSize ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/transfer/Transfer {
+	public final fun await (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun cancel ()V
+	public final fun getDevice-e1w6pbA ()Ljava/lang/String;
+	public final fun getFiles ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getOutgoing ()Z
+	public final fun getSavedTo ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getStatus ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun pause ()V
+	public final fun resume ()V
+}
+
+public final class com/tamrakar/relay/transfer/TransferStatus {
+	public fun <init> (Lcom/tamrakar/relay/transfer/TransferStatus$Phase;JJIJLcom/tamrakar/relay/RelayError;)V
+	public synthetic fun <init> (Lcom/tamrakar/relay/transfer/TransferStatus$Phase;JJIJLcom/tamrakar/relay/RelayError;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()I
+	public final fun component5 ()J
+	public final fun component6 ()Lcom/tamrakar/relay/RelayError;
+	public final fun copy (Lcom/tamrakar/relay/transfer/TransferStatus$Phase;JJIJLcom/tamrakar/relay/RelayError;)Lcom/tamrakar/relay/transfer/TransferStatus;
+	public static synthetic fun copy$default (Lcom/tamrakar/relay/transfer/TransferStatus;Lcom/tamrakar/relay/transfer/TransferStatus$Phase;JJIJLcom/tamrakar/relay/RelayError;ILjava/lang/Object;)Lcom/tamrakar/relay/transfer/TransferStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytesDone ()J
+	public final fun getBytesPerSecond ()J
+	public final fun getBytesTotal ()J
+	public final fun getError ()Lcom/tamrakar/relay/RelayError;
+	public final fun getFilesDone ()I
+	public final fun getPhase ()Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public final fun getRemaining-FghU774 ()Lkotlin/time/Duration;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/transfer/TransferStatus$Phase : java/lang/Enum {
+	public static final field Active Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static final field Cancelled Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static final field Completed Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static final field Failed Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static final field Paused Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static final field Waiting Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun isFinal ()Z
+	public static fun valueOf (Ljava/lang/String;)Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+	public static fun values ()[Lcom/tamrakar/relay/transfer/TransferStatus$Phase;
+}
+
+public final class com/tamrakar/relay/transfer/Transfers {
+	public static final field Companion Lcom/tamrakar/relay/transfer/Transfers$Companion;
+	public static final field MAX_FILES I
+	public final fun clearFinished ()V
+	public final fun getAll ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun receiveInto (Lcom/tamrakar/relay/transfer/FileDestination;Lkotlin/jvm/functions/Function2;)V
+	public final fun send-P90SKY4 (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lcom/tamrakar/relay/transfer/Transfer;
+	public static synthetic fun send-P90SKY4$default (Lcom/tamrakar/relay/transfer/Transfers;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/tamrakar/relay/transfer/Transfer;
+}
+
+public final class com/tamrakar/relay/transfer/Transfers$Companion {
+	public final fun getSEND-3sdPybc ()Ljava/lang/String;
+}
+
+public final class com/tamrakar/relay/transfer/TransfersKt {
+	public static final fun getTransfers (Lcom/tamrakar/relay/Relay;)Lcom/tamrakar/relay/transfer/Transfers;
+}
+

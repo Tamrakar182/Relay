@@ -1,5 +1,5 @@
 plugins {
-    id("relay.library")
+    id("relay.published")
 }
 
 // Built by scripts/build-native.sh, which must run first. It puts the Android

@@ -1,9 +1,10 @@
 # Architecture
 
 ```
- app, CLI
+ app, CLI, MCP server
     │  public API
- messaging · rpc · transfer          relay/*
+ services · clipboard
+ messaging · rpc · streaming · transfer   relay/*
     │  openStream / serve
  core: identity, pairing, permissions, reconnecting, tracing
     │  RelayTransport

@@ -5,8 +5,10 @@ import (
 	"net"
 	"net/netip"
 	"runtime"
+	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/tamrakar/relay/native/relaynet/fail"
 )
@@ -108,9 +110,10 @@ func TestBindingRestrictsRouting(t *testing.T) {
 	_, ip := physical(t)
 	lan := &net.UDPAddr{IP: ip.AsSlice(), Port: 9}
 	lan.IP[3] ^= 0xfe // some other host on the same network; needn't exist
-	send := func(i *net.Interface) error {
+	// Returns the source address the system chose, which shows the way out.
+	send := func(i *net.Interface) (netip.Addr, error) {
 		var bindErr error
-		lc := net.ListenConfig{Control: func(_, _ string, c syscall.RawConn) error {
+		d := net.Dialer{Control: func(_, _ string, c syscall.RawConn) error {
 			c.Control(func(fd uintptr) {
 				if i != nil {
 					bindErr = bindSocket(fd, Interface{Name: i.Name, Index: i.Index}, false)
@@ -118,15 +121,15 @@ func TestBindingRestrictsRouting(t *testing.T) {
 			})
 			return bindErr
 		}}
-		pc, err := lc.ListenPacket(t.Context(), "udp4", ":0")
+		c, err := d.DialContext(t.Context(), "udp4", lan.String())
 		if err != nil {
-			return err
+			return netip.Addr{}, err
 		}
-		defer pc.Close()
-		_, err = pc.WriteTo([]byte("x"), lan)
-		return err
+		defer c.Close()
+		_, err = c.Write([]byte("x"))
+		return c.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap(), err
 	}
-	if err := send(nil); err != nil {
+	if _, err := send(nil); err != nil {
 		t.Skipf("no route to the LAN: %v", err)
 	}
 	ifs, _ := net.Interfaces()
@@ -136,8 +139,18 @@ func TestBindingRestrictsRouting(t *testing.T) {
 			continue
 		}
 		tried++
-		if err := send(&i); !errors.Is(err, syscall.ENETUNREACH) {
-			t.Errorf("socket bound to %s: got %v, want unreachable", i.Name, err)
+		from, err := send(&i)
+		if errors.Is(err, syscall.ENETUNREACH) {
+			continue
+		}
+		// A VPN with a default route of its own can send, but only as itself.
+		own := false
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			own = own || a.(*net.IPNet).IP.Equal(from.AsSlice())
+		}
+		if err != nil || !own {
+			t.Errorf("socket bound to %s left as another interface: %v", i.Name, err)
 		}
 	}
 	if tried == 0 {
@@ -193,5 +206,69 @@ func TestOnLink(t *testing.T) {
 	}}}
 	if !n.OnLink(netip.MustParseAddr("2001:db8:1::9")) || n.OnLink(netip.MustParseAddr("2001:db8:2::9")) {
 		t.Error("wrong subnet decision")
+	}
+}
+
+// As under a VPN that apps may not bypass: binding fails, so each destination's
+// route decides.
+func TestFollowsRoutesOnlyToItsOwnInterface(t *testing.T) {
+	defer func(a func(error) bool, b func(netip.AddrPort) (netip.Addr, error)) {
+		mayFollowRoutes, routeSource = a, b
+	}(mayFollowRoutes, routeSource)
+	mayFollowRoutes = func(error) bool { return true }
+	lo := netip.MustParseAddr("127.0.0.1")
+	var vpn atomic.Bool
+	routeSource = func(to netip.AddrPort) (netip.Addr, error) {
+		if vpn.Load() || !to.Addr().IsLoopback() {
+			return netip.MustParseAddr("100.101.102.103"), nil
+		}
+		return lo, nil
+	}
+	n, err := NewNet(Policy{Loopback: true, Provider: func() ([]Interface, error) {
+		return []Interface{{Name: "nope0", Index: 99999, Addrs: []netip.Prefix{netip.PrefixFrom(lo, 8)}}}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := n.ListenUDP("udp4", &net.UDPAddr{IP: lo.AsSlice()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	here := c.LocalAddr().(*net.UDPAddr)
+	elsewhere := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 9}
+	if _, err := c.WriteTo([]byte("x"), here); err != nil {
+		t.Errorf("a route over the interface was refused: %v", err)
+	}
+	if n.Rerouted() {
+		t.Error("counted a refusal that didn't happen")
+	}
+	bc := c.(*boundConn)
+	for name, write := range map[string]func() error{
+		"WriteTo":             func() error { _, err := bc.WriteTo([]byte("x"), elsewhere); return err },
+		"WriteToUDP":          func() error { _, err := bc.WriteToUDP([]byte("x"), elsewhere); return err },
+		"WriteToUDPAddrPort":  func() error { _, err := bc.WriteToUDPAddrPort([]byte("x"), elsewhere.AddrPort()); return err },
+		"WriteMsgUDP":         func() error { _, _, err := bc.WriteMsgUDP([]byte("x"), nil, elsewhere); return err },
+		"WriteMsgUDPAddrPort": func() error { _, _, err := bc.WriteMsgUDPAddrPort([]byte("x"), nil, elsewhere.AddrPort()); return err },
+	} {
+		if err := write(); fail.CodeOf(err) != fail.DisallowedPath {
+			t.Errorf("%s through the VPN: %v", name, err)
+		}
+	}
+	if !n.Rerouted() {
+		t.Error("refusals weren't counted")
+	}
+	// The VPN takes over while connected.
+	vpn.Store(true)
+	time.Sleep(checkEvery + 50*time.Millisecond)
+	if _, err := c.WriteTo([]byte("x"), here); fail.CodeOf(err) != fail.DisallowedPath {
+		t.Errorf("kept sending after the route changed: %v", err)
+	}
+}
+
+func TestSystemSource(t *testing.T) {
+	got, err := systemSource(netip.MustParseAddrPort("127.0.0.1:9"))
+	if err != nil || got != netip.MustParseAddr("127.0.0.1") {
+		t.Errorf("got %v, %v", got, err)
 	}
 }
