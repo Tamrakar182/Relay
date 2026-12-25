@@ -2,7 +2,8 @@
 # MCP server and SDK, which contain the Mac library. Only by hand, because Mac
 # runners are scarce and cost ten times as much in a private repository.
 #   gh workflow run mac-app.yml                  the files of main, kept with the run for two weeks
-#   gh workflow run mac-app.yml --ref v0.1.0     also adds them to that release
+#   gh workflow run mac-app.yml --ref v0.1.0     also adds them to that release and updates Homebrew
+# scripts/publish-mac.sh does the latter on your own Mac, without the wait.
 name: Mac app
 
 on:
@@ -27,6 +28,11 @@ jobs:
         run: |
           version=$(scripts/version.sh)
           [[ $GITHUB_REF_NAME == "v$version" ]] || { echo "::error::The tag is $GITHUB_REF_NAME but the version is $version."; exit 1; }
+      - name: Check that Homebrew can be updated
+        if: github.ref_type == 'tag'
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: '[[ -n $TAP_TOKEN ]] || { echo "::error::The TAP_TOKEN secret is missing. See docs/RELEASING.md."; exit 1; }'
       - uses: ./.github/actions/setup
         with:
           cache-disabled: ${{ github.ref_type == 'tag' }}
@@ -53,3 +59,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" build/release/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Update the Homebrew tap
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: scripts/update-tap.sh

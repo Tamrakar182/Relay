@@ -17,4 +17,4 @@ rm -rf build/homebrew
 fill relay-cli.rb "relay-cli-$version-mac-arm64.zip" Formula
 fill relay-mcp.rb "relay-mcp-$version-mac-arm64.zip" Formula
 fill relay-app.rb "relay-$version-mac-arm64.dmg" Casks
-echo "Copy build/homebrew into the tap, https://github.com/Tamrakar182/homebrew-tap"
+echo "Wrote build/homebrew. scripts/update-tap.sh publishes it."

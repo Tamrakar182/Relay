@@ -31,6 +31,13 @@ keyPassword=...
 
 Without it, release builds are signed with the debug key: fine for testing, never for publishing.
 
+For the Mac workflow to update [the Homebrew tap](https://github.com/Tamrakar182/homebrew-tap), add
+a fine-grained token that may write the contents of `homebrew-tap` and nothing else:
+
+```sh
+gh secret set TAP_TOKEN
+```
+
 Also turn on **Settings, Advanced Security, Private vulnerability reporting**. The security policy
 and bug form send people there.
 
@@ -41,14 +48,13 @@ and bug form send people there.
 2. Try the Mac files: `gh workflow run mac-app.yml`. CI doesn't build them.
 3. When CI is green on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    tests, builds and checks the Android app, and publishes the release.
-4. Add the Mac files to it: `gh workflow run mac-app.yml --ref v<version>`.
-5. Update Homebrew: `scripts/homebrew.sh` writes the formulas and the cask into `build/homebrew`,
-   from `packaging`. Copy its folders into [the tap](https://github.com/Tamrakar182/homebrew-tap)
-   and push. They hold the checksums of the files in the release, so do it again if those are ever
-   replaced.
+4. When it is done, add the Mac files and update Homebrew, in one of two ways:
+    - On your own Mac, in a few minutes: `git switch --detach v<version> && scripts/publish-mac.sh`
+    - On GitHub, which can keep you waiting for a Mac:
+      `gh workflow run mac-app.yml --ref v<version>`
 
-GitHub can keep you waiting for a Mac. Instead of step 4, build the files on your own, as described
-below, and add them with `gh release upload v<version> build/release/*`.
+Homebrew's files hold the checksums of those in the release. If you ever replace one by hand, run
+`scripts/update-tap.sh` afterwards.
 
 ## Workflows
 
@@ -56,7 +62,7 @@ below, and add them with `gh release upload v<version> build/release/*`.
 |---------------|---------------------------------|---------|---------------------------------------------------------------------------------|
 | `ci.yml`      | Pushes to `main`, pull requests | Linux   | Engine, SDK on a simulated network, Android app, the real engine on an emulator |
 | `release.yml` | A `v*` tag                      | Linux   | Signs and publishes the Android app                                             |
-| `mac-app.yml` | By hand                         | Mac     | All Mac tests, then the files below that need a Mac                             |
+| `mac-app.yml` | By hand                         | Mac     | All Mac tests, the files below that need a Mac, and Homebrew                    |
 
 ## What's in a release
 
@@ -68,7 +74,7 @@ below, and add them with `gh release upload v<version> build/release/*`.
 | `relay-cli-…zip`, `relay-mcp-…zip` | `mac-app.yml` | The command-line tool and MCP server. They need Java 21                                  |
 | `relay-sdk-<version>.zip`          | `mac-app.yml` | The SDK as a Maven repository in a folder                                                |
 
-To build the Mac files on your own Mac, run
+To only build the Mac files, run
 `scripts/build-native.sh macos-arm64 android-arm64 android-x86_64`, then `scripts/build-mac.sh`. Use
 a JDK such as Temurin: Homebrew's can't make a Mac app that runs elsewhere.
 
