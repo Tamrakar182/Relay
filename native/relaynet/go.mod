@@ -6,7 +6,7 @@ require (
 	github.com/pion/ice/v4 v4.4.10
 	github.com/pion/logging v0.2.4
 	github.com/pion/stun/v4 v4.0.1
-	github.com/pion/transport/v5 v5.0.1
+	github.com/pion/transport/v5 v5.1.7
 	github.com/quic-go/quic-go v0.67.0
 	github.com/tailscale/tailcat v0.8.0
 	golang.org/x/sys v0.50.0
