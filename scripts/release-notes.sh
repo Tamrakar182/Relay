@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 awk -v v="$1" '/^## /{on = ($2 == v); next} on' CHANGELOG.md | grep . || { echo "CHANGELOG.md has nothing for $1" >&2; exit 1; }
 cat <<END
 
-**Mac (Apple silicon):** open the .dmg and drag Relay to Applications. It isn't notarized by Apple, so the first time macOS refuses to open it: go to System Settings, Privacy & Security, and choose Open Anyway.
+**Android:** open relay-$1.apk on the phone.
 
-**Command line and MCP server:** both need Java 21.
+**Mac (Apple silicon):** open the .dmg and drag Relay to Applications. It isn't notarized by Apple, so macOS refuses to open it at first: go to System Settings, Privacy & Security, and choose Open Anyway. The Mac files are added a little after the Android app.
 
-SHA256SUMS lists the files' checksums.
+**Command line and MCP server:** both need Java 21 and, for now, a Mac with Apple silicon.
 END

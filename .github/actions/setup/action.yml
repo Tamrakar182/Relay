@@ -1,5 +1,9 @@
 name: Set up the build
 description: Go, JDK 21, Gradle, and the NDK the native libraries need
+inputs:
+  cache-disabled:
+    description: Build without Gradle's cache from earlier runs
+    default: "false"
 runs:
   using: composite
   steps:
@@ -14,6 +18,7 @@ runs:
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
         cache-provider: basic
+        cache-disabled: ${{ inputs.cache-disabled }}
     # GitHub's machines point ANDROID_NDK_HOME at another version.
     - name: Choose the NDK
       shell: bash

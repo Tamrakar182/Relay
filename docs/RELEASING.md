@@ -1,44 +1,67 @@
 # Releasing
 
-## Once
+## Once: the signing key
 
-1. On GitHub, turn on **Settings, Advanced Security, Private vulnerability reporting**. The security policy and bug form send people there.
-2. Create the Android signing key and keep it, with its password, somewhere safe. Without it, installed apps can't be updated.
+Android only accepts updates signed with the same key. **If you lose it, people have to uninstall and pair their devices again**, so keep a backup and its passwords somewhere other than this computer.
 
-       keytool -genkeypair -keystore relay.jks -alias relay -keyalg RSA -keysize 4096 -validity 10000
+```sh
+keytool -genkeypair -v -keystore ~/relay-release.jks -alias relay -keyalg RSA -keysize 4096 -validity 10000
+```
 
-3. Add it to the repository as secrets:
+Give it to GitHub. The last three commands ask for the value, so it doesn't end up in your shell history:
 
-       base64 -i relay.jks | gh secret set ANDROID_KEYSTORE_BASE64
-       gh secret set ANDROID_KEYSTORE_PASSWORD
-       gh secret set ANDROID_KEY_ALIAS --body relay
-       gh secret set ANDROID_KEY_PASSWORD
+```sh
+base64 -i ~/relay-release.jks | gh secret set RELAY_KEYSTORE_BASE64
+gh secret set RELAY_KEYSTORE_PASSWORD
+gh secret set RELAY_KEY_ALIAS      # relay
+gh secret set RELAY_KEY_PASSWORD   # the same as the keystore password, unless you chose another
+```
 
-   Without them, a release has no Android app.
+To sign on your own computer, create `keystore.properties` in the project folder. Git ignores it.
 
-## Each time
+```properties
+storeFile=/absolute/path/to/relay-release.jks
+storePassword=...
+keyAlias=relay
+keyPassword=...
+```
 
-1. Set the version in `build.gradle.kts` and give it a section in `CHANGELOG.md`, which becomes the release notes.
-2. Try it: **Actions, Release, Run workflow** builds every file without making a release.
-3. Push a tag:
+Without it, release builds are signed with the debug key: fine for testing, never for publishing.
 
-       git tag v0.1.0 && git push origin v0.1.0
+Also turn on **Settings, Advanced Security, Private vulnerability reporting**. The security policy and bug form send people there.
 
-4. The workflow tests, builds and drafts a release. Install the files from the draft, then publish it.
+## Each release
 
-To build the same files on a Mac, run `scripts/build-native.sh macos-arm64 android-arm64 android-x86_64`, then `scripts/build-release.sh`. Use a JDK such as Temurin: Homebrew's can't make a Mac app that runs elsewhere.
+1. Set the version in `build.gradle.kts` and give it a section in `CHANGELOG.md`, which becomes the release notes. Android's version code follows from the version.
+2. Try the Mac files: `gh workflow run mac-app.yml`. CI doesn't build them.
+3. When CI is green on `main`, tag that commit `v<version>` and push the tag. The Release workflow tests, builds and checks the Android app, and publishes the release.
+4. Add the Mac files to it: `gh workflow run mac-app.yml --ref v<version>`.
+
+## Workflows
+
+| | Starts | Runs on | |
+|---|---|---|---|
+| `ci.yml` | Pushes to `main`, pull requests | Linux | Engine, SDK on a simulated network, Android app, the real engine on an emulator |
+| `release.yml` | A `v*` tag | Linux | Signs and publishes the Android app |
+| `mac-app.yml` | By hand | Mac | All Mac tests, then the files below that need a Mac |
 
 ## What's in a release
 
-| File | |
-|---|---|
-| `Relay-<version>-macos-arm64.dmg` | The Mac app, with its own Java. Not notarized: that needs a paid Apple developer account |
-| `Relay-<version>-android.apk` | The Android app |
-| `relay-cli-…zip`, `relay-mcp-…zip` | The command-line tool and MCP server. They need Java 21 |
-| `relay-sdk-<version>.zip` | The SDK as a Maven repository in a folder |
+| File | Made by | |
+|---|---|---|
+| `relay-<version>.apk` | `release.yml` | The Android app |
+| `mapping-<version>.txt.gz` | `release.yml` | Turns the app's crash reports back into readable ones |
+| `relay-<version>-mac-arm64.dmg` | `mac-app.yml` | The Mac app, with its own Java. Not notarized: that needs a paid Apple developer account |
+| `relay-cli-…zip`, `relay-mcp-…zip` | `mac-app.yml` | The command-line tool and MCP server. They need Java 21 |
+| `relay-sdk-<version>.zip` | `mac-app.yml` | The SDK as a Maven repository in a folder |
+
+To build the Mac files on your own Mac, run `scripts/build-native.sh macos-arm64 android-arm64 android-x86_64`, then `scripts/build-mac.sh`. Use a JDK such as Temurin: Homebrew's can't make a Mac app that runs elsewhere.
 
 macOS refuses versions below 1.0, so until then the Mac app calls itself 1.0.0.
 
+`java scripts/Icons.java` draws the icon again, in every size and format.
+
 ## Not set up
 
-Maven Central. It needs a verified namespace (`com.tamrakar` requires owning tamrakar.com), signed packages, and a project address and developer in their description. It also asks for the licenses of the Go libraries inside `relay-relaynet`, which are in `apps/THIRD_PARTY_LICENSES.txt`.
+- **Maven Central.** It needs a namespace you can prove is yours: `com.tamrakar` requires owning tamrakar.com, while `io.github.tamrakar182` comes with the GitHub account. It also needs signed packages and a documentation jar for each. The licenses of the Go libraries inside `relay-relaynet` should go into it too; they are in `apps/THIRD_PARTY_LICENSES.txt`.
+- **iPhone.** Neither the SDK nor the app has an iOS version.

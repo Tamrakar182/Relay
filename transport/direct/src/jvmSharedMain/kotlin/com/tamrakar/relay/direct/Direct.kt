@@ -33,6 +33,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -122,7 +123,7 @@ private class Active(
     private var tcp: TcpSignalingListener? = null
     private val tailcat = MutableStateFlow<TailcatSignalingListener?>(null)
     private val tailcatStart = Mutex()
-    private val discovered = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    private val discovered = MutableStateFlow<Map<String, List<String>>>(emptyMap()) // newest first
     private val answering = Semaphore(8)
     override val nearby = discovered.map { m -> m.keys.mapTo(mutableSetOf(), ::DeviceId) }
 
@@ -143,7 +144,7 @@ private class Active(
             if (options.advertise) {
                 host.scope.launch(Dispatchers.IO) {
                     val d = platform.discover(identity.deviceId, l.port) { id, address ->
-                        if (id != identity.deviceId) discovered.value = discovered.value.let { m -> m + (id to (m[id].orEmpty() + address)) }
+                        if (id != identity.deviceId) discovered.update { m -> m + (id to (listOf(address) + m[id].orEmpty()).distinct().take(MAX_ADDRESSES)) }
                     }
                     try {
                         kotlinx.coroutines.awaitCancellation()
@@ -274,6 +275,7 @@ private class Active(
 
     private companion object {
         const val KEY_TAILCAT = "tailcat"
+        const val MAX_ADDRESSES = 8
     }
 }
 
@@ -381,6 +383,12 @@ private class DirectStream(private val s: NativeStream) : RelayStream {
 }
 
 internal const val SERVICE_TYPE = "_relay._tcp"
+
+/**
+ * Has the port, which changes with every start. Systems report a name only once,
+ * so a device that restarts under the same one could keep its old address.
+ */
+internal fun serviceName(id: String, port: Int) = "relay-${id.take(12)}-$port"
 
 private suspend inline fun <T> mapping(block: () -> T): T = try {
     block()

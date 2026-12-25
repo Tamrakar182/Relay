@@ -17,6 +17,8 @@ scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
 (cd native/relaynet && go vet ./... && go test -race ./...)
 ```
 
+Without a Mac, `scripts/test-simulated.sh` runs everything that needs no native library. CI runs on Linux too, so say in the pull request if a change needs testing on a Mac.
+
 Gradle doesn't rebuild the native libraries: run the script again after changing Go code. [docs/TESTING.md](docs/TESTING.md) covers emulators and phones.
 
 ## Before a pull request

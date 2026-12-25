@@ -25,6 +25,12 @@ publishing {
         pom {
             name = library
             description = "Direct communication between a person's own devices."
+            url = "https://github.com/Tamrakar182/Relay"
+            scm {
+                url = "https://github.com/Tamrakar182/Relay"
+                connection = "scm:git:https://github.com/Tamrakar182/Relay.git"
+            }
+            developers { developer { id = "Tamrakar182" } }
             licenses {
                 license {
                     name = "Apache-2.0"

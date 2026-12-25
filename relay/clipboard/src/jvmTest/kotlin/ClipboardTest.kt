@@ -106,9 +106,27 @@ class ClipboardTest {
         repeat(5) { i ->
             ca.set(ClipContent("a$i"))
             cb.set(ClipContent("b$i"))
-            delay(600)
+            while (ca.now?.text != cb.now?.text) delay(5)
+            quiet() // and it stays that way
             assertEquals(ca.now?.text, cb.now?.text)
         }
+    }
+
+    /** One device's clip arrives just as something is copied on the other. */
+    @Test
+    fun aClipArrivingDuringACopySettles() = test { a, b ->
+        val ca = FakeClipboard()
+        val cb = FakeClipboard()
+        a.clipboard.sync(ca); b.clipboard.sync(cb)
+        var apart = 0
+        repeat(400) { i ->
+            ca.set(ClipContent("a$i"))
+            val until = System.nanoTime() + Random.nextLong(1_500_000)
+            while (System.nanoTime() < until) Thread.onSpinWait()
+            cb.set(ClipContent("b$i"))
+            if (kotlinx.coroutines.withTimeoutOrNull(1.seconds) { while (ca.now?.text != cb.now?.text) delay(1) } == null) apart++
+        }
+        assertEquals(0, apart, "rounds that never settled")
     }
 
     @Test

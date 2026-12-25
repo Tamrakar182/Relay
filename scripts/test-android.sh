@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs a test APK and runs it on every connected device, in parallel.
 #   scripts/test-android.sh <apk> <test package>
+# If a test fails, the device's log is kept in build/device-logs.
 set -uo pipefail
 apk=$1 pkg=$2
 adb=${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb
@@ -13,7 +14,9 @@ run() {
   "$adb" -s "$d" logcat -c
   "$adb" -s "$d" shell am instrument -w "$pkg/androidx.test.runner.AndroidJUnitRunner" >>"$log.out" 2>&1
   "$adb" -s "$d" logcat -d | grep -E 'System.out|FATAL|Fatal signal|panic:' | tail -20 >>"$log.out"
-  grep -q '^OK (' "$log.out"
+  grep -q '^OK (' "$log.out" && return
+  mkdir -p build/device-logs && "$adb" -s "$d" logcat -d >"build/device-logs/$d.txt"
+  return 1
 }
 devices=$("$adb" devices | awk '$2=="device"{print $1}'); [[ -n $devices ]] || { echo "no device connected" >&2; exit 2; }
 status=0; pids=()

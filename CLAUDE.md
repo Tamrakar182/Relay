@@ -30,6 +30,8 @@ After changing the public API on purpose, run `./gradlew updateKotlinAbi`.
 
 After changing dependencies, run `scripts/licenses.py`: it writes the list the example app shows and `apps/THIRD_PARTY_LICENSES.txt`.
 
-Workflows are in `.github`; docs/RELEASING.md says how to release. Pin actions to a commit.
+Workflows are in `.github`; docs/RELEASING.md says how to release. CI runs on Linux; the Mac workflow only starts by hand. Pin actions to a commit.
+
+`java scripts/Icons.java` draws the icon everywhere it is used. Don't edit its output.
 
 docs/TESTING.md covers emulators, phones and the tests that use public relays.

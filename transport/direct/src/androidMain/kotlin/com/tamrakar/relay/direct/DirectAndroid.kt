@@ -31,7 +31,7 @@ private class AndroidNetwork(private val context: Context) : PlatformNetwork {
             override fun onUnregistrationFailed(info: NsdServiceInfo, code: Int) = Unit
         }
         val info = NsdServiceInfo().apply {
-            serviceName = "relay-${id.take(12)}"
+            serviceName = serviceName(id, port)
             serviceType = SERVICE_TYPE
             this.port = port
             setAttribute("id", id)

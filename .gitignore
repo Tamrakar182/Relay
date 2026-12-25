@@ -7,3 +7,6 @@ local.properties
 .DS_Store
 /transport/relaynet/native/
 /transport/relaynet/src/androidMain/jniLibs/
+keystore.properties
+*.jks
+*.keystore

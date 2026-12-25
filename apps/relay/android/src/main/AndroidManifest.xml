@@ -15,7 +15,7 @@
         android:name=".RelayApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
-        android:icon="@drawable/icon"
+        android:icon="@mipmap/ic_launcher"
         android:label="Relay"
         android:supportsRtl="true"
         android:theme="@style/App">

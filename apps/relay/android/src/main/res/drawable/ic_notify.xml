@@ -1,3 +1,8 @@
+<!-- Made by scripts/Icons.java. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7,20V5M3,9l4,-4 4,4M17,4v15M13,15l4,4 4,-4" />
+    <path android:fillColor="#FFFFFF" android:pathData="M1,18.33 L8.15,12.83 L12,17.23Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M5.95,2.38 L15.85,10.63 L8.15,12.83Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M8.15,12.83 L18.6,9.8 L14.2,21.63Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M15.85,10.63 L18.05,5.12 L20.53,9.25Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M18.05,5.12 L23,8.43 L20.53,9.25Z" />
 </vector>

@@ -13,7 +13,6 @@ import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragData
 import androidx.compose.ui.draganddrop.dragData
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -29,7 +28,6 @@ import com.tamrakar.relay.DeviceId
 import com.tamrakar.relay.FileStore
 import com.tamrakar.relay.RelayConfig
 import com.tamrakar.relay.app.ui.App
-import com.tamrakar.relay.app.ui.Icon
 import com.tamrakar.relay.app.ui.RelayTheme
 import com.tamrakar.relay.app.ui.Shell
 import com.tamrakar.relay.clipboard.DesktopClipboard
@@ -164,7 +162,7 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
                 notify = { tray.sendNotification(Notification("Relay", it)) }
                 model.received.collect { if (!visible || window?.isActive != true) tray.sendNotification(Notification(it.what, "From ${it.from}")) }
             }
-            Tray(rememberVectorPainter(Icon.Transfers.vector), tray, "Relay", onAction = ::show) {
+            Tray(painterResource("tray.xml"), tray, "Relay", onAction = ::show) {
                 Item(if (connected.isEmpty()) "No device connected" else "Connected to ${connected.joinToString { it.name }}", enabled = false) {}
                 Separator()
                 Item("Open Relay", onClick = ::show)

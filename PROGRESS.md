@@ -43,9 +43,11 @@ File contents were compared by SHA-256 computed separately on each side.
 
 On a OnePlus phone (CPH2487, Android 16) and a Mac, with Tailscale off on the phone: pairing, clipboard and file sending work in the example app, as reported by its user. With Tailscale on, Android refuses sockets on Wi-Fi with `EPERM`, and connecting used to fail. The change that handles this passed on emulators and **hasn't been tried on the phone yet**.
 
-On a simulated network, on the JVM only: saved messages that outlast a restart, stay in order and arrive once while links flap, clipboard sync without echoes, simultaneous copies settling on one, expiry, pins after a restart, two app models against each other, both people having to agree when pairing nearby, a changed nonce being refused, the shelf, the MCP tools with their confirmations and allowed folders, stream backpressure and rate limits, service versions and withdrawal, permissions, single-use and expiring invitations, simultaneous dials, message order and de-duplication while links flap, expiry, RPC timeouts and cancellation, resume after both apps restart, changed source files, full disk, cancelling from either side, unsafe paths.
+On a simulated network, on the JVM only: saved messages that outlast a restart, stay in order and arrive once while links flap, clipboard sync without echoes, simultaneous copies settling on one (8,000 at random moments; before the fix, about 1 in 600 left the two clipboards different), expiry, pins after a restart, two app models against each other, both people having to agree when pairing nearby, a changed nonce being refused, the shelf, the MCP tools with their confirmations and allowed folders, stream backpressure and rate limits, service versions and withdrawal, permissions, single-use and expiring invitations, simultaneous dials, message order and de-duplication while links flap, expiry, RPC timeouts and cancellation, resume after both apps restart, changed source files, full disk, cancelling from either side, unsafe paths.
 
 On a simulated NAT: hole punching works for port-restricted pairs and for symmetric to open; two symmetric NATs fail closed.
+
+The shrunk and signed Android release build pairs, receives files and shares the clipboard on emulators with Android 10 and 17 (`AppOnDeviceTest`). The app inside the DMG starts on the Mac that built it.
 
 ## Not verified
 
@@ -58,7 +60,8 @@ On a simulated NAT: hole punching works for port-restricted pairs and for symmet
 - The Mac's real clipboard, kept out of the tests on purpose. The system camera opening an invitation.
 - `AndroidStore`, `Uri.asSource`, files above 4 GB, battery use, and how phone makers' own battery savers treat the background service.
 - The Mac's own folder picker, opened from "Send a folder".
-- The workflows in `.github/workflows` have never run on GitHub. Their build and test commands for the Mac were run here on a clean copy with the same Java; the Linux emulator job and drafting a release were not.
+- `ci.yml`, `release.yml` and `mac-app.yml` have never run on GitHub in their present form. An earlier one did: the engine passed on a Mac there, and the Linux emulator job passed. Here, the simulated-network tests passed in a clean copy without native libraries, and the Mac commands passed. The engine's Go tests have never run on Linux, and publishing a release is untested.
+- `discoveryFindsAMovedDevice` timed out once on GitHub's emulator. It never failed here in 38 runs, some with the emulator's processors kept busy. A restarted device now announces a new name, which removes the likeliest cause, but that isn't proven. CI keeps the device's log if a test fails.
 - Opening the released Mac app after downloading it, when macOS checks it. Installing the released files on real devices.
 - Files dragged by hand from the Finder, the look of the menu bar icon, and Mac notifications.
 - Throughput on a real network. On loopback on one Mac (M-series), 300 MB files go from disk to disk through the whole SDK at 105 to 154 MB/s (`ThroughputTest`), and the engine alone moves about 200 MB/s. An earlier figure of 13 MB/s here could not be reproduced.

@@ -1,11 +1,17 @@
-<img src="docs/images/icon.png" alt="" width="96">
+<div align="center">
+
+<img src="docs/images/icon.png" width="112" alt="">
 
 # Relay
 
-[![Tests](../../actions/workflows/test.yml/badge.svg)](../../actions/workflows/test.yml)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+**Send files, text and your clipboard straight between your own devices.**
 
-Send files, text and your clipboard straight between your own devices. No account, and no server that ever carries your data.
+No account, and no server that ever carries your data.
+
+[![CI](https://github.com/Tamrakar182/Relay/actions/workflows/ci.yml/badge.svg)](https://github.com/Tamrakar182/Relay/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-D9480F)](LICENSE)
+
+</div>
 
 Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Mac and Android that uses it.
 
@@ -32,9 +38,14 @@ Relay is a Kotlin Multiplatform SDK for building that into your own app, and an 
 - Put things on the shelf for your other devices to fetch when they want.
 - Runs in the background, from the menu bar or a notification.
 
-Downloads are on the [releases page](../../releases). The Mac app isn't notarized by Apple: if macOS refuses to open it, go to System Settings, Privacy & Security, and choose Open Anyway.
-
 There are also a command-line tool and an [MCP server](docs/MCP.md) that lets an AI assistant send things to your devices, asking you each time.
+
+## Install
+
+- **Android:** download `relay-<version>.apk` from [Releases](https://github.com/Tamrakar182/Relay/releases) and open it on the phone. It needs Android 8 or later, and was tried on 10, 16 and 17.
+- **Mac with Apple silicon:** download `relay-<version>-mac-arm64.dmg`, open it and drag Relay to Applications. It isn't notarized by Apple, so macOS refuses to open it at first: go to System Settings, Privacy & Security, and choose Open Anyway.
+
+A copy you build yourself has another signature: uninstall it before installing one from Releases, and the other way around. There is no iPhone app.
 
 ## The SDK
 

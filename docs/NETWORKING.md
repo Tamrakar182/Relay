@@ -4,7 +4,7 @@
 
 | Way | How | Notes |
 |---|---|---|
-| LAN | mDNS service `_relay._tcp`, and addresses exchanged on earlier connections | Mutual TLS over TCP |
+| LAN | mDNS service `_relay._tcp`, under a name that changes with every start, and addresses exchanged on earlier connections | Mutual TLS over TCP |
 | Existing Tailscale or Headscale | The same listener, reached at the device's Tailscale address | Signaling only. Verified from an emulator to a Mac |
 | Tailcat | Public relays run by Tailscale | Rate-limited, no uptime promise. The address is secret and stable across restarts |
 

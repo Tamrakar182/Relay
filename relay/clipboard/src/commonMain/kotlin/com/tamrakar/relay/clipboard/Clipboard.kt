@@ -70,6 +70,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
     private var latest: Pair<Long, String>? = null
     private var system: SystemClipboard? = null
     private var written: Set<String> = emptySet()
+    private var writes = 0
     private val seen = ArrayDeque<String>()
     private val _history = MutableStateFlow<List<Clip>>(emptyList())
     private val _private = MutableStateFlow(false)
@@ -96,7 +97,10 @@ public class Clipboard internal constructor(private val relay: Relay) {
     }
 
     /** Adds something to the history, as if it had been copied here. It isn't sent. */
-    public suspend fun add(content: ClipContent): Clip = lock.withLock {
+    public suspend fun add(content: ClipContent): Clip = lock.withLock { record(content) }
+
+    /** Call with the lock held. */
+    private suspend fun record(content: ClipContent): Clip {
         load()
         require(content.size() <= MAX_SIZE) { "clips are limited to $MAX_SIZE bytes" }
         val me = relay.deviceId ?: throw RelayException(RelayError.NotRunning)
@@ -104,7 +108,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
         val clip = Clip(secureRandomBytes(12).toHexString(), me, ++highest, now, now + expiresIn.inWholeMilliseconds, content, false)
         latest = clip.order
         insert(clip)
-        clip
+        return clip
     }
 
     /** Sends [clip] to [device], connecting first if needed. Returns once it has arrived. */
@@ -138,11 +142,19 @@ public class Clipboard internal constructor(private val relay: Relay) {
         if (receive) system = clipboard
         val job = scope.launch {
             clipboard.changes.collectLatest {
+                val before = lock.withLock { writes }
                 val content = clipboard.read() ?: return@collectLatest
                 delay(clipboard.reportedWithin) // a newer change cancels this
                 if (content.sensitive || privateMode.value || content.size() > MAX_SIZE) return@collectLatest
-                if (lock.withLock { content.key in written }) return@collectLatest // came from another device
-                val clip = add(content)
+                val clip = lock.withLock {
+                    when {
+                        content.key in written -> null // came from another device
+                        // Another device's clip has replaced it since. Sending it
+                        // now would leave the two showing each other's.
+                        writes != before -> null
+                        else -> record(content)
+                    }
+                } ?: return@collectLatest
                 supervisorScope {
                     relay.devices.value.filter { it.path != null && sendTo(it) }.forEach { d ->
                         launch {
@@ -267,10 +279,12 @@ public class Clipboard internal constructor(private val relay: Relay) {
         val target = system ?: return
         try {
             written = setOf(clip.content.key)
+            writes++
             target.write(clip.content)
             // Systems may convert what they're given. Remember that form too, or
-            // it would look like something new and be sent back.
-            target.read()?.let { written = written + it.key }
+            // it would look like something new and be sent back. If it's something
+            // else, a person has just copied that, and it is new.
+            target.read()?.let { if (it.resembles(clip.content)) written = written + it.key }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -322,6 +336,14 @@ public class Clipboard internal constructor(private val relay: Relay) {
         private val Clip.order get() = sequence to origin.value
         private fun now() = Clock.System.now().toEpochMilliseconds()
         private fun ClipContent.size(): Int = (text?.encodeToByteArray()?.size ?: 0) + (html?.encodeToByteArray()?.size ?: 0) + (image?.size ?: 0)
+
+        /** Whether both hold the same words, whatever a system did to spaces, line ends and markup. */
+        private fun ClipContent.resembles(other: ClipContent): Boolean {
+            val a = text ?: return true
+            val b = other.text ?: return true
+            return a.filter { it.isLetterOrDigit() } == b.filter { it.isLetterOrDigit() }
+        }
+
         internal fun of(relay: Relay) = relay.extension(SERVICE, ::Clipboard)
     }
 }

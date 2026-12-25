@@ -36,7 +36,7 @@ private object DesktopNetwork : PlatformNetwork {
                             }
                         },
                     )
-                    registerService(ServiceInfo.create(type, "relay-${id.take(12)}", port, 0, 0, mapOf("id" to id)))
+                    registerService(ServiceInfo.create(type, serviceName(id, port), port, 0, 0, mapOf("id" to id)))
                 }
             }.getOrNull()
         }
