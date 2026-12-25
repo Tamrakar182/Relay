@@ -13,7 +13,8 @@ No account, and no server that ever carries your data.
 
 </div>
 
-Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Mac and Android that uses it.
+Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Mac
+and Android that uses it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-transfers-dark.png">
@@ -28,7 +29,10 @@ Relay is a Kotlin Multiplatform SDK for building that into your own app, and an 
 </tr></table>
 
 > [!WARNING]
-> **Relay is young.** It works between Macs with Apple silicon and Android, tried on emulators with Android 10 and 17 and on one Android 16 phone over Wi-Fi. It hasn't been tried on a real mobile network, and has had no outside security review. [PROGRESS.md](PROGRESS.md) lists what has been verified and what hasn't.
+> **Relay is young.** It works between Macs with Apple silicon and Android, tried on emulators with
+Android 10 and 17 and on one Android 16 phone over Wi-Fi. It hasn't been tried on a real mobile
+network, and has had no outside security review. [PROGRESS.md](PROGRESS.md) lists what has been
+verified and what hasn't.
 
 ## The app
 
@@ -38,14 +42,27 @@ Relay is a Kotlin Multiplatform SDK for building that into your own app, and an 
 - Put things on the shelf for your other devices to fetch when they want.
 - Runs in the background, from the menu bar or a notification.
 
-There are also a command-line tool and an [MCP server](docs/MCP.md) that lets an AI assistant send things to your devices, asking you each time.
+There are also a command-line tool, `relay`, and an [MCP server](docs/MCP.md) that lets an AI
+assistant send things to your devices, asking you each time.
 
 ## Install
 
-- **Android:** download `relay-<version>.apk` from [Releases](https://github.com/Tamrakar182/Relay/releases) and open it on the phone. It needs Android 8 or later, and was tried on 10, 16 and 17.
-- **Mac with Apple silicon:** download `relay-<version>-mac-arm64.dmg`, open it and drag Relay to Applications. It isn't notarized by Apple, so macOS refuses to open it at first: go to System Settings, Privacy & Security, and choose Open Anyway.
+- **Android:** download `relay-<version>.apk`
+  from [Releases](https://github.com/Tamrakar182/Relay/releases) and open it on the phone. It needs
+  Android 8 or later, and was tried on 10, 16 and 17.
+- **Mac with Apple silicon:** download `relay-<version>-mac-arm64.dmg`, open it and drag Relay to
+  Applications. Or, with [Homebrew](https://brew.sh):
+  `brew install --cask tamrakar182/tap/relay-app`. It isn't notarized by Apple, so macOS refuses to
+  open it at first: go to System Settings, Privacy & Security, and choose Open Anyway.
+- **Command-line tool and MCP server,** on a Mac with Apple silicon:
 
-A copy you build yourself has another signature: uninstall it before installing one from Releases, and the other way around. There is no iPhone app.
+  ```sh
+  brew install tamrakar182/tap/relay-cli
+  brew install tamrakar182/tap/relay-mcp
+  ```
+
+A copy you build yourself has another signature: uninstall it before installing one from Releases,
+and the other way around. There is no iPhone app.
 
 ## The SDK
 
@@ -92,24 +109,31 @@ relay.transfers.receiveInto(FolderDestination(downloads)) { offer -> askUser(off
 val transfer = relay.transfers.send(mac, File("video.mp4").asSources())
 ```
 
-It isn't on Maven Central yet. Unpack `relay-sdk-<version>.zip` from a release and point Gradle at the folder:
+It isn't on Maven Central yet. Unpack `relay-sdk-<version>.zip` from a release and point Gradle at
+the folder:
 
 ```kotlin
 repositories { maven("path/to/relay-sdk") }
 dependencies { implementation("com.tamrakar.relay:relay-direct:0.1.0") }
 ```
 
-The other modules are `relay-messaging`, `relay-rpc`, `relay-streaming`, `relay-services`, `relay-clipboard` and `relay-transfer`, with `relay-testing` for a simulated network in tests. [samples/desktop](samples/desktop) is a small complete project.
+The other modules are `relay-messaging`, `relay-rpc`, `relay-streaming`, `relay-services`,
+`relay-clipboard` and `relay-transfer`, with `relay-testing` for a simulated network in
+tests. [samples/desktop](samples/desktop) is a small complete project.
 
 ## Direct or not at all
 
-Relay sends application data only over a direct path between the two devices, on a physical network interface. If there is none, connecting fails with `DirectPathUnavailable`. It never falls back to a relay. Some networks, such as two symmetric NATs, can't be crossed this way.
+Relay sends application data only over a direct path between the two devices, on a physical network
+interface. If there is none, connecting fails with `DirectPathUnavailable`. It never falls back to a
+relay. Some networks, such as two symmetric NATs, can't be crossed this way.
 
-`tailcat()` uses Tailscale's public relays to exchange connection setup (keys, addresses), never data. Leave it out to stay on networks you can already reach.
+`tailcat()` uses Tailscale's public relays to exchange connection setup (keys, addresses), never
+data. Leave it out to stay on networks you can already reach.
 
 ## Build
 
-Needs JDK 21, Go 1.27.5 or newer, and for Android the SDK with NDK 28.2. The Mac library needs an Apple silicon Mac.
+Needs JDK 21, Go 1.27.5 or newer, and for Android the SDK with NDK 28.2. The Mac library needs an
+Apple silicon Mac.
 
 ```sh
 scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
@@ -123,6 +147,8 @@ scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
 
 [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Networking](docs/NETWORKING.md) · [Protocol v1](docs/PROTOCOL_V1.md) · [Testing](docs/TESTING.md) · [Decisions](docs/DECISIONS.md) · [Releasing](docs/RELEASING.md)
 
-Questions, bugs and connection reports from your own network are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems [privately](docs/SECURITY.md#reporting-a-problem).
+Questions, bugs and connection reports from your own network are welcome:
+see [CONTRIBUTING.md](CONTRIBUTING.md). Report security
+problems [privately](docs/SECURITY.md#reporting-a-problem).
 
 Licensed under [Apache 2.0](LICENSE). Relay isn't affiliated with Tailscale.
