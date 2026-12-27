@@ -1,12 +1,3 @@
-// Command bindings is the native library's C interface.
-//
-// Rules of the interface:
-//   - Objects are opaque int64 handles, never pointers. A stale handle gives
-//     an error instead of a crash.
-//   - Results are >= 0 on success and -fail.Code on failure.
-//   - Calls block, so callers run them on worker threads and interrupt them
-//     through a context handle. Go never calls back into the host runtime.
-//   - Buffers belong to the caller and are used only during the call.
 package main
 
 /*
@@ -44,7 +35,6 @@ var (
 	next    int64
 	objects = map[int64]any{}
 
-	// interfaces is set by hosts that can't enumerate them natively.
 	interfaces []route.Interface
 	haveIfs    bool
 )
@@ -76,8 +66,6 @@ func view(p unsafe.Pointer, n C.int64_t) []byte {
 	return unsafe.Slice((*byte)(p), int(n))
 }
 
-// fill copies b to the caller's buffer and returns its full length, so a
-// caller with a short buffer can retry.
 func fill(p unsafe.Pointer, n C.int64_t, b []byte) C.int64_t {
 	copy(view(p, n), b)
 	return C.int64_t(len(b))
@@ -98,8 +86,6 @@ func rn_live_handles() C.int64_t {
 	return C.int64_t(len(objects))
 }
 
-// rn_free releases a handle, closing what it refers to.
-//
 //export rn_free
 func rn_free(h C.int64_t) {
 	mu.Lock()
@@ -118,8 +104,6 @@ func rn_free(h C.int64_t) {
 	}
 }
 
-// rn_context_new makes a cancellation context; timeoutMs <= 0 means none.
-//
 //export rn_context_new
 func rn_context_new(timeoutMs C.int64_t) C.int64_t {
 	c := &ctxObj{}
@@ -138,8 +122,6 @@ func rn_context_cancel(h C.int64_t) {
 	}
 }
 
-// rn_identity_generate writes a new 32-byte secret seed.
-//
 //export rn_identity_generate
 func rn_identity_generate(out unsafe.Pointer, n C.int64_t) C.int64_t {
 	id, err := identity.Generate()
@@ -149,8 +131,6 @@ func rn_identity_generate(out unsafe.Pointer, n C.int64_t) C.int64_t {
 	return fill(out, n, id.Seed())
 }
 
-// rn_identity_open loads an identity from its seed.
-//
 //export rn_identity_open
 func rn_identity_open(seed unsafe.Pointer, n C.int64_t) C.int64_t {
 	id, err := identity.FromSeed(view(seed, n))
@@ -169,9 +149,6 @@ func rn_identity_id(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	return fill(out, n, []byte(id.ID()))
 }
 
-// rn_set_interfaces replaces the interface list with a JSON array of
-// {name, index, mtu, addrs: ["ip/bits"], handle}.
-//
 //export rn_set_interfaces
 func rn_set_interfaces(p unsafe.Pointer, n C.int64_t) C.int64_t {
 	var in []struct {
@@ -207,7 +184,6 @@ func provider() route.Provider {
 	}
 }
 
-// allowList is the set of devices a listener admits.
 type allowList struct {
 	mu  sync.Mutex
 	any bool
@@ -237,12 +213,9 @@ func (l tcpListener) accept(ctx context.Context) (coordination.Channel, identity
 
 type channelObj struct {
 	coordination.Channel
-	peer identity.DeviceID // empty if the coordination method doesn't prove it
+	peer identity.DeviceID
 }
 
-// rn_listen starts authenticated TCP coordination on a host:port address. No
-// device is admitted until rn_listener_allow is called.
-//
 //export rn_listen
 func rn_listen(id C.int64_t, addr unsafe.Pointer, n C.int64_t) C.int64_t {
 	ident, err := get[*identity.Identity](id)
@@ -266,9 +239,6 @@ func rn_listener_port(h C.int64_t) C.int64_t {
 	return C.int64_t(l.Port())
 }
 
-// rn_listener_allow replaces the admitted devices with a JSON array of
-// IDs. "*" admits any device, for pairing; rn_channel_peer still says which.
-//
 //export rn_listener_allow
 func rn_listener_allow(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
 	l, err := get[tcpListener](h)
@@ -298,8 +268,6 @@ func rn_listener_allow(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
 	return 0
 }
 
-// rn_accept waits for the next signaling channel on any listener.
-//
 //export rn_accept
 func rn_accept(ctx, h C.int64_t) C.int64_t {
 	c, err := get[*ctxObj](ctx)
@@ -338,8 +306,6 @@ func rn_dial(ctx, id C.int64_t, addr unsafe.Pointer, an C.int64_t, peer unsafe.P
 	return put(&channelObj{ch, pid})
 }
 
-// rn_channel_peer writes the authenticated peer ID, or nothing if unknown.
-//
 //export rn_channel_peer
 func rn_channel_peer(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	c, err := get[*channelObj](h)
@@ -358,7 +324,6 @@ func rn_channel_method(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	return fill(out, n, []byte(c.Method()))
 }
 
-// sessionObj buffers state changes so the host can wait for them.
 type sessionObj struct {
 	*session.Session
 	log *stateLog
@@ -373,7 +338,6 @@ type stateLog struct {
 func (l *stateLog) add(s session.State) {
 	l.mu.Lock()
 	l.states = append(l.states, s)
-	// Setup states are bounded; flapping isn't, so keep the latest.
 	if len(l.states) > 64 {
 		l.states = l.states[1:]
 	}
@@ -389,10 +353,6 @@ var stateCodes = map[session.State]C.int64_t{
 	session.Establishing: 4, session.Connected: 5, session.Paused: 6, session.Ended: 7,
 }
 
-// rn_connect negotiates a session over a channel, which stays open. stunJSON
-// is an array of URIs, or empty for the default server. A responder may leave
-// peer empty, then check rn_session_peer.
-//
 //export rn_connect
 func rn_connect(ctx, id, channel C.int64_t, peer unsafe.Pointer, pn C.int64_t, initiator C.int64_t, stunJSON unsafe.Pointer, sn C.int64_t) C.int64_t {
 	c, err := get[*ctxObj](ctx)
@@ -431,8 +391,6 @@ func rn_connect(ctx, id, channel C.int64_t, peer unsafe.Pointer, pn C.int64_t, i
 	return put(&sessionObj{s, log})
 }
 
-// rn_session_next_state waits for a state change and returns its number.
-//
 //export rn_session_next_state
 func rn_session_next_state(ctx, h C.int64_t) C.int64_t {
 	c, err := get[*ctxObj](ctx)
@@ -469,8 +427,6 @@ func rn_session_peer(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	return fill(out, n, []byte(s.Peer()))
 }
 
-// rn_session_info writes JSON diagnostics without addresses or secrets.
-//
 //export rn_session_info
 func rn_session_info(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	s, err := get[*sessionObj](h)
@@ -497,7 +453,6 @@ func rn_session_info(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	return fill(out, n, b)
 }
 
-// stream is bidirectional, or one half of that.
 type stream struct {
 	r interface {
 		io.Reader
@@ -512,15 +467,13 @@ type stream struct {
 
 func (s *stream) abort() {
 	if s.r != nil {
-		s.r.CancelRead(0) // no effect after EOF
+		s.r.CancelRead(0)
 	}
 	if s.w != nil {
 		s.w.CancelWrite(0)
 	}
 }
 
-// release drops the stream. Cancelling a finished write side would discard
-// data the peer hasn't acknowledged yet, so that is left to complete.
 func (s *stream) release() {
 	if s.r != nil {
 		s.r.CancelRead(0)
@@ -588,8 +541,6 @@ func rn_stream_accept(ctx, h, uni C.int64_t) C.int64_t {
 	return put(&stream{r: st, w: st})
 }
 
-// rn_stream_read reads up to n bytes and returns 0 at the end of the stream.
-//
 //export rn_stream_read
 func rn_stream_read(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
 	s, err := get[*stream](h)
@@ -614,8 +565,6 @@ func rn_stream_read(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
 	}
 }
 
-// rn_stream_write writes all n bytes, blocking for flow control.
-//
 //export rn_stream_write
 func rn_stream_write(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
 	s, err := get[*stream](h)
@@ -632,8 +581,6 @@ func rn_stream_write(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
 	return C.int64_t(k)
 }
 
-// rn_stream_finish ends the sending side; buffered data is still delivered.
-//
 //export rn_stream_finish
 func rn_stream_finish(h C.int64_t) C.int64_t {
 	s, err := get[*stream](h)
@@ -650,8 +597,6 @@ func rn_stream_finish(h C.int64_t) C.int64_t {
 	return 0
 }
 
-// rn_stream_abort interrupts blocked reads and writes on the stream.
-//
 //export rn_stream_abort
 func rn_stream_abort(h C.int64_t) {
 	if s, err := get[*stream](h); err == nil {

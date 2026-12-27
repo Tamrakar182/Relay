@@ -19,7 +19,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import kotlin.time.measureTime
 
-/** Prints how fast files go from disk to disk between two devices in one process. Set RELAY_BENCH=1. */
 class ThroughputTest {
     @Test
     fun files() = runBlocking(Dispatchers.Default) {

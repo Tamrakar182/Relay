@@ -14,7 +14,6 @@ func bindSocket(fd uintptr, i Interface, v6 bool) error {
 	if err := unix.SetsockoptInt(int(fd), level, opt, i.Index); err != nil {
 		return err
 	}
-	// Read it back: a silently ignored option would mean an unbound socket.
 	got, err := unix.GetsockoptInt(int(fd), level, opt)
 	if err != nil {
 		return err

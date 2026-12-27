@@ -112,7 +112,6 @@ func bench(b *testing.B, client, server *quic.Conn) {
 	b.Logf("rtt %v sent %d lost %d", s.SmoothedRTT, s.PacketsSent, s.PacketsLost)
 }
 
-// The adapter over plain UDP, without ICE.
 func BenchmarkAdapter(b *testing.B) {
 	x, y := udpPair(b)
 	i1, i2 := ids(b)
@@ -128,7 +127,6 @@ func BenchmarkAdapter(b *testing.B) {
 	s.Close(0, "")
 }
 
-// quic-go on its own socket: the best this machine does.
 func BenchmarkPlainQUIC(b *testing.B) {
 	i1, i2 := ids(b)
 	for _, mtud := range []bool{false, true} {

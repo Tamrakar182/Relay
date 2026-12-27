@@ -1,18 +1,13 @@
 //go:build relay_jni
 
-// JNI entry points for com.tamrakar.relay.nativenet.Native, on Android and
-// desktop JVMs. Each forwards to one rn_ function. Bulk data goes through
-// direct ByteBuffers, so it isn't copied between Java and Go.
-
 #include <jni.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include "_cgo_export.h"
 
 #define FN(ret, name) JNIEXPORT ret JNICALL Java_com_tamrakar_relay_nativenet_Native_##name
-#define INVALID (-2) // fail.InvalidArgument
+#define INVALID (-2)
 
-// Small byte[] arguments are copied, so no JVM lock is held while Go blocks.
 typedef struct { void *p; jsize n; } bytes;
 
 static int take(JNIEnv *env, jbyteArray a, bytes *b) {
@@ -34,7 +29,6 @@ static void *slice(JNIEnv *env, jobject buf, jint off, jint len) {
 
 typedef int64_t (*getter)(int64_t, void *, int64_t);
 
-// Returns a byte[], or null if the handle is invalid.
 static jbyteArray read_out(JNIEnv *env, getter g, jlong h) {
 	int64_t cap = 1024;
 	for (;;) {

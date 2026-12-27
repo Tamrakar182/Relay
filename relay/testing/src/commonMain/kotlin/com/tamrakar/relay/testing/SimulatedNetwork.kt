@@ -26,10 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Connects Relay instances in memory, with faults on demand. Give each
- * instance its own [transport].
- */
+/** Connects Relay instances in memory. Give each its own [transport]. */
 public class SimulatedNetwork {
     /** Added before every write is delivered. */
     public var latency: Duration = Duration.ZERO
@@ -45,12 +42,11 @@ public class SimulatedNetwork {
     private val paused = MutableStateFlow(false)
     private val _delivered = MutableStateFlow(0L)
 
-    /** Bytes delivered so far, over all links. */
+    /** Bytes delivered over all links. */
     public val deliveredBytes: Long get() = _delivered.value
 
     public fun transport(): RelayTransport = object : RelayTransport {
         override suspend fun start(seed: ByteArray, host: TransportHost): ActiveTransport {
-            // Not a real key: identity here is only as good as the test.
             val id = DeviceId("sim-" + sha256(seed).take(12).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') })
             return Node(id, host).also { n -> nodes.update { it + (id to n) } }
         }
@@ -131,7 +127,6 @@ public class SimulatedNetwork {
         }
     }
 
-    /** One direction of a stream. */
     private inner class Pipe {
         private val data = Channel<ByteArray>(8)
         private var rest = ByteArray(0)
@@ -170,10 +165,9 @@ public class SimulatedNetwork {
         }
 
         fun fail() {
-            data.close(RelayException(RelayError.ConnectionLost)) // no effect once finished
+            data.close(RelayException(RelayError.ConnectionLost))
         }
 
-        /** The reader left: writers must notice. */
         fun abandon() {
             fail()
             while (data.tryReceive().isSuccess) Unit
@@ -185,7 +179,6 @@ public class SimulatedNetwork {
             if (length == 0) 0 else read.read(into, offset, length)
 
         override suspend fun write(from: ByteArray, offset: Int, length: Int) {
-            // Split like a real network would.
             var i = offset
             while (i < offset + length) {
                 val n = minOf(CHUNK, offset + length - i)
@@ -222,7 +215,7 @@ public fun testRelay(
     block()
 }
 
-/** Pairs two running instances and returns once both are connected. */
+/** Pairs two running instances and waits until both are connected. */
 public suspend fun pair(a: Relay, b: Relay) {
     val result = b.pairing.accept(a.pairing.createInvite())
     a.devices.first { list -> list.any { it.id == b.deviceId && it.path != null } }

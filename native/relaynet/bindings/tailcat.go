@@ -35,9 +35,6 @@ func (l tailcatListener) accept(ctx context.Context) (coordination.Channel, iden
 	}
 }
 
-// rn_tailcat_listen starts account-free coordination. saved is the output of an
-// earlier rn_tailcat_save, or empty for a new address.
-//
 //export rn_tailcat_listen
 func rn_tailcat_listen(ctx C.int64_t, saved unsafe.Pointer, n C.int64_t) C.int64_t {
 	c, err := get[*ctxObj](ctx)
@@ -74,8 +71,6 @@ func rn_tailcat_listen(ctx C.int64_t, saved unsafe.Pointer, n C.int64_t) C.int64
 	return put(l)
 }
 
-// rn_tailcat_address writes the listener's address, which is a secret.
-//
 //export rn_tailcat_address
 func rn_tailcat_address(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	l, err := get[tailcatListener](h)
@@ -85,8 +80,6 @@ func rn_tailcat_address(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t 
 	return fill(out, n, []byte(l.Address()))
 }
 
-// rn_tailcat_save writes the secret state that keeps the address stable.
-//
 //export rn_tailcat_save
 func rn_tailcat_save(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 	l, err := get[tailcatListener](h)

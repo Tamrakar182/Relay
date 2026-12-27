@@ -39,7 +39,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
 
-/** Reads QR codes with the camera. Pictures are only looked at, never kept. */
 @Composable
 fun CameraScanner(modifier: Modifier, found: (String) -> Unit) {
     val context = LocalContext.current
@@ -51,7 +50,6 @@ fun CameraScanner(modifier: Modifier, found: (String) -> Unit) {
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(20.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Text("Relay needs the camera to scan a code. You can also paste one below.")
         TextButton({ ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
-        // Android stops asking after two refusals.
         TextButton({
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
         }) { Text("Open settings") }
@@ -70,13 +68,11 @@ private fun Camera(modifier: Modifier, found: (String) -> Unit) {
         val main = ContextCompat.getMainExecutor(context)
         controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-        // Invitations are long, so their codes are fine-grained.
         controller.imageAnalysisResolutionSelector = ResolutionSelector.Builder()
             .setResolutionStrategy(ResolutionStrategy(Size(1920, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
         controller.setImageAnalysisAnalyzer(worker) { image ->
             val text = image.use {
                 val plane = it.planes[0]
-                // The last row may come without its padding.
                 val luma = ByteArray(plane.rowStride * it.height)
                 plane.buffer.get(luma, 0, minOf(luma.size, plane.buffer.remaining()))
                 readQr(luma, plane.rowStride, it.width, it.height)
@@ -87,11 +83,9 @@ private fun Camera(modifier: Modifier, found: (String) -> Unit) {
             try {
                 if (!controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
                 controller.bindToLifecycle(owner)
-                // Phones can't focus up close, so a code on a screen would look
-                // small. Has no effect on cameras that can't zoom.
                 controller.setZoomRatio(2f)
             } catch (_: Exception) {
-                broken = true // no camera, or it's in use
+                broken = true
             }
         }, main)
         onDispose {

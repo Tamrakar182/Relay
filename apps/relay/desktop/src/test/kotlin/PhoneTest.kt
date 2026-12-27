@@ -1,6 +1,5 @@
 package com.tamrakar.relay.app
 
-/** Presses buttons and reads the screen on the Android device named by RELAY_APP_DEVICE, an adb serial. */
 abstract class PhoneTest {
     protected val serial: String? = System.getenv("RELAY_APP_DEVICE")
     private val adb = (System.getenv("ANDROID_HOME") ?: "${System.getProperty("user.home")}/Library/Android/sdk") + "/platform-tools/adb"
@@ -10,7 +9,7 @@ abstract class PhoneTest {
         return p.inputStream.bufferedReader().readText().also { p.waitFor() }
     }
 
-    @Synchronized // uiautomator runs once at a time
+    @Synchronized
     protected fun find(text: String): Pair<Int, Int>? {
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
         val node = adb("shell", "cat", "/sdcard/ui.xml").split('>').lastOrNull { "text=\"$text\"" in it } ?: return null

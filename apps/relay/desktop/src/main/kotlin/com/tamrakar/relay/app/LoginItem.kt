@@ -2,21 +2,17 @@ package com.tamrakar.relay.app
 
 import java.io.File
 
-/** Starts the installed Mac app at login, through the person's own LaunchAgents folder. */
 internal class LoginItem(private val app: String?, home: File) {
     private val file = File(home, "Library/LaunchAgents/com.tamrakar.relay.app.plist")
 
-    /** False when run from Gradle or an IDE: there is no app to start. */
     val available: Boolean get() = app != null
 
-    /** Takes effect at the next login. */
     fun set(on: Boolean) {
         if (app == null) return
         if (!on) {
             file.delete()
             return
         }
-        // Written again if the app has moved.
         val text = plist(app)
         if (file.isFile && file.readText() == text) return
         file.parentFile.mkdirs()

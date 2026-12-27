@@ -1,4 +1,3 @@
-// Package fail defines the stable error codes that cross the native boundary.
 package fail
 
 import (
@@ -7,8 +6,6 @@ import (
 	"fmt"
 )
 
-// Code identifies a class of failure. Values are part of the native ABI:
-// never renumber them, only append.
 type Code int
 
 const (
@@ -43,8 +40,6 @@ func (c Code) String() string {
 	return fmt.Sprintf("code_%d", int(c))
 }
 
-// Error is a coded failure. Messages must never contain credentials,
-// candidate addresses or payload data.
 type Error struct {
 	Code Code
 	Msg  string
@@ -62,7 +57,6 @@ func (e *Error) Unwrap() error { return e.Err }
 
 func New(c Code, msg string) error { return &Error{Code: c, Msg: msg} }
 
-// Wrap attaches a code, unless err already carries one.
 func Wrap(c Code, msg string, err error) error {
 	if e, ok := errors.AsType[*Error](err); ok {
 		return e
@@ -70,7 +64,6 @@ func Wrap(c Code, msg string, err error) error {
 	return &Error{Code: c, Msg: msg, Err: err}
 }
 
-// CodeOf returns the code carried by err, mapping context errors.
 func CodeOf(err error) Code {
 	if e, ok := errors.AsType[*Error](err); ok {
 		return e.Code

@@ -15,14 +15,12 @@ internal actual fun loadNativeLibrary() {
     val resource = "/relaynet/$target/$file"
     val source = Native::class.java.getResourceAsStream(resource)
         ?: throw UnsatisfiedLinkError("$resource isn't packaged; run scripts/build-native.sh $target")
-    // A fresh private directory, so no other user can swap the file.
     val dir = Files.createTempDirectory("relaynet")
     val lib = dir.resolve(file)
     source.use { Files.copy(it, lib, StandardCopyOption.REPLACE_EXISTING) }
     try {
         System.load(lib.toString())
     } finally {
-        // Unix keeps the mapping after deletion; Windows needs the file until exit.
         if (!runCatching { Files.delete(lib) }.isSuccess) lib.toFile().deleteOnExit()
         if (!runCatching { Files.delete(dir) }.isSuccess) dir.toFile().deleteOnExit()
     }

@@ -40,9 +40,9 @@ import kotlin.time.TimeSource
 public val OpenStreams: Permission = Permission("streams.open")
 
 public class StreamOptions(
-    /** Received items to hold, of up to 1 MiB each, before the sender has to wait. */
+    /** Received items, up to 1 MiB each, held before the sender waits. */
     public val buffer: Int = 16,
-    /** Limits what this side sends, or null for no limit. */
+    /** Limit for what this side sends. Null for none. */
     public val bytesPerSecond: Long? = null,
 ) {
     init {
@@ -51,11 +51,6 @@ public class StreamOptions(
     }
 }
 
-/**
- * Items flowing in order in both directions: this side receives [In] and sends
- * [Out]. If the link breaks, the stream fails with [RelayError.ConnectionLost]
- * and isn't resumed, because only the application knows where to continue.
- */
 public class DataStream<In, Out> internal constructor(
     public val device: DeviceId,
     public val trace: TraceContext,
@@ -73,17 +68,10 @@ public class DataStream<In, Out> internal constructor(
     internal var itemsSent = 0L
         private set
 
-    /**
-     * What the other side sends. It completes when that side finishes, and
-     * throws if it fails or the link breaks. Each item goes to one collector;
-     * collecting again continues with the next one.
-     */
+    /** What the other side sends. Each item goes to one collector. Throws if the link breaks. */
     public val incoming: Flow<In> = received.receiveAsFlow().map(decode)
 
-    /**
-     * Sends one item, waiting while the other side is slower. Cancelling this
-     * while it waits ends the stream.
-     */
+    /** Waits while the other side is slower. Cancelling this ends the stream. */
     public suspend fun send(item: Out) {
         val body = encode(item)
         require(body.size <= MAX_FRAME) { "stream items are limited to $MAX_FRAME bytes" }
@@ -106,10 +94,7 @@ public class DataStream<In, Out> internal constructor(
         finished = true
     }
 
-    /**
-     * Finishes, then waits for the other side to finish too, dropping what it
-     * still sends. Returning means that its handler completed.
-     */
+    /** Finishes and waits for the other side to finish. Items it still sends are dropped. */
     public suspend fun finishAndWait() {
         finish()
         received.receiveAsFlow().collect {}
@@ -119,12 +104,10 @@ public class DataStream<In, Out> internal constructor(
         try {
             block()
         } catch (e: RelayException) {
-            // The other side stopped reading; its reason is on the way.
             throw withTimeoutOrNull(1.seconds) { stopped.await() } ?: e
         }
     }
 
-    /** Receives until the stream ends. Returns false if the other side gave up or was lost. */
     internal suspend fun pump(): Boolean {
         var ended = false
         val failure = try {
@@ -140,7 +123,6 @@ public class DataStream<In, Out> internal constructor(
                         received.close()
                     }
                     FrameType.ERROR -> throw Wire.decode<WireError>(f.body).toException()
-                    // Others come from a newer version.
                 }
             }
             if (ended) null else RelayException(RelayError.ConnectionLost, "stream ended early")
@@ -153,12 +135,7 @@ public class DataStream<In, Out> internal constructor(
     }
 }
 
-/**
- * Lets paired devices that hold [permission] open the stream [name]. Returning
- * from [handler] ends the stream, and the other side sees a clean end. If it
- * throws, the other side sees [RelayError.HandlerFailed]. The handler is
- * cancelled when the other side hangs up or the registration is cancelled.
- */
+/** Accepts streams named [name]. Returning from [handler] ends the stream. */
 public inline fun <reified In, reified Out> Relay.onStream(
     name: String,
     permission: Permission = OpenStreams,
@@ -207,7 +184,7 @@ internal fun <In, Out> Relay.onStreamWith(
                     null
                 } catch (e: CancellationException) {
                     currentCoroutineContext().ensureActive()
-                    RelayError.HandlerFailed // a timeout inside the handler
+                    RelayError.HandlerFailed
                 } catch (e: RelayException) {
                     if (e.error == RelayError.MalformedData) e.error else RelayError.HandlerFailed
                 } catch (e: Exception) {
@@ -233,9 +210,7 @@ internal fun <In, Out> Relay.onStreamWith(
                     raw.finish()
                 }
             } catch (_: RelayException) {
-                // It hung up just now.
             }
-            // Close first: cancelling a read would discard what was just sent.
             raw.close()
             pump.cancel()
         }
@@ -247,10 +222,7 @@ internal fun <In, Out> Relay.onStreamWith(
 }
 
 /**
- * Opens the stream [name] on [device], connecting first if needed, and runs
- * [block] with it. Returning from [block] hangs up. Unless [DataStream.finish]
- * was called, that also cancels the handler on the other side. To know that it
- * handled everything, end with [DataStream.finishAndWait].
+ * Opens a stream and runs [block]. Returning hangs up; end with [DataStream.finishAndWait] to be sure all was handled.
  */
 public suspend inline fun <reified In, reified Out, T> Relay.stream(
     device: DeviceId,
@@ -285,7 +257,7 @@ internal suspend fun <In, Out, T> Relay.streamWith(
         attrs["stream"] = name
         val raw = openStream(device, serviceName(name), trace)
         try {
-            raw.read(ByteArray(0)) // waits for the other side to accept or refuse
+            raw.read(ByteArray(0))
             val stream = DataStream(device, trace, raw, options, decode, encode)
             coroutineScope {
                 val pump = launch { stream.pump() }
@@ -298,7 +270,6 @@ internal suspend fun <In, Out, T> Relay.streamWith(
                     try {
                         raw.finish()
                     } catch (_: RelayException) {
-                        // The other side ended first.
                     }
                 }
                 raw.close()

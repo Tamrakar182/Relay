@@ -28,24 +28,16 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
-/** Text, or a file if [text] is null. */
 @Serializable
-data class ShelfItem(val id: String, val name: String, val size: Long, val text: String? = null, /** Null to keep it. */ val expiresAtMillis: Long? = null)
+data class ShelfItem(val id: String, val name: String, val size: Long, val text: String? = null, val expiresAtMillis: Long? = null)
 
-/** Holds this device's copies of files on the shelf. */
 interface ShelfStorage {
     suspend fun save(id: String, file: FileSource)
 
-    /** The copy, ready to send, or nothing if it's gone. */
     suspend fun sources(id: String): List<FileSource>
     suspend fun delete(id: String)
 }
 
-/**
- * Things put aside for any of a person's devices. Each device holds its own and
- * shows them to the others, which fetch a file straight from it when wanted.
- * There is no shared copy, so there's nothing to reconcile.
- */
 class Shelf internal constructor(private val relay: Relay, private val storage: ShelfStorage, private val scope: CoroutineScope) {
     @Serializable
     internal class Want(val item: String, val transfer: String)
@@ -55,13 +47,10 @@ class Shelf internal constructor(private val relay: Relay, private val storage: 
     private val _others = MutableStateFlow<Map<DeviceId, List<ShelfItem>>>(emptyMap())
     private val asked = MutableStateFlow<Set<String>>(emptySet())
 
-    /** What this device holds, newest first. */
     val mine: StateFlow<List<ShelfItem>> = _mine.asStateFlow()
 
-    /** What the others held when last connected. */
     val others: StateFlow<Map<DeviceId, List<ShelfItem>>> = _others.asStateFlow()
 
-    /** Whether this device asked for the files in a transfer. */
     internal fun wants(transferId: String) = transferId in asked.value
 
     internal suspend fun start() {
@@ -100,7 +89,6 @@ class Shelf internal constructor(private val relay: Relay, private val storage: 
             val list = relay.service(from, SERVICE).request<Unit, List<ShelfItem>>("list", Unit)
             _others.update { it + (from to list) }
         } catch (_: RelayException) {
-            // It's read again when the device returns or changes something.
         }
     }
 
@@ -110,7 +98,6 @@ class Shelf internal constructor(private val relay: Relay, private val storage: 
         edit { listOf(ShelfItem(newId(), name, text.encodeToByteArray().size.toLong(), text, soon())) + it }
     }
 
-    /** Copies the files, so the originals may change or go. */
     suspend fun addFiles(files: List<FileSource>) {
         if (files.size > MAX_FILES || _mine.value.size + files.size > MAX_ITEMS) throw RelayException(RelayError.InsufficientStorage)
         for (f in files) {
@@ -125,12 +112,10 @@ class Shelf internal constructor(private val relay: Relay, private val storage: 
         for (id in ids) storage.delete(id)
     }
 
-    /** Keeps an item until it's removed, or lets it expire again. */
     suspend fun keep(id: String, on: Boolean) = edit { l -> l.map { if (it.id == id) it.copy(expiresAtMillis = if (on) null else soon()) else it } }
 
     suspend fun sources(item: ShelfItem) = storage.sources(item.id)
 
-    /** Asks its device to send a file here. */
     suspend fun fetch(from: DeviceId, item: ShelfItem) {
         val transfer = newId()
         asked.update { it + transfer }
@@ -143,7 +128,6 @@ class Shelf internal constructor(private val relay: Relay, private val storage: 
     private suspend fun edit(change: (List<ShelfItem>) -> List<ShelfItem>) {
         lock.withLock {
             val next = change(_mine.value)
-            // The list travels in one message.
             if (next.size > MAX_ITEMS || next.sumOf { it.text?.length ?: 0 } > MAX_ALL_TEXT) throw RelayException(RelayError.InsufficientStorage)
             relay.store.put(KEY, json.encodeToString(next).encodeToByteArray())
             _mine.value = next
@@ -156,7 +140,6 @@ class Shelf internal constructor(private val relay: Relay, private val storage: 
     companion object {
         const val SERVICE = "relay.app.shelf"
 
-        /** Lets a device see and fetch what's on this one's shelf. */
         val SEE: Permission = servicePermission(SERVICE)
         const val MAX_FILES = 100
         private const val MAX_ITEMS = 300

@@ -59,7 +59,6 @@ class RpcTest {
         error(RelayError.PermissionDenied) { a.request<Int, Int>(b.deviceId!!, "m", 1) }
     }
 
-    /** The other side may refuse and hang up while the request is still being sent. */
     @Test
     fun aRefusalIsHeardBeforeTheRequestIsSent() = test { a, b ->
         a.handle<Int, Int>("private", com.tamrakar.relay.Permission("other")) { it }

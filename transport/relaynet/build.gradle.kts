@@ -2,8 +2,6 @@ plugins {
     id("relay.published")
 }
 
-// Built by scripts/build-native.sh, which must run first. It puts the Android
-// libraries in src/androidMain/jniLibs.
 val nativeDir = layout.projectDirectory.dir("native")
 
 val stageDesktopLibs by tasks.registering(Sync::class) {

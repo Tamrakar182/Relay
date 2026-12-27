@@ -49,7 +49,6 @@ import com.tamrakar.relay.app.Ask
 import com.tamrakar.relay.app.Joining
 import com.tamrakar.relay.app.qr
 
-/** Everything about pairing, from the code to the digits to compare. */
 @Composable
 internal fun PairScreen(model: AppModel, shell: Shell, close: () -> Unit) {
     val before = remember { model.devices.value.map { it.id }.toSet() }
@@ -106,7 +105,6 @@ private fun Join(j: Joining, stop: () -> Unit) {
     }
 }
 
-/** The code that a person compares on both devices. */
 @Composable
 private fun Digits(code: String) = Text(
     code.chunked(3).joinToString(" "),
@@ -118,7 +116,6 @@ private fun Digits(code: String) = Text(
 @Composable
 private fun Codes(model: AppModel, shell: Shell) {
     val scanner = shell.scanner
-    // Whoever has a camera most likely wants to scan.
     var show by remember { mutableStateOf(scanner == null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 640.dp
@@ -184,7 +181,6 @@ private fun MyCode(model: AppModel) {
 @Composable
 private fun QrCode(text: String) {
     val rows = remember(text) { qr(text) }
-    // Always dark on white: many cameras can't read inverted codes.
     Canvas(Modifier.fillMaxSize().background(Color.White, RoundedCornerShape(24.dp)).padding(20.dp)) {
         val s = size.width / rows.size
         rows.forEachIndexed { y, row ->

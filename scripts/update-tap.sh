@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Puts the current version into the Homebrew tap, which `brew upgrade` reads.
-# Its release must have the Mac files by now. On GitHub, TAP_TOKEN must hold a
-# token that may write to the tap. Elsewhere, it uses your own login.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tap=Tamrakar182/homebrew-tap

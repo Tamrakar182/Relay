@@ -63,7 +63,7 @@ class ServicesTest {
         b.sees(a, emptySet())
         error(RelayError.ServiceUnavailable) { glyph.request<Int>("battery") }
         error(RelayError.ServiceUnavailable) { glyph.send("build.completed", "x") }
-        a.registerService(GLYPH) {} // the name is free again
+        a.registerService(GLYPH) {}
     }
 
     @Test

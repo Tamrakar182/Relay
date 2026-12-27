@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Checks what a library update or a missing key could quietly break in the
-# Android app: its permissions, processors, licenses and signature.
-#   scripts/check-apk.sh [--signed] <apk>
 set -euo pipefail
 signed=; [[ $1 == --signed ]] && { signed=1; shift; }
 apk=$1
@@ -18,7 +15,6 @@ files=$(unzip -Z1 "$apk")
 for abi in arm64-v8a x86_64; do
   grep -qx "lib/$abi/librelaynet.so" <<< "$files" || fail "The engine for $abi is missing. Run scripts/build-native.sh."
 done
-# On a processor without the engine, the app would install and crash.
 [[ $(sed -n 's#^lib/\([^/]*\)/.*#\1#p' <<< "$files" | sort -u | xargs) == "arm64-v8a x86_64" ]] || fail "The app claims processors that the engine isn't built for."
 grep -q 'files/licenses' <<< "$files" || fail "The license list is missing."
 

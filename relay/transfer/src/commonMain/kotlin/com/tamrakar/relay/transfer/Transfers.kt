@@ -61,26 +61,21 @@ public interface FileSource {
     }
 }
 
-/** Where received files go. */
 public interface FileDestination {
     /** Bytes available, or null if unknown. */
     public suspend fun freeSpace(): Long?
 
-    /**
-     * Opens the hidden, unfinished copy with [key], creating it if missing.
-     * [path] is already safe: relative, without `..` or reserved names.
-     */
+    /** Opens or creates the unfinished copy for [key]. [path] is already safe. */
     public suspend fun open(key: String, path: String, size: Long): PartialFile
 
     public interface PartialFile : AutoCloseable {
-        /** How many bytes it holds. */
         public val length: Long
         public suspend fun write(position: Long, from: ByteArray, offset: Int, length: Int)
 
         /** Makes everything written survive a crash. */
         public suspend fun flush()
 
-        /** Makes the file visible under a name not in use, and returns its location. */
+        /** Makes the file visible under an unused name and returns its location. */
         public suspend fun commit(): String
         public suspend fun discard()
     }
@@ -100,11 +95,11 @@ public data class TransferStatus(
     val filesDone: Int = 0,
     /** Recent speed, or 0 when nothing is moving. */
     val bytesPerSecond: Long = 0,
-    /** Why it's waiting or why it failed. */
+    /** Why it waits or failed. */
     val error: RelayError? = null,
 ) {
     public enum class Phase {
-        /** Waiting for approval, or for the other device to be reachable. */
+        /** Waiting for approval or for the device to be reachable. */
         Waiting,
         Active,
         Paused,
@@ -133,14 +128,13 @@ public class Transfer internal constructor(
     internal var job: Job? = null
     internal var onCancel: () -> Unit = {}
 
-    /** Set when this device cancelled an incoming transfer, so it can't resume. */
     internal val refused = MutableStateFlow(false)
     public val status: StateFlow<TransferStatus> = mutable.asStateFlow()
 
     /** Where finished incoming files are. */
     public val savedTo: StateFlow<List<String>> = locations.asStateFlow()
 
-    /** Stops an outgoing transfer until [resume]. What arrived is kept. */
+    /** Pauses an outgoing transfer until [resume]. */
     public fun pause() {
         check(outgoing) { "only the sender can pause" }
         paused.value = true
@@ -178,7 +172,6 @@ public class Transfer internal constructor(
             null
         }
         mutable.update {
-            // A chunk may land just after a cancel, which must stand.
             if (it.phase.isFinal) it else it.copy(
                 phase = TransferStatus.Phase.Active, error = null, bytesDone = it.bytesDone + bytes,
                 bytesPerSecond = when {
@@ -217,7 +210,6 @@ internal data class Manifest(
     fun chunks(file: Int): Long = (files[file].size + chunkSize - 1) / chunkSize
 }
 
-/** How far a receiver got: whole files, then verified chunks of the next one. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class Accept(@ProtoNumber(1) val filesDone: Int = 0, @ProtoNumber(2) val chunksDone: Long = 0)
@@ -227,7 +219,6 @@ internal data class Accept(@ProtoNumber(1) val filesDone: Int = 0, @ProtoNumber(
 internal class FileStart(
     @ProtoNumber(1) val index: Int = 0,
     @ProtoNumber(2) val firstChunk: Long = 0,
-    /** Hash chain over the chunks before [firstChunk]. */
     @ProtoNumber(3) val chain: ByteArray = ByteArray(0),
 )
 
@@ -242,7 +233,6 @@ internal class FileEnd(@ProtoNumber(1) val chain: ByteArray = ByteArray(0))
 @Serializable
 internal class Complete
 
-/** What a receiver remembers about an unfinished transfer. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal class Checkpoint(
@@ -254,13 +244,6 @@ internal class Checkpoint(
     @ProtoNumber(6) val locations: List<String> = emptyList(),
 )
 
-/**
- * Sends files directly between devices and resumes after interruptions. Get it
- * with [transfers].
- *
- * Each chunk carries its SHA-256. A hash chain over the chunks proves that a
- * resumed file continues the same content and that the finished file is whole.
- */
 public class Transfers internal constructor(private val relay: Relay) {
     private class Receiver(val destination: FileDestination, val decide: suspend (Offer) -> Boolean)
 
@@ -268,24 +251,19 @@ public class Transfers internal constructor(private val relay: Relay) {
     private val _all = MutableStateFlow<List<Transfer>>(emptyList())
     private val receiving = MutableStateFlow<Map<String, Mutex>>(emptyMap())
 
-    /** Transfers since Relay was created, oldest first. */
+    /** All transfers, oldest first. */
     public val all: StateFlow<List<Transfer>> = _all.asStateFlow()
 
     init {
         relay.serve(SERVICE, SEND, ::receive)
     }
 
-    /** Forgets finished transfers in [all]. */
+    /** Removes finished transfers from [all]. */
     public fun clearFinished() {
         _all.update { l -> l.filterNot { it.status.value.phase.isFinal } }
     }
 
-    // Sending
-
-    /**
-     * Starts sending [files] and returns at once. While the device can't be
-     * reached directly, the transfer waits and nothing leaves this device.
-     */
+    /** Starts sending and returns at once. Waits while the device is unreachable. */
     public fun send(device: DeviceId, files: List<FileSource>, transferId: String? = null): Transfer {
         require(files.isNotEmpty()) { "nothing to send" }
         require(files.size <= MAX_FILES) { "at most $MAX_FILES files per transfer" }
@@ -343,7 +321,6 @@ public class Transfers internal constructor(private val relay: Relay) {
         }
     }
 
-    /** Runs [block], stopping it when the transfer is paused. Returns whether it finished. */
     private suspend fun untilPaused(t: Transfer, block: suspend () -> Unit): Boolean = coroutineScope {
         var finished = false
         val work = launch { block(); finished = true }
@@ -367,7 +344,6 @@ public class Transfers internal constructor(private val relay: Relay) {
             var reader = sources[i].open(0)
             try {
                 if (first > 0) {
-                    // Prove that this is still the file the other side has part of.
                     for (c in 0 until first) chain = sha256(chain, readChunk(reader, manifest, i, c, body))
                     s.send(FrameType.TRANSFER_FILE, FileStart(i, first, chain))
                     val answer = s.expect<Resume>(FrameType.TRANSFER_RESUME).firstChunk
@@ -400,7 +376,6 @@ public class Transfers internal constructor(private val relay: Relay) {
         s.expect<Complete>(FrameType.TRANSFER_COMPLETE)
     }
 
-    /** Reads chunk [c] into [body] after room for the hash, and returns its hash. */
     private suspend fun readChunk(r: FileSource.Reader, m: Manifest, file: Int, c: Long, body: ByteArray): ByteArray {
         val n = m.chunkLength(file, c)
         var at = 0
@@ -412,12 +387,7 @@ public class Transfers internal constructor(private val relay: Relay) {
         return sha256(body.copyOfRange(HASH, HASH + n))
     }
 
-    // Receiving
-
-    /**
-     * Accepts files into [destination] when [decide] returns true. It's asked
-     * once per transfer, and not again when an accepted one resumes.
-     */
+    /** Saves files to [destination] when [decide] returns true. Asked once per transfer. */
     public fun receiveInto(destination: FileDestination, decide: suspend (Offer) -> Boolean) {
         receiver.value = Receiver(destination, decide)
     }
@@ -432,7 +402,6 @@ public class Transfers internal constructor(private val relay: Relay) {
         }
         if (first.type != FrameType.TRANSFER_OFFER) throw RelayException(RelayError.MalformedData)
         val manifest = Wire.decode<Manifest>(first.body)
-        // One stream at a time per transfer: an old one may still be ending.
         val key = "${incoming.device}/${manifest.transferId}"
         receiving.update { if (key in it) it else it + (key to Mutex()) }
         receiving.value.getValue(key).withLock {
@@ -450,7 +419,6 @@ public class Transfers internal constructor(private val relay: Relay) {
                 if (error != RelayError.ConnectionLost) {
                     s.send(FrameType.ERROR, WireError(error.name))
                     s.finish()
-                    // The sender may be mid-write: let it read the reason.
                     while (s.readFrame() != null) Unit
                 }
                 throw e
@@ -484,7 +452,6 @@ public class Transfers internal constructor(private val relay: Relay) {
         val key = checkpointKey(from, manifest.transferId)
         var cp = relay.store.get(key)?.let { Wire.decode<Checkpoint>(it) }
         if (cp != null && (cp.from != from.value || cp.manifest.files != manifest.files || cp.manifest.chunkSize != manifest.chunkSize)) {
-            // The same transfer with other files: start over, and ask again.
             discard(cp, from)
             relay.store.remove(key)
             cp = null
@@ -492,7 +459,6 @@ public class Transfers internal constructor(private val relay: Relay) {
         val t = _all.value.lastOrNull { !it.outgoing && it.id == manifest.transferId && it.device == from && !it.status.value.phase.isFinal }
             ?: Transfer(manifest.transferId, from, false, manifest.offered()).also { n -> _all.update { it + n } }
         t.job = currentCoroutineContext()[Job]
-        // Refusing is final, so the sender is told and stops too.
         val refusal = launch {
             t.refused.first { it }
             throw RelayException(RelayError.TransferCancelled)
@@ -501,7 +467,6 @@ public class Transfers internal constructor(private val relay: Relay) {
             if (!t.status.value.phase.isFinal) {
                 t.mutable.update { if (it.phase.isFinal) it else it.copy(phase = TransferStatus.Phase.Cancelled, bytesPerSecond = 0) }
                 t.refused.value = true
-                // Also covers a transfer that is waiting for its sender to return.
                 relay.scope.launch { receiving.value.getValue("$from/${t.id}").withLock { forget(from, t.id) } }
             }
         }
@@ -521,14 +486,12 @@ public class Transfers internal constructor(private val relay: Relay) {
             for (i in state.filesDone until manifest.files.size) state = receiveFile(s, t, state, i, from, to.destination, key)
             s.send(FrameType.TRANSFER_COMPLETE, Complete())
             s.finish()
-            // Remember it's complete until the sender knows, or it would start over.
             while (s.readFrame() != null) Unit
             relay.store.remove(key)
             t.mutable.update { it.copy(phase = TransferStatus.Phase.Completed, bytesDone = it.bytesTotal, bytesPerSecond = 0, error = null) }
             refusal.cancel()
         } catch (e: Throwable) {
             val error = (e as? RelayException)?.error
-            // Cancelling here arrives as a plain CancellationException.
             if (t.status.value.phase == TransferStatus.Phase.Cancelled) {
                 withContext(NonCancellable) { forget(from, t.id) }
             }
@@ -579,7 +542,7 @@ public class Transfers internal constructor(private val relay: Relay) {
                     unsaved += n
                     t.moved(n)
                     if (unsaved >= CHECKPOINT_BYTES) {
-                        out.flush() // first, so a checkpoint never claims lost data
+                        out.flush()
                         save(i, next, chain, from.locations)
                         unsaved = 0
                     }
@@ -644,15 +607,9 @@ internal expect fun isOutOfSpace(e: Throwable): Boolean
 
 private val reserved = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
 
-/**
- * Turns a path from another device into a safe relative one, on every platform:
- * no traversal, absolute paths, drive letters, control characters or names that
- * Windows reserves.
- */
 internal fun safePath(path: String): String {
     val parts = path.split('/', '\\').filter { it.isNotEmpty() && it != "." }.map { raw ->
         if (raw.trim() == "..") throw RelayException(RelayError.MalformedData, "unsafe path")
-        // Bidirectional overrides can disguise an extension.
         val clean = raw.filterNot { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
             .map { if (it in "<>:\"|?*") '_' else it }.joinToString("")
             .trimEnd('.', ' ').trimStart()
@@ -663,7 +620,6 @@ internal fun safePath(path: String): String {
     return parts.joinToString("/")
 }
 
-/** Limits a name to 200 UTF-8 bytes, keeping its extension. */
 private fun shorten(name: String): String {
     if (name.encodeToByteArray().size <= 200) return name
     val ext = name.substringAfterLast('.', "").takeIf { it.length in 1..16 }?.let { ".$it" }.orEmpty()
@@ -672,5 +628,5 @@ private fun shorten(name: String): String {
     return stem + ext
 }
 
-/** Transfers on this instance. The first use lets paired devices offer files. */
+/** First use lets paired devices offer files. */
 public val Relay.transfers: Transfers get() = Transfers.of(this)

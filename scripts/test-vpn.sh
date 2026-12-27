@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Uses the example app on an emulator beside a VPN that apps may not bypass, as
-# with Tailscale's app. This computer is the other device.
-#   scripts/test-vpn.sh <emulator serial>
-# Needs both APKs: ./gradlew :transport:direct:assembleAndroidDeviceTest :apps:relay:android:assembleDebug
 set -euo pipefail
 cd "$(dirname "$0")/.."
 serial=$1 vpn=com.tamrakar.relay.transport.direct.test app=com.tamrakar.relay.app
@@ -22,7 +18,6 @@ a shell appops set $vpn ACTIVATE_VPN allow
 trap 'vpn ""' EXIT
 
 up 0.0.0.0/0
-# The source must be the VPN's address: Relay refuses such addresses.
 a shell ip route get 192.0.2.1 uid "$uid" | grep -q 'src 100.101.102.103' && echo "Seen when a VPN carries everything"
 
 up 100.64.0.0/10,fd7a:115c:a1e0::/48

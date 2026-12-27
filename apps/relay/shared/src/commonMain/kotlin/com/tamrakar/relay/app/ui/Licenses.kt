@@ -25,7 +25,6 @@ import com.tamrakar.relay.app.resources.Res
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Written by scripts/licenses.py. */
 @Serializable
 internal class Licenses(val libraries: List<Library>, val texts: List<String>) {
     @Serializable

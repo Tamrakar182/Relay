@@ -2,7 +2,6 @@ package com.tamrakar.relay.nativenet
 
 import java.nio.ByteBuffer
 
-/** Raw JNI functions. See `native/relaynet/bindings` for their contracts. */
 internal object Native {
     const val ABI = 1L
 
@@ -43,5 +42,4 @@ internal object Native {
     @JvmStatic external fun streamAbort(stream: Long)
 }
 
-/** Loads librelaynet for the current platform. */
 internal expect fun loadNativeLibrary()

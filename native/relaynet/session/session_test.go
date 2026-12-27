@@ -103,7 +103,6 @@ func connected(t testing.TB, ca, cb coordination.Channel, a, b Config) (*Session
 	return ra.s, rb.s
 }
 
-// transfer sends size pseudo-random bytes and compares hashes end to end.
 func transfer(t testing.TB, from, to *Session, size int64) time.Duration {
 	t.Helper()
 	src := func() io.Reader { return io.LimitReader(rand.NewChaCha8([32]byte{7}), size) }
@@ -147,7 +146,6 @@ func TestConnectAndTransfer(t *testing.T) {
 	transfer(t, a, b, 20<<20)
 	transfer(t, b, a, 20<<20)
 
-	// Small bidirectional streams, concurrently.
 	go func() {
 		for {
 			st, err := b.AcceptStream(context.Background())
@@ -185,7 +183,6 @@ func TestConnectAndTransfer(t *testing.T) {
 	}
 }
 
-// Real physical-interface sockets, with both ends on this machine.
 func TestPhysicalInterface(t *testing.T) {
 	ic := icepath.Config{STUN: []string{}}
 	if _, err := route.NewNet(ic.Policy); err != nil {
@@ -286,8 +283,6 @@ func BenchmarkThroughput(b *testing.B) {
 	b.Logf("rtt %v, packets sent %d, lost %d", st.SmoothedRTT, st.PacketsSent, st.PacketsLost)
 }
 
-// As under a VPN that apps may not bypass: the interface exists, but the system
-// won't bind a socket to it.
 func TestDeniedSocketsFailAtOnce(t *testing.T) {
 	a, b := newID(t), newID(t)
 	ca, cb := pipe(t)

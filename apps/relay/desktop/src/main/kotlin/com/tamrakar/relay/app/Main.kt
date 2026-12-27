@@ -60,7 +60,6 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
         builder.direct { lan(); tailcat() }
     }
 
-    // Shows it and doesn't run it: it came from another device.
     override fun open(location: String) {
         val f = File(location)
         val d = Desktop.getDesktop()
@@ -70,27 +69,22 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
 
 private val mac = System.getProperty("os.name").startsWith("Mac")
 
-/** Files dragged from the Finder or another file manager. */
 @OptIn(ExperimentalComposeUiApi::class)
 private fun filesIn(event: DragAndDropEvent): (suspend () -> List<FileSource>)? {
     val files = (event.dragData() as? DragData.FilesList)?.readFiles()?.map { File(URI(it)) }.orEmpty()
     return if (files.isEmpty()) null else ({ files.flatMap { it.asSources() } })
 }
 
-// Kept here because Java closes an unreachable file, which would end the lock.
 private var lock: FileLock? = null
 
 fun main(args: Array<String>) {
     val home = File(System.getenv("RELAY_APP_HOME") ?: "${System.getProperty("user.home")}/.relay-app").apply { mkdirs() }
-    // Two copies with one identity would take each other's connections.
     lock = RandomAccessFile(File(home, ".lock"), "rw").channel.tryLock()
     if (lock == null) {
         System.err.println("Relay is already running. Look for its icon in the menu bar.")
         exitProcess(1)
     }
     if (mac) {
-        // Java reads these once, before its first window. Without the first, the
-        // system's own windows, such as the file picker, are always light.
         val theme = runBlocking { AppModel.savedSettings(FileStore(home)) }.theme
         System.setProperty(
             "apple.awt.application.appearance",
@@ -100,7 +94,7 @@ fun main(args: Array<String>) {
                 Theme.Dark, Theme.Black -> "NSAppearanceNameDarkAqua"
             },
         )
-        System.setProperty("apple.awt.enableTemplateImages", "true") // the menu bar colors the icon
+        System.setProperty("apple.awt.enableTemplateImages", "true")
     }
     val downloads = File(System.getenv("RELAY_DOWNLOADS") ?: "${System.getProperty("user.home")}/Downloads/Relay")
     runApp(AppModel(DesktopPlatform(home, downloads)).also { it.start() }, hidden = LoginItem.HIDDEN in args)
@@ -128,7 +122,6 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
             if (device == null) model.shelveFiles(read) else model.send(device, read)
         }
         fun pickFolder(device: DeviceId) {
-            // Read when the dialog opens. With it on, only folders can be chosen.
             val key = "apple.awt.fileDialogForDirectories"
             System.setProperty(key, "true")
             val folders = try {
@@ -181,7 +174,6 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
         ) {
             remember {
                 shown(this@Window.window)
-                // Lets the app's own background run up behind the window buttons.
                 if (mac) {
                     for (p in listOf("fullWindowContent", "transparentTitleBar")) this@Window.window.rootPane.putClientProperty("apple.awt.$p", true)
                     this@Window.window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)

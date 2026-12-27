@@ -55,19 +55,15 @@ public enum class Delivery {
     /** Sent once if connected. Nobody confirms it. */
     BestEffort,
 
-    /** Sent once and confirmed. If the link breaks first, sending fails and the message may or may not have arrived. */
+    /** Sent once and confirmed. If sending fails, it may still have arrived. */
     AtMostOnce,
 
-    /**
-     * Resent until confirmed or expired. The receiver drops repeats, but may
-     * see one again if its app restarted in between, so handlers should cope.
-     */
+    /** Resent until confirmed or expired. Handlers may see a repeat after a restart. */
     AtLeastOnce,
 }
 
 public enum class Priority { High, Normal }
 
-/** A received message. */
 public class Message<T>(
     public val id: String,
     public val from: DeviceId,
@@ -78,7 +74,6 @@ public class Message<T>(
     public val trace: TraceContext,
 )
 
-/** Proof that a message arrived. */
 public data class Receipt(val messageId: String, val processed: Boolean, val took: Duration)
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -99,12 +94,10 @@ internal class Envelope(
 @Serializable
 internal class Ack(
     @ProtoNumber(1) val id: String = "",
-    /** True if a handler finished, false if the message was only passed to a subscriber. */
     @ProtoNumber(2) val processed: Boolean = false,
     @ProtoNumber(3) val error: String = "",
 )
 
-/** Sends and receives messages on named channels. Get it with [messaging]. */
 public class Messaging internal constructor(private val relay: Relay) {
     private class Pending(
         val envelope: Envelope,
@@ -125,7 +118,6 @@ public class Messaging internal constructor(private val relay: Relay) {
     private val outboxes = HashMap<DeviceId, Outbox>()
     private val subscribers = MutableStateFlow<List<Subscriber>>(emptyList())
 
-    // Per sender: message ID to the outcome, which may still be pending.
     private val seenLock = Mutex()
     private val seen = HashMap<DeviceId, LinkedHashMap<String, Deferred<Ack>>>()
 
@@ -133,12 +125,7 @@ public class Messaging internal constructor(private val relay: Relay) {
         relay.serve(SERVICE, SEND, ::receive)
     }
 
-    /**
-     * Sends [payload] and waits until the other device confirms it, except with
-     * [Delivery.BestEffort]. Messages from one device arrive in order within a
-     * priority. While the device is away, the message waits in memory until
-     * [expiresIn] has passed. Use [enqueueBytes] for one that must outlast the app.
-     */
+    /** Sends and waits for confirmation. Held in memory until [expiresIn]; use [enqueueBytes] to survive a restart. */
     public suspend fun sendBytes(
         device: DeviceId,
         channel: String,
@@ -196,24 +183,13 @@ public class Messaging internal constructor(private val relay: Relay) {
 
     private val outgoing = Queue(relay, this)
 
-    /** Messages from [enqueueBytes] that haven't been confirmed yet, oldest first. */
+    /** Unconfirmed messages from [enqueueBytes], oldest first. */
     public val queued: StateFlow<List<QueuedMessage>> get() = outgoing.waiting
 
-    /**
-     * Queued messages that were given up, and why: they expired, the device was
-     * removed, or its handler refused them. New collectors get the last few again.
-     */
+    /** Queued messages that were given up, and why. */
     public val undelivered: SharedFlow<Undelivered> get() = outgoing.undelivered
 
-    /**
-     * Saves a message and returns its ID at once. It's sent when the device can
-     * be reached, also after this app restarts, until [expiresIn] has passed.
-     *
-     * Messages arrive in the order queued for each device and channel. While
-     * nobody there listens to the channel, they wait. One may arrive twice if
-     * the receiving app restarts at the wrong moment, so handlers should cope.
-     * The message is kept in [Relay.store].
-     */
+    /** Saves a message and returns its ID at once. Sent when possible, even after a restart, until [expiresIn]. */
     public suspend fun enqueueBytes(
         device: DeviceId,
         channel: String,
@@ -231,7 +207,7 @@ public class Messaging internal constructor(private val relay: Relay) {
     public suspend inline fun <reified T> enqueue(device: DeviceId, channel: String, payload: T, expiresIn: Duration = 7.days): String =
         enqueueBytes(device, channel, RelayJson.encodeToString(serializer<T>(), payload).encodeToByteArray(), expiresIn, "application/json")
 
-    /** Forgets a queued message. It may already have arrived. */
+    /** Removes a queued message. It may already have arrived. */
     public suspend fun cancelQueued(id: String): Unit = outgoing.remove(id)
 
     private fun newId() = secureRandomBytes(12).let(ids::encode)
@@ -241,7 +217,7 @@ public class Messaging internal constructor(private val relay: Relay) {
         require(payload.size <= MAX_PAYLOAD) { "messages are limited to $MAX_PAYLOAD bytes; use a transfer or a stream" }
     }
 
-    /** Sends to every paired device at once, and returns each outcome. */
+    /** Sends to every paired device and returns each outcome. */
     public suspend inline fun <reified T> broadcast(channel: String, payload: T, expiresIn: Duration = 30.seconds): Map<DeviceId, Result<Receipt>> {
         val bytes = RelayJson.encodeToString(serializer<T>(), payload).encodeToByteArray()
         return broadcastBytes(channel, bytes, expiresIn, "application/json")
@@ -273,7 +249,6 @@ public class Messaging internal constructor(private val relay: Relay) {
                 currentCoroutineContext().ensureActive()
             } catch (e: RelayException) {
                 when (e.error) {
-                    // Waiting won't help with these.
                     RelayError.NotPaired, RelayError.PermissionDenied, RelayError.ServiceUnavailable, RelayError.ProtocolIncompatible ->
                         box.queue.value.forEach { it.result.completeExceptionally(e) }
                     else -> box.queue.value.filter { it.delivery == Delivery.BestEffort }.forEach { it.result.completeExceptionally(e) }
@@ -284,7 +259,6 @@ public class Messaging internal constructor(private val relay: Relay) {
         }
     }
 
-    /** Sends from the queue over one stream until it breaks. */
     private suspend fun pump(s: RelayStream, box: Outbox, progress: () -> Unit) = coroutineScope {
         val sent = MutableStateFlow<Map<String, Pending>>(emptyMap())
         try {
@@ -303,7 +277,6 @@ public class Messaging internal constructor(private val relay: Relay) {
                 }
             }
             while (true) {
-                // A bounded window, so a slow receiver slows the sender.
                 sent.first { it.size < WINDOW }
                 val p = box.queue.map { q ->
                     val waiting = q.filter { it.envelope.id !in sent.value && !it.result.isCompleted }
@@ -319,21 +292,13 @@ public class Messaging internal constructor(private val relay: Relay) {
             @Suppress("UNREACHABLE_CODE")
             Unit
         } finally {
-            // These may have arrived, so they can't be sent again.
             sent.value.values.filter { it.delivery == Delivery.AtMostOnce }.forEach {
                 it.result.completeExceptionally(RelayException(RelayError.ConnectionLost, "delivery is unknown"))
             }
         }
     }
 
-    // Receiving
-
-    /**
-     * Runs [handler] for each message on [channel], one at a time per sender.
-     * The sender's receipt says processed once it returns. If it throws, the
-     * sender gets [RelayError.HandlerFailed]. With a [permission], the sender
-     * needs that as well as [SEND].
-     */
+    /** Handles messages on [channel], one at a time per sender. Senders need [SEND] and any [permission]. */
     public fun onBytes(channel: String, permission: Permission? = null, handler: suspend (Message<ByteArray>) -> Unit): Registration =
         add(Subscriber(channel, true, permission, handler))
 
@@ -342,10 +307,7 @@ public class Messaging internal constructor(private val relay: Relay) {
         return onBytes(channel, permission) { m -> handler(m.map { decodeJson(s, it) }) }
     }
 
-    /**
-     * Messages on [channel] while the flow is collected. A slow collector slows
-     * the sender. Messages that aren't a [T] are refused.
-     */
+    /** Messages on [channel] while collected. Messages that aren't a [T] are refused. */
     public inline fun <reified T> subscribe(channel: String): Flow<Message<T>> {
         val s = serializer<T>()
         return subscribeWith(channel) { m -> m.map { decodeJson(s, it) } }
@@ -380,11 +342,6 @@ public class Messaging internal constructor(private val relay: Relay) {
         }
     }
 
-    /**
-     * Handles a message, or waits for the outcome if it's a repeat. Handlers
-     * run in Relay's scope: losing the link must not stop one halfway, since
-     * the message would then be handled again.
-     */
     private suspend fun handleOnce(from: DeviceId, e: Envelope): Ack {
         val outcome = seenLock.withLock {
             val ids = seen.getOrPut(from) { LinkedHashMap() }
@@ -394,7 +351,6 @@ public class Messaging internal constructor(private val relay: Relay) {
             }
         }
         val ack = outcome.await()
-        // A failed message may be sent again.
         if (ack.error.isNotEmpty()) seenLock.withLock { seen[from]?.let { if (it[e.id] === outcome) it.remove(e.id) } }
         return ack
     }
@@ -413,7 +369,7 @@ public class Messaging internal constructor(private val relay: Relay) {
                 targets.forEach { it.deliver(m) }
             }
         } catch (x: CancellationException) {
-            currentCoroutineContext().ensureActive() // else a collector stopped just now
+            currentCoroutineContext().ensureActive()
             return Ack(e.id, error = RelayError.ServiceUnavailable.name)
         } catch (x: Exception) {
             val error = (x as? RelayException)?.error?.takeIf { it == RelayError.MalformedData } ?: RelayError.HandlerFailed
@@ -437,11 +393,9 @@ public class Messaging internal constructor(private val relay: Relay) {
 @PublishedApi
 internal inline fun <A, B> Message<A>.map(block: (A) -> B): Message<B> = Message(id, from, channel, block(payload), sentAtMillis, trace)
 
-/** Messaging on this instance. The first use makes it available to paired devices. */
+/** First use makes messaging available to paired devices. */
 public val Relay.messaging: Messaging get() = Messaging.of(this)
 
-/** Shorthand for [Messaging.send]. */
 public suspend inline fun <reified T> Relay.send(device: DeviceId, channel: String, payload: T): Receipt = messaging.send(device, channel, payload)
 
-/** Shorthand for [Messaging.subscribe]. */
 public inline fun <reified T> Relay.subscribe(channel: String): Flow<Message<T>> = messaging.subscribe(channel)

@@ -14,10 +14,6 @@ public actual fun secureRandomBytes(count: Int): ByteArray = ByteArray(count).al
 public actual fun sha256(vararg parts: ByteArray): ByteArray =
     MessageDigest.getInstance("SHA-256").apply { parts.forEach(::update) }.digest()
 
-/**
- * Keeps each value in its own file in [directory], readable by the current user
- * only. The files aren't encrypted; on Android use `AndroidStore`.
- */
 public class FileStore(private val directory: File) : RelayStore {
     private fun file(key: String): File {
         require(key.isNotEmpty() && key.all { it.isLetterOrDigit() || it in "-_." } && !key.startsWith(".")) { "invalid key" }

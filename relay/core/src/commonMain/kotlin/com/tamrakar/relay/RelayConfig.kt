@@ -5,7 +5,6 @@ import com.tamrakar.relay.transport.RelayTransport
 @DslMarker
 public annotation class RelayDsl
 
-/** Immutable settings; build them with [Relay.create]. */
 public class RelayConfig internal constructor(builder: Builder) {
     /** Only instances with the same namespace can pair. Use your application ID. */
     public val namespace: String = builder.namespace
@@ -28,7 +27,7 @@ public class RelayConfig internal constructor(builder: Builder) {
     public class Builder internal constructor() {
         public var namespace: String = ""
 
-        /** Where the identity and paired devices are kept. In memory unless set. */
+        /** Where the identity and paired devices are kept. In memory by default. */
         public var store: RelayStore = InMemoryStore()
         public var transport: RelayTransport? = null
 
@@ -38,7 +37,7 @@ public class RelayConfig internal constructor(builder: Builder) {
         /** What newly paired devices may do here. Nothing unless set. */
         public var defaultPermissions: Set<Permission> = emptySet()
 
-        /** Asked when a device presents a valid invitation. Show [PairingRequest.verificationCode] here. */
+        /** Asked when a device presents a valid invitation. Show [PairingRequest.verificationCode]. */
         public var approvePairing: suspend (PairingRequest) -> Boolean = { true }
 
         /** How many trace events to keep. */

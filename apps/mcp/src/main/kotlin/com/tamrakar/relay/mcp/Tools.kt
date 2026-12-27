@@ -35,12 +35,10 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 
-/** Something to tell the assistant. */
 private class Refused(message: String) : Exception(message)
 
 private val json = Json { prettyPrint = true }
 
-/** [roots] are the only folders files may be sent from. With [ask], a person confirms each send. */
 internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, ask: Boolean): Server {
     val server = Server(
         Implementation("relay", "0.1.0"),
@@ -72,11 +70,10 @@ internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, as
         } catch (e: RelayException) {
             result("${e.error.name}: ${e.error.message}", true)
         } catch (_: Exception) {
-            result("That failed inside Relay.", true) // details could hold paths
+            result("That failed inside Relay.", true)
         }
     }
 
-    /** Asks the person through the client. The assistant can't answer for them. */
     suspend fun ClientConnection.confirm(question: String) {
         if (!ask) return
         val answer = try {
@@ -162,14 +159,13 @@ internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, as
     return server
 }
 
-/** The real place of [path], if it's inside an allowed folder once links are followed. */
 internal fun allowed(path: String, roots: List<File>): File {
     val refusal = Refused("that isn't a file or folder in an allowed place")
     if (!File(path).isAbsolute) throw refusal
     val real: Path = try {
         File(path).toPath().toRealPath()
     } catch (_: IOException) {
-        throw refusal // the same answer, so this can't be used to look around
+        throw refusal
     } catch (_: IllegalArgumentException) {
         throw refusal
     }

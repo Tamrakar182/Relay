@@ -32,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 @Serializable
 data class BuildCompleted(val project: String, val durationMs: Long)
 
-/** The whole SDK over the native engine, with two devices in one process. */
 class EndToEndTest {
     @Before
     fun needsDirectSockets() = assumeTrue("a VPN forbids direct sockets", directAllowed())
@@ -72,7 +71,6 @@ class EndToEndTest {
                 }
                 val t = a.transfers.send(b.deviceId!!, file.asSources())
                 t.status.first { it.bytesDone > 8_000_000 }
-                // The session ends mid-transfer: a real one must take its place.
                 a.disconnect(b.deviceId!!)
                 a.devices.first { it.single().state != ConnectionState.Connected }
                 t.await()
@@ -87,7 +85,6 @@ class EndToEndTest {
         }
     }
 
-    // Old devices have small heaps, so files are never loaded whole.
     private fun digest(f: File): ByteArray = MessageDigest.getInstance("SHA-256").also { d ->
         f.inputStream().use { s ->
             val b = ByteArray(65536)
@@ -104,8 +101,6 @@ class EndToEndTest {
         scenario("tailcat") { tailcat() }
     }
 
-    /** Only mDNS knows the address here: pairing over one port, then a restart on another. */
-    /** Finds, names and pairs a device over real multicast, without an invitation. */
     @Test
     fun pairsWithANearbyDevice(): Unit = runBlocking(Dispatchers.Default) {
         val a = device("Desktop") { lan(); stunServers() }

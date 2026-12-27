@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.tamrakar.relay.transfer.FileSource
 
-/** Takes dropped files, with an outline while some are held over it. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun Modifier.takesFiles(shell: Shell, shape: Shape, color: Color, drop: (suspend () -> List<FileSource>) -> Unit): Modifier {

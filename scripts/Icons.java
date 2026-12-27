@@ -6,15 +6,7 @@ import java.util.*;
 import java.util.List;
 import javax.imageio.ImageIO;
 
-/**
- * Draws Relay's icon, a folded paper pigeon, everywhere it is used:
- *
- *     java scripts/Icons.java
- *
- * Needs a Mac, whose iconutil makes the .icns file.
- */
 public class Icons {
-    /** A fold of the paper, as polygon corners on a 48 by 48 grid. */
     record Fold(double alpha, double... points) {}
 
     static final List<Fold> PIGEON = List.of(
@@ -33,7 +25,6 @@ public class Icons {
         return p;
     }
 
-    /** The Mac icon: a rounded square with the margin that macOS expects. */
     static BufferedImage tile(int size) {
         var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         var g = image.createGraphics();
@@ -57,7 +48,6 @@ public class Icons {
         return String.format(Locale.ROOT, "%.2f", d).replaceAll("\\.?0+$", "");
     }
 
-    /** An Android drawable with the pigeon scaled about its middle. */
     static String vector(int size, double scale, String color, boolean solid) {
         var s = new StringBuilder("<!-- Made by scripts/Icons.java. -->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"%1$ddp\" android:height=\"%1$ddp\" android:viewportWidth=\"%1$d\" android:viewportHeight=\"%1$d\">\n".formatted(size));
         for (var f : PIGEON) {
@@ -87,11 +77,8 @@ public class Icons {
         ImageIO.write(tile(256), "png", Path.of("docs/images/icon.png").toFile());
 
         var res = Path.of("apps/relay/android/src/main/res/drawable");
-        // Launchers show the middle 72 of 108 and cut it to their own shape.
         Files.writeString(res.resolve("ic_launcher_foreground.xml"), vector(108, 72 / 48.0 * .74, "#FFF8F4", false));
-        // Android colors these itself, going by their opacity alone.
         Files.writeString(res.resolve("ic_launcher_monochrome.xml"), vector(108, 72 / 48.0 * .74, "#FFFFFF", false));
-        // Too small for the folds to show.
         Files.writeString(res.resolve("ic_notify.xml"), vector(24, 22 / 40.0, "#FFFFFF", true));
         Files.writeString(Path.of("apps/relay/desktop/src/main/resources/tray.xml"), vector(24, 22 / 40.0, "#FFFFFF", true));
         Files.writeString(res.resolve("ic_launcher_background.xml"), """

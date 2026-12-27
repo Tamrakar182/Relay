@@ -37,7 +37,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/** Opens the app's real window for a few seconds. Set RELAY_WINDOW_TEST=1. */
 class WindowTest {
     private class Files(val file: File) : Transferable {
         override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
@@ -47,7 +46,6 @@ class WindowTest {
 
     private fun targets(c: Component): List<DropTarget> = listOfNotNull(c.dropTarget) + ((c as? Container)?.components?.flatMap(::targets) ?: emptyList())
 
-    /** What Java reports when files are dragged in from the Finder and let go. */
     private fun drop(window: Window, file: File, at: Point) = SwingUtilities.invokeAndWait {
         val t = targets(window).first()
         val c = t.dropTargetContext
@@ -90,9 +88,9 @@ class WindowTest {
                 delay(1.seconds)
 
                 val dropped = File(dir, "dropped é.txt").apply { writeText("dropped") }
-                drop(window, dropped, Point(400, 160)) // on the device
+                drop(window, dropped, Point(400, 160))
                 other.transfers.all.first { it.size == 1 }.last().await()
-                drop(window, dropped, Point(600, 600)) // beside it
+                drop(window, dropped, Point(600, 600))
                 other.transfers.all.first { it.size == 2 }.last().await()
                 assertEquals(2, File(dir, "other").listFiles()!!.count { it.readText() == "dropped" })
 
@@ -104,7 +102,6 @@ class WindowTest {
                 other.transfers.send(model.relay.deviceId!!, late.asSources()).await()
                 assertContentEquals(late.readBytes(), File(dir, "in/late.txt").readBytes())
 
-                // With background running off, closing ends the app.
                 SwingUtilities.invokeAndWait { SystemTray.getSystemTray().trayIcons.single().actionListeners.forEach { it.actionPerformed(null) } }
                 while (!window.isVisible) delay(50)
                 model.change { it.copy(background = false) }

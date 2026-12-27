@@ -31,7 +31,6 @@ import kotlin.time.measureTime
 class StreamingTest {
     private val net = SimulatedNetwork()
 
-    /** The second device may open streams on the first. */
     private fun test(block: suspend CoroutineScope.(Relay, Relay) -> Unit) = runBlocking(Dispatchers.Default) {
         val a = testRelay("Desktop", net, setOf(OpenStreams))
         val b = testRelay("Phone", net)
@@ -92,7 +91,6 @@ class StreamingTest {
             }
         }
         val to = a.deviceId!!
-        // By returning, by cancellation, and by cancellation after finishing.
         b.stream<Int, Int, _>(to, "events") { send(0); incoming.first() }
         stopped[0].await()
         for (i in 1..2) {

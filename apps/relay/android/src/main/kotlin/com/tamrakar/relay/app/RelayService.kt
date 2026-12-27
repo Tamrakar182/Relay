@@ -30,7 +30,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
-/** Keeps Relay reachable while its window is closed. Android requires the notification for that. */
 class RelayService : Service() {
     private val scope: CoroutineScope = MainScope()
     private val model get() = (application as RelayApplication).model
@@ -46,7 +45,7 @@ class RelayService : Service() {
         try {
             ServiceCompat.startForeground(this, ONGOING, status(), if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
         } catch (_: IllegalStateException) {
-            stopSelf() // Android restarted it at a time when it may not run
+            stopSelf()
             return START_NOT_STICKY
         }
         if (!running) {

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs the tests that use the simulated network, and checks the public API. They
-# need no native library, so any system will do.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tasks=(:apps:relay:shared:jvmTest :apps:mcp:test checkKotlinAbi)

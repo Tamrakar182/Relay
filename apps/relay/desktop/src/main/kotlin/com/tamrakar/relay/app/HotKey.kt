@@ -9,14 +9,10 @@ import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import com.sun.jna.ptr.PointerByReference
 
-/**
- * Control-Option-V anywhere on a Mac. Java can't do this. The system reports
- * only this combination, so unlike reading the keyboard it needs no permission.
- */
 internal object HotKey {
     @Structure.FieldOrder("signature", "id")
     open class KeyId : Structure() {
-        @JvmField var signature = 0x524C4159 // RLAY
+        @JvmField var signature = 0x524C4159
         @JvmField var id = 1
 
         class ByValue : KeyId(), Structure.ByValue
@@ -35,17 +31,15 @@ internal object HotKey {
         fun UnregisterEventHotKey(key: Pointer): Int
     }
 
-    const val KEYBOARD = 0x6B657962 // 'keyb'
+    const val KEYBOARD = 0x6B657962
     const val PRESSED = 5
     private const val V = 9
     private const val CONTROL = 0x1000
     private const val OPTION = 0x800
     val carbon: Carbon by lazy { Native.load("Carbon", Carbon::class.java) }
 
-    /** Calls [pressed] until the result is closed. Null if the system refuses. */
     fun register(pressed: () -> Unit): AutoCloseable? {
         val target = carbon.GetEventDispatcherTarget()
-        // Kept by the result below, or Java would free it while macOS uses it.
         val handler = Handler { _, _, _ -> pressed(); 0 }
         val types = Memory(8).apply { setInt(0, KEYBOARD); setInt(4, PRESSED) }
         val installed = PointerByReference()

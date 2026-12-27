@@ -26,17 +26,16 @@ import kotlin.time.Instant
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-/** Lets one device pair, once. Show [code] as a QR code or send it privately. */
 public class Invitation internal constructor(
     /** Secret until used or expired. */
     public val code: String,
     public val expiresAt: Instant,
     internal val secret: ByteArray,
 ) {
-    override fun toString(): String = "Invitation(expiresAt=$expiresAt)" // never the code
+    override fun toString(): String = "Invitation(expiresAt=$expiresAt)"
 }
 
-/** A device that presented a valid invitation, or that asks to pair from nearby. */
+/** A device asking to pair. */
 public data class PairingRequest(
     val id: DeviceId,
     val name: String,
@@ -45,7 +44,7 @@ public data class PairingRequest(
     val verificationCode: String,
 )
 
-/** A device on this network that takes pairing requests now. Its name is its own claim. */
+/** An unpaired device on this network. Its name is unverified. */
 public data class NearbyDevice(val id: DeviceId, val name: String, val platform: Platform)
 
 public class PairingResult(public val device: DeviceId, public val name: String, public val verificationCode: String)
@@ -72,7 +71,6 @@ public class Pairing internal constructor(private val relay: Relay) {
     internal val isVisible: Boolean get() = approver.value != null
     private val _strangers = MutableStateFlow(false)
 
-    /** Whether unknown devices may connect. Set at once, since one may dial as soon as it has an invitation. */
     internal val strangers: StateFlow<Boolean> = _strangers.asStateFlow()
 
     /** True while unknown devices can present an invitation. */
@@ -107,7 +105,6 @@ public class Pairing internal constructor(private val relay: Relay) {
     }
 
     private fun refresh() {
-        // Loop so that the newest state wins when changes race.
         do {
             val invited = open.value.isNotEmpty()
             val visible = isVisible
@@ -116,7 +113,6 @@ public class Pairing internal constructor(private val relay: Relay) {
         } while (invited != open.value.isNotEmpty() || visible != isVisible)
     }
 
-    /** Uses up the invitation that [secret] belongs to. */
     internal fun redeem(secret: ByteArray): Boolean {
         fun matches(o: Open) = constantTimeEquals(o.invitation.secret, secret)
         val before = open.getAndUpdate { list -> list.filterNot(::matches) }
@@ -124,11 +120,7 @@ public class Pairing internal constructor(private val relay: Relay) {
         return before.any { matches(it) && !it.deadline.hasPassedNow() }
     }
 
-    /**
-     * Lets devices on this network see this one's name and ask to pair, until
-     * cancelled. There's no invitation to prove who asks, so [approve] must
-     * have a person compare the code on both devices. A later call takes over.
-     */
+    /** Shows this device to others nearby until cancelled. [approve] must have a person compare the codes. */
     public suspend fun beVisible(approve: suspend (PairingRequest) -> Boolean) {
         relay.running()
         approver.value = approve
@@ -141,7 +133,6 @@ public class Pairing internal constructor(private val relay: Relay) {
         }
     }
 
-    /** Runs [block] with the way to ask a person, unless one is being asked already. */
     internal suspend fun <T> asking(block: suspend (approve: suspend (PairingRequest) -> Boolean) -> T): T? {
         val approve = approver.value ?: return null
         if (!asking.tryLock()) return null
@@ -152,10 +143,7 @@ public class Pairing internal constructor(private val relay: Relay) {
         }
     }
 
-    /**
-     * Unpaired devices on this network that are visible. Looks for as long as
-     * it's collected.
-     */
+    /** Visible unpaired devices. Searches while collected. */
     public fun nearby(): Flow<List<NearbyDevice>> = channelFlow {
         val found = MutableStateFlow<Map<DeviceId, NearbyDevice>>(emptyMap())
         launch { found.collect { m -> send(m.values.sortedWith(compareBy({ it.name.lowercase() }, { it.id.value }))) } }
@@ -171,21 +159,14 @@ public class Pairing internal constructor(private val relay: Relay) {
         }
     }.distinctUntilChanged()
 
-    /**
-     * Pairs with a device from [nearby]. Both people must compare the code:
-     * [confirm] asks the one here, and nothing is saved unless both agree.
-     */
+    /** Pairs with a device from [nearby]. [confirm] must have a person compare the codes. */
     public suspend fun pairNearby(device: DeviceId, confirm: suspend (PairingRequest) -> Boolean): PairingResult =
         relay.pairWithNearby(device, confirm)
 
     /** Pairs with the device that made the invitation. */
     public suspend fun accept(invitation: Invitation): PairingResult = accept(invitation.code)
 
-    /**
-     * Pairs using an invitation's code. The other device may ask a person to
-     * compare digits first, so show what [onWaiting] gets: that device's name
-     * and the verification code.
-     */
+    /** Pairs using an invitation code. Show the name and code passed to [onWaiting]. */
     public suspend fun accept(code: String, onWaiting: (name: String, verificationCode: String) -> Unit = { _, _ -> }): PairingResult {
         val body = parse(code)
         if (Clock.System.now().epochSeconds > body.expiresAt + CLOCK_SLACK.inWholeSeconds) {
@@ -211,14 +192,8 @@ public class Pairing internal constructor(private val relay: Relay) {
         const val PREFIX = "relay://pair/"
         val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
 
-        // The inviter enforces expiry with its own clock. This only avoids a
-        // pointless attempt, so allow for clocks that disagree.
         val CLOCK_SLACK = 5.minutes
 
-        /**
-         * Binds the dialer to its nonce before it sees the other one. Without
-         * this, someone in between could try nonces until both codes match.
-         */
         fun commitment(dialer: DeviceId, other: DeviceId, nonce: ByteArray): ByteArray =
             sha256("relay-nearby-v1\n${dialer.value}\n${other.value}\n".encodeToByteArray(), nonce)
 

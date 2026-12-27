@@ -13,11 +13,8 @@ internal actual fun loadNativeLibrary() {
 }
 
 /**
- * Tells the network engine which physical networks exist, because Android apps
- * can't list interfaces themselves. VPNs are left out, and sockets are bound to
- * one of these networks. If a VPN with lockdown forbids that, connecting fails.
- *
- * Create one before connecting and keep it for as long as sessions are used.
+ * Provides physical networks to the engine on Android. Create it before connecting and keep it while sessions are
+ * used.
  */
 public class AndroidNetworks(context: Context) : AutoCloseable {
     private class Entry(var physical: Boolean = false, var links: LinkProperties? = null)
@@ -36,7 +33,7 @@ public class AndroidNetworks(context: Context) : AutoCloseable {
     }
 
     init {
-        @Suppress("DEPRECATION") // the replacement callback reports networks too late for the first connection
+        @Suppress("DEPRECATION")
         for (n in manager.allNetworks) {
             networks[n] = Entry(manager.getNetworkCapabilities(n)?.isPhysical() == true, manager.getLinkProperties(n))
         }
@@ -66,7 +63,6 @@ public class AndroidNetworks(context: Context) : AutoCloseable {
     }
 }
 
-// The engine relies on this: on Android it can't tell a VPN by its name.
 private fun NetworkCapabilities.isPhysical() =
     hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
         hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED) &&

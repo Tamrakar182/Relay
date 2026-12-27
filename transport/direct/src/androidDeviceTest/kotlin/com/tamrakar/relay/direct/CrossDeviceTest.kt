@@ -22,10 +22,6 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Talks to `relay receive` on another machine; see scripts/test-cross-device.sh.
- * With `handover`, Wi-Fi is switched off and on during the transfer.
- */
 class CrossDeviceTest {
     private val args = InstrumentationRegistry.getArguments()
 

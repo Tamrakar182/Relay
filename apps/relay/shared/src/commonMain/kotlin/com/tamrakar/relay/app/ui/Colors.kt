@@ -9,13 +9,8 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
-/**
- * A color with Material's [tone] (0 black to 100 white), which fixes its contrast
- * with other tones whatever the [hue]. As colorful as the screen allows up to
- * [chroma].
- */
 internal fun tone(hue: Float, chroma: Float, tone: Int): Color {
-    val l = (tone + 16) / 116f // lightness in Oklab of a gray with this tone
+    val l = (tone + 16) / 116f
     val a = cos(hue / 180 * PI).toFloat()
     val b = sin(hue / 180 * PI).toFloat()
     if (tone >= 100) return Color.White
@@ -28,7 +23,6 @@ internal fun tone(hue: Float, chroma: Float, tone: Int): Color {
     }
 }
 
-/** Oklab to linear sRGB. */
 private fun linear(l: Float, a: Float, b: Float): FloatArray {
     fun cube(v: Float) = v * v * v
     val x = cube(l + 0.3963378f * a + 0.2158038f * b)
@@ -46,7 +40,6 @@ private fun encode(v: Float): Float {
     return if (c <= 0.0031308f) 12.92f * c else 1.055f * c.pow(1 / 2.4f) - 0.055f
 }
 
-/** Colors built around one [hue] in degrees. */
 internal fun palette(hue: Int, vivid: Boolean, dark: Boolean): ColorScheme {
     val h = hue.toFloat()
     val strong = if (vivid) 0.21f else 0.11f

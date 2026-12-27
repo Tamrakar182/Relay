@@ -15,10 +15,7 @@ public actual val currentPlatform: Platform = Platform.Android
 
 internal actual fun defaultDeviceName(): String = Build.MODEL
 
-/**
- * Encrypts values with a key that never leaves the Android Keystore, and keeps
- * them in private files that aren't backed up.
- */
+/** Encrypts values with an Android Keystore key and keeps them out of backups. */
 public class AndroidStore(context: Context, name: String = "relay") : RelayStore {
     private val files = FileStore(File(context.applicationContext.noBackupFilesDir, name))
     private val alias = "com.tamrakar.relay.$name"
@@ -37,7 +34,6 @@ public class AndroidStore(context: Context, name: String = "relay") : RelayStore
         }
     }
 
-    // The name is authenticated too, so files can't be swapped.
     private fun cipher() = Cipher.getInstance("AES/GCM/NoPadding")
 
     override suspend fun get(key: String): ByteArray? {

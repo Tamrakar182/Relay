@@ -1,4 +1,3 @@
-# The Homebrew formula. scripts/homebrew.sh fills in the version and the checksum.
 class RelayMcp < Formula
   desc "MCP server that lets an AI assistant send things to your devices"
   homepage "https://github.com/Tamrakar182/Relay"
@@ -6,7 +5,6 @@ class RelayMcp < Formula
   sha256 "@SHA256@"
   license "Apache-2.0"
 
-  # The networking library inside is only built for these.
   depends_on arch: :arm64
   depends_on :macos
   depends_on "openjdk@21"

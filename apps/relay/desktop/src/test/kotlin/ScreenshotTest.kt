@@ -31,16 +31,9 @@ import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Takes the README's pictures: the desktop app's screens and the Android app on
- * a device, connected to each other. Set RELAY_SCREENSHOTS to the folder to
- * write to and RELAY_APP_DEVICE to an emulator with the app freshly installed.
- *
- * The pairing screen is left out: its code holds this computer's addresses.
- */
 class ScreenshotTest : PhoneTest() {
     private class Computer(dir: File) : AppPlatform {
-        override val clipboard = object : SystemClipboard { // not this computer's own
+        override val clipboard = object : SystemClipboard {
             override val changes = MutableSharedFlow<Unit>()
             override suspend fun read(): ClipContent? = null
             override suspend fun write(content: ClipContent) = Unit
@@ -56,7 +49,6 @@ class ScreenshotTest : PhoneTest() {
         override fun open(location: String) = Unit
     }
 
-    /** Read slowly, so that it's still being sent when the pictures are taken. */
     private class Slow(private val file: FileSource) : FileSource by file {
         override suspend fun open(offset: Long): FileSource.Reader {
             val reader = file.open(offset)
@@ -98,7 +90,6 @@ class ScreenshotTest : PhoneTest() {
                 val approving = launch { mac.answer(mac.questions.first { it.isNotEmpty() }.first(), true) }
                 adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' com.tamrakar.relay.app")
                 tap("Pair")
-                // A tap can come before the window takes input.
                 while (withTimeoutOrNull(4.seconds) { approving.join() } == null) find("Pair")?.let { tap("Pair") }
                 val phone = mac.devices.first { it.singleOrNull()?.state == ConnectionState.Connected }.single()
                 mac.rename(phone, "Pixel")
@@ -111,9 +102,7 @@ class ScreenshotTest : PhoneTest() {
                 mac.transfers.first { it.isNotEmpty() }.single().await()
                 mac.send(phone.id) { file("Harbour at dawn.jpg", 4_100_000).asSources() }
                 mac.transfers.first { it.size == 2 }.forEach { it.await() }
-                // Found now, because reading the screen is slow once a progress bar moves.
                 val tabs = Tab.entries.associateWith { waitFor(it.name) }
-                // Its two notices, 10 seconds each, would cover part of the pictures.
                 delay(20.seconds)
                 mac.send(phone.id) { file("Weekend video.mp4", 180_000_000).asSources().map(::Slow) }
                 mac.transfers.first { it.size == 3 }.first { !it.status.value.phase.isFinal }.status.first { it.bytesDone > 40_000_000 }

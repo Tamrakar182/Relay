@@ -11,11 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/**
- * A document from the file picker or a share sheet, ready to send. Reading may
- * only be allowed while the activity that received it lives; take a persistable
- * permission first if the transfer should outlast it.
- */
+/** A picked or shared document. Take a persistable permission if the transfer should outlast the activity. */
 public suspend fun Uri.asSource(context: Context): FileSource = withContext(Dispatchers.IO) {
     val resolver = context.applicationContext.contentResolver
     val uri = this@asSource
@@ -30,10 +26,7 @@ public suspend fun Uri.asSource(context: Context): FileSource = withContext(Disp
     source(context, uri, name, length)
 }
 
-/**
- * Every file in a folder chosen with `ACTION_OPEN_DOCUMENT_TREE`, ready to send.
- * Paths start with the folder's own name. Empty folders are left out.
- */
+/** Every file in a folder chosen with `ACTION_OPEN_DOCUMENT_TREE`. Empty folders are left out. */
 public suspend fun Uri.asSources(context: Context): List<FileSource> = withContext(Dispatchers.IO) {
     val resolver = context.applicationContext.contentResolver
     val tree = this@asSources
@@ -70,7 +63,7 @@ private fun source(context: Context, uri: Uri, name: String, knownSize: Long): F
         override suspend fun open(offset: Long): FileSource.Reader = withContext(Dispatchers.IO) {
             val input = try {
                 resolver.openInputStream(uri) ?: throw IOException("no stream")
-            } catch (e: Exception) { // SecurityException once access ends
+            } catch (e: Exception) {
                 throw RelayException(RelayError.SourceChanged, cause = e)
             }
             var left = offset

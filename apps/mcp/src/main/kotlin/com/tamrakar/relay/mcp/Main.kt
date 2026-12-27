@@ -33,7 +33,6 @@ The assistant can't read the clipboard, receive files or run anything.
 RELAY_MCP_HOME sets where the identity is kept (default ~/.relay-mcp)."""
 
 fun main(args: Array<String>) {
-    // Only the protocol may use standard output, and libraries print to it.
     val out = System.out
     if (args.firstOrNull() == "serve") System.setOut(System.err)
     val code = try {
@@ -53,19 +52,16 @@ fun main(args: Array<String>) {
     exitProcess(code)
 }
 
-// Kept here because Java closes an unreachable file, which would end the lock.
 private var lock: FileLock? = null
 
 private fun relay(): Relay {
     val home = File(System.getenv("RELAY_MCP_HOME") ?: "${System.getProperty("user.home")}/.relay-mcp").apply { mkdirs() }
-    // Two processes with one identity would take each other's connections.
     lock = RandomAccessFile(File(home, ".lock"), "rw").channel.tryLock()
     require(lock != null) { "another relay-mcp is running. Stop it, or give this one its own RELAY_MCP_HOME." }
     return Relay.create {
         namespace = "com.tamrakar.relay.app"
         device { name = "Assistant on ${java.net.InetAddress.getLocalHost().hostName.substringBefore('.')}" }
         store = FileStore(home)
-        // Paired devices may do nothing here.
         defaultPermissions = emptySet()
         approvePairing = { println("${it.name} is pairing. Code on both devices: ${it.verificationCode}"); true }
         direct { lan(); tailcat() }

@@ -33,7 +33,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/** Speaks the protocol as a client does, one JSON message a line. */
 private class Client(private val send: PipedOutputStream, private val receive: BufferedReader, var answer: String) {
     private var id = 0
     val questions = mutableListOf<String>()
@@ -52,7 +51,6 @@ private class Client(private val send: PipedOutputStream, private val receive: B
         }
     }
 
-    /** The tool's text, with "!" in front if it failed. */
     suspend fun tool(name: String, vararg args: Pair<String, String>): String {
         val a = args.joinToString(",") { (k, v) -> Json.encodeToString(k) + ":" + Json.encodeToString(v) }
         val r = call("tools/call", """{"name":"$name","arguments":{$a}}""")
@@ -135,7 +133,6 @@ class ToolsTest {
         for (path in listOf(secret.path, "$root/../secret.txt", "$root/link", "$root/folder/secret.txt", "$dir/allowed-not/x", "secret.txt", "$root/none", "/etc/hosts", "\u0000")) {
             assertEquals("!that isn't a file or folder in an allowed place", c.tool("relay_send_file", "device" to "Phone", "path" to path), path)
         }
-        // A folder is sent without what its links lead to.
         File(root, "real.txt").writeText("ok")
         c.tool("relay_send_file", "device" to "Phone", "path" to root.path)
         val t = phone.transfers.all.first { it.isNotEmpty() }.single()

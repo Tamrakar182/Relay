@@ -11,14 +11,10 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
 import kotlinx.serialization.serializer
 
-// Specified in docs/PROTOCOL_V1.md; protocol/vectors.json pins the encoding.
-
 public const val PROTOCOL_VERSION: Int = 1
 
-/** The largest frame body anyone may send. */
 public const val MAX_FRAME: Int = 1 shl 20
 
-/** Frame types. Numbers are permanent. */
 public object FrameType {
     public const val HELLO: Int = 1
     public const val HELLO_ACK: Int = 2
@@ -58,9 +54,7 @@ public data class Hello(
     @ProtoNumber(4) val platform: String = "",
     @ProtoNumber(5) val namespace: String = "",
     @ProtoNumber(6) val services: List<String> = emptyList(),
-    /** False if the sender doesn't have the receiver paired. */
     @ProtoNumber(7) val paired: Boolean = false,
-    /** True if the sender takes requests from devices nearby. */
     @ProtoNumber(8) val visible: Boolean = false,
 )
 
@@ -68,7 +62,6 @@ public data class Hello(
 @Serializable
 public class PairRequest(
     @ProtoNumber(1) public val secret: ByteArray = ByteArray(0),
-    /** Set instead of [secret] when pairing without an invitation. */
     @ProtoNumber(2) public val commitment: ByteArray = ByteArray(0),
 )
 
@@ -84,7 +77,6 @@ public data class PairResponse(@ProtoNumber(1) val accepted: Boolean = false, @P
 @Serializable
 public data class Hints(@ProtoNumber(1) val hints: List<String> = emptyList())
 
-/** Replaces the services listed in [Hello]. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Services(@ProtoNumber(1) val services: List<String> = emptyList())
@@ -104,7 +96,6 @@ public class Empty
 @Serializable
 public data class WireError(@ProtoNumber(1) val error: String = "", @ProtoNumber(2) val detail: String = "") {
     public fun toException(): RelayException = RelayException(
-        // An unknown name comes from a newer version.
         RelayError.entries.firstOrNull { it.name == error } ?: RelayError.Internal,
         "reported by the other device",
     )
@@ -112,7 +103,6 @@ public data class WireError(@ProtoNumber(1) val error: String = "", @ProtoNumber
 
 @OptIn(ExperimentalSerializationApi::class)
 public object Wire {
-    // Unknown fields are skipped and defaults aren't written, as in proto3.
     @PublishedApi
     internal val proto: ProtoBuf = ProtoBuf { encodeDefaults = false }
 
@@ -121,7 +111,7 @@ public object Wire {
 
     public fun <T> decode(serializer: DeserializationStrategy<T>, body: ByteArray): T = try {
         proto.decodeFromByteArray(serializer, body)
-    } catch (e: IllegalArgumentException) { // includes SerializationException
+    } catch (e: IllegalArgumentException) {
         throw RelayException(RelayError.MalformedData, cause = e)
     } catch (e: IndexOutOfBoundsException) {
         throw RelayException(RelayError.MalformedData, cause = e)
@@ -131,7 +121,6 @@ public object Wire {
     public inline fun <reified T> decode(body: ByteArray): T = decode(serializer<T>(), body)
 }
 
-/** Writes a frame: one type byte, a four-byte big-endian length, then the body. */
 public suspend fun RelayStream.writeFrame(type: Int, body: ByteArray) {
     require(body.size <= MAX_FRAME) { "frame of ${body.size} bytes is too large" }
     val out = ByteArray(5 + body.size)
@@ -167,7 +156,6 @@ public suspend fun RelayStream.readFully(into: ByteArray, offset: Int = 0, lengt
 
 public suspend inline fun <reified T> RelayStream.send(type: Int, value: T): Unit = writeFrame(type, Wire.encode(value))
 
-/** Reads a frame that must be of [type]. An ERROR frame is thrown. */
 public suspend inline fun <reified T> RelayStream.expect(type: Int, max: Int = MAX_FRAME): T {
     val f = readFrame(max) ?: throw RelayException(RelayError.ConnectionLost, "stream ended early")
     if (f.type == FrameType.ERROR) throw Wire.decode<WireError>(f.body).toException()
@@ -175,7 +163,6 @@ public suspend inline fun <reified T> RelayStream.expect(type: Int, max: Int = M
     return Wire.decode(f.body)
 }
 
-/** How applications' typed payloads are encoded. */
 public val RelayJson: kotlinx.serialization.json.Json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
 public fun <T> decodeJson(serializer: DeserializationStrategy<T>, body: ByteArray): T = try {

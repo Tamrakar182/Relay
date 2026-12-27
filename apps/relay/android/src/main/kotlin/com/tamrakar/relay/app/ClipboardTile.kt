@@ -6,13 +6,11 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** "Send clipboard" in Quick Settings. */
 class ClipboardTile : TileService() {
     override fun onStartListening() {
         qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }
     }
 
-    // The clipboard stays private while the phone is locked.
     override fun onClick() = if (isLocked) unlockAndRun(::open) else open()
 
     private fun open() {

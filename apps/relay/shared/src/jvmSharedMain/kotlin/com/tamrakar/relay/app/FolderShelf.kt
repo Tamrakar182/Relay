@@ -7,7 +7,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** Keeps each file in a folder of its own, under its own name. */
 class FolderShelf(private val root: File) : ShelfStorage {
     override suspend fun save(id: String, file: FileSource) = withContext(Dispatchers.IO) {
         val dir = File(root, id)

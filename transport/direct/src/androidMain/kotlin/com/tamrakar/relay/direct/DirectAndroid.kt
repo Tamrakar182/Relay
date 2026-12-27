@@ -11,7 +11,7 @@ import java.net.Inet6Address
 import java.util.ArrayDeque
 import kotlin.random.Random
 
-/** Uses direct connections. See [DirectBuilder] for ways to find devices. */
+/** Uses direct connections. */
 public fun RelayConfig.Builder.direct(context: Context, block: DirectBuilder.() -> Unit) {
     transport = DirectTransport(DirectBuilder().apply(block), AndroidNetwork(context.applicationContext))
 }
@@ -21,7 +21,7 @@ private const val MAX_RESOLVES = 10
 private class AndroidNetwork(private val context: Context) : PlatformNetwork {
     override fun acquire(): AutoCloseable = AndroidNetworks(context)
 
-    @Suppress("DEPRECATION") // the replacements need API 34
+    @Suppress("DEPRECATION")
     override fun discover(id: String, port: Int, found: (String, String) -> Unit): AutoCloseable {
         val nsd = context.getSystemService(NsdManager::class.java)
         val announced = object : NsdManager.RegistrationListener {
@@ -38,9 +38,6 @@ private class AndroidNetwork(private val context: Context) : PlatformNetwork {
         }
         nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, announced)
 
-        // Older versions resolve only one service at a time in the whole app, so
-        // this can fail because of another Relay instance or library. A service
-        // is reported once, so giving up would hide the device.
         val waiting = ArrayDeque<NsdServiceInfo>()
         val attempts = HashMap<String, Int>()
         val retries = Handler(Looper.getMainLooper())

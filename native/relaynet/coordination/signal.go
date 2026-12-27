@@ -1,8 +1,3 @@
-// Package coordination carries ICE signaling between paired devices.
-//
-// The Channel API accepts typed Signals only, and each frame and the channel
-// as a whole have small byte budgets. There is no way to pass payload bytes, so
-// a coordination link that happens to be relayed can't carry user data.
 package coordination
 
 import (
@@ -21,10 +16,8 @@ import (
 )
 
 const (
-	Version = 1
-	// MaxFrame bounds one encoded signal.
-	MaxFrame = 2 << 10
-	// MaxChannelBytes bounds everything sent, and received, on one channel.
+	Version         = 1
+	MaxFrame        = 2 << 10
 	MaxChannelBytes = 256 << 10
 )
 
@@ -39,7 +32,6 @@ const (
 	Failed          Type = "failed"
 )
 
-// Signal is one signaling message.
 type Signal struct {
 	Version   int    `json:"v"`
 	Session   string `json:"s"`
@@ -48,12 +40,9 @@ type Signal struct {
 	Pwd       string `json:"p,omitempty"`
 	Candidate string `json:"c,omitempty"`
 	Code      int    `json:"e,omitempty"`
-	// Device is the offering device's claimed ID. It says whom to expect; the
-	// QUIC handshake then proves it.
-	Device string `json:"d,omitempty"`
+	Device    string `json:"d,omitempty"`
 }
 
-// Validate rejects malformed signals and relay candidates.
 func (s Signal) Validate() error {
 	if s.Version != Version {
 		return fail.New(fail.ProtocolIncompatible, "unsupported signaling version")
@@ -72,7 +61,6 @@ func (s Signal) Validate() error {
 	hasCreds := s.Ufrag != "" || s.Pwd != ""
 	switch s.Type {
 	case Offer, Answer:
-		// RFC 8445 sizes.
 		if len(s.Ufrag) < 4 || len(s.Ufrag) > 256 || len(s.Pwd) < 22 || len(s.Pwd) > 256 || s.Candidate != "" {
 			return bad("bad ICE credentials")
 		}
@@ -100,12 +88,9 @@ func (s Signal) Validate() error {
 	return nil
 }
 
-// Channel exchanges signals with one peer. Recv may be cancelled without
-// losing messages.
 type Channel interface {
 	Send(ctx context.Context, s Signal) error
 	Recv(ctx context.Context) (Signal, error)
-	// Method names the coordination method, such as "lan" or "tailcat".
 	Method() string
 	Close() error
 }
@@ -124,7 +109,6 @@ type connChannel struct {
 	err error
 }
 
-// OnConn runs the signaling framing over a stream connection, which it owns.
 func OnConn(c net.Conn, method string) Channel {
 	ch := &connChannel{conn: c, method: method, in: make(chan Signal, 16), done: make(chan struct{})}
 	go ch.readLoop()
@@ -210,7 +194,6 @@ func (c *connChannel) Send(ctx context.Context, s Signal) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// A cancelled write may leave a partial frame, so it ends the channel.
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()
 	frame := binary.BigEndian.AppendUint16(make([]byte, 0, len(b)+2), uint16(len(b)))

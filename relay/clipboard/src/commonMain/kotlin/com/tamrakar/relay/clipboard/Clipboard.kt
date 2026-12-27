@@ -41,9 +41,7 @@ internal class ClipHeader(
     @ProtoNumber(2) val origin: String = "",
     @ProtoNumber(3) val sequence: Long = 0,
     @ProtoNumber(4) val copiedAtMillis: Long = 0,
-    /** Time left, because clocks differ. */
     @ProtoNumber(5) val expiresInMillis: Long = 0,
-    /** Sizes of the parts that follow, in this order; -1 if absent. */
     @ProtoNumber(6) val textSize: Int = 0,
     @ProtoNumber(7) val htmlSize: Int = 0,
     @ProtoNumber(8) val imageSize: Int = 0,
@@ -58,15 +56,10 @@ internal class PinnedClip(@ProtoNumber(1) val header: ClipHeader = ClipHeader(),
 @Serializable
 internal class PinnedClips(@ProtoNumber(1) val clips: List<PinnedClip> = emptyList())
 
-/**
- * A clipboard shared between devices, with a history. Get it with [clipboard].
- * Contents stay in memory, except pinned clips, which are kept in the store.
- */
 public class Clipboard internal constructor(private val relay: Relay) {
     private val lock = Mutex()
     private var loaded = false
     private var highest = 0L
-    // Newest first, as (sequence, origin): what every clipboard should show.
     private var latest: Pair<Long, String>? = null
     private var system: SystemClipboard? = null
     private var written: Set<String> = emptySet()
@@ -78,7 +71,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
     /** Recent and pinned clips, newest first. */
     public val history: StateFlow<List<Clip>> = _history.asStateFlow()
 
-    /** While true, what's copied here is neither recorded nor sent automatically. */
+    /** While true, copied content is not recorded or sent automatically. */
     public val privateMode: StateFlow<Boolean> = _private.asStateFlow()
 
     /** How long new clips are kept unless pinned. */
@@ -99,7 +92,6 @@ public class Clipboard internal constructor(private val relay: Relay) {
     /** Adds something to the history, as if it had been copied here. It isn't sent. */
     public suspend fun add(content: ClipContent): Clip = lock.withLock { record(content) }
 
-    /** Call with the lock held. */
     private suspend fun record(content: ClipContent): Clip {
         load()
         require(content.size() <= MAX_SIZE) { "clips are limited to $MAX_SIZE bytes" }
@@ -111,7 +103,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
         return clip
     }
 
-    /** Sends [clip] to [device], connecting first if needed. Returns once it has arrived. */
+    /** Returns once [clip] has arrived. */
     public suspend fun send(device: DeviceId, clip: Clip) {
         relay.diagnostics.span("clipboard.send", device) { attrs ->
             val (header, body) = encode(clip)
@@ -129,13 +121,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
         }
     }
 
-    /**
-     * Keeps [clipboard] in step with other devices until cancelled. What's
-     * copied here goes to connected devices that [sendTo] accepts, unless it's
-     * sensitive or [privateMode] is on. With [receive], clips from devices that
-     * hold [SEND] are put on [clipboard]. Call it while Relay runs; stopping
-     * Relay ends it.
-     */
+    /** Syncs [clipboard] with other devices until cancelled. Sensitive clips are never sent. */
     public fun sync(clipboard: SystemClipboard, receive: Boolean = true, sendTo: (Device) -> Boolean = { true }): Registration {
         check(system == null) { "already in sync" }
         val scope = relay.scope
@@ -144,13 +130,11 @@ public class Clipboard internal constructor(private val relay: Relay) {
             clipboard.changes.collectLatest {
                 val before = lock.withLock { writes }
                 val content = clipboard.read() ?: return@collectLatest
-                delay(clipboard.reportedWithin) // a newer change cancels this
+                delay(clipboard.reportedWithin)
                 if (content.sensitive || privateMode.value || content.size() > MAX_SIZE) return@collectLatest
                 val clip = lock.withLock {
                     when {
-                        content.key in written -> null // came from another device
-                        // Another device's clip has replaced it since. Sending it
-                        // now would leave the two showing each other's.
+                        content.key in written -> null
                         writes != before -> null
                         else -> record(content)
                     }
@@ -161,7 +145,6 @@ public class Clipboard internal constructor(private val relay: Relay) {
                             try {
                                 send(d.id, clip)
                             } catch (_: RelayException) {
-                                // Recorded by the span. An old clip isn't worth retrying.
                             }
                         }
                     }
@@ -182,7 +165,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
         clipboard.write(content)
     }
 
-    /** Keeps a clip until it's removed, also when the application restarts. */
+    /** Keeps a clip until removed, even after a restart. */
     public suspend fun pin(id: String, pinned: Boolean = true): Unit = lock.withLock {
         load()
         val expires = if (pinned) null else now() + expiresIn.inWholeMilliseconds
@@ -201,10 +184,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
     /** Removes everything that isn't pinned. */
     public suspend fun clear(): Unit = lock.withLock { _history.update { l -> l.filter { it.pinned } } }
 
-    /** Reads pinned clips from the store. Happens by itself on the first change. */
     public suspend fun loadPinned(): Unit = lock.withLock { load() }
-
-    // Holding the lock from here on.
 
     private suspend fun load() {
         if (loaded) return
@@ -220,7 +200,6 @@ public class Clipboard internal constructor(private val relay: Relay) {
     }
 
     private fun insert(clip: Clip) {
-        // Copying the same thing again moves it to the top.
         val same = _history.value.firstOrNull { it.content.key == clip.content.key }
         if (same?.pinned == true) return
         var bytes = 0L
@@ -274,22 +253,18 @@ public class Clipboard internal constructor(private val relay: Relay) {
         highest = maxOf(highest, clip.sequence)
         insert(clip)
         val newest = latest
-        if (newest != null && compareValuesBy(clip.order, newest, { it.first }, { it.second }) <= 0) return // copied before what's there
+        if (newest != null && compareValuesBy(clip.order, newest, { it.first }, { it.second }) <= 0) return
         latest = clip.order
         val target = system ?: return
         try {
             written = setOf(clip.content.key)
             writes++
             target.write(clip.content)
-            // Systems may convert what they're given. Remember that form too, or
-            // it would look like something new and be sent back. If it's something
-            // else, a person has just copied that, and it is new.
             target.read()?.let { if (it.resembles(clip.content)) written = written + it.key }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            // It's in the history, from where it can be copied by hand.
             relay.diagnostics.span("clipboard.write") { it["failed"] = "true" }
         }
     }
@@ -311,7 +286,6 @@ public class Clipboard internal constructor(private val relay: Relay) {
         return try {
             Clip(
                 h.id, DeviceId(h.origin), h.sequence, h.copiedAtMillis,
-                // The longest a sender can ask for is what this device allows.
                 if (pinned) null else now() + minOf(h.expiresInMillis, expiresIn.inWholeMilliseconds),
                 ClipContent(part(h.textSize)?.decodeToString(), part(h.htmlSize)?.decodeToString(), part(h.imageSize), h.imageType),
                 pinned,
@@ -322,7 +296,7 @@ public class Clipboard internal constructor(private val relay: Relay) {
     }
 
     public companion object {
-        /** Lets a device put clips in this one's history, and on its clipboard while [sync] is on. */
+        /** Lets a device send clips here. */
         public val SEND: Permission = Permission("clipboard.send")
         public const val MAX_SIZE: Int = 16 shl 20
         private const val SERVICE = "relay.clipboard"
@@ -330,14 +304,12 @@ public class Clipboard internal constructor(private val relay: Relay) {
         private const val CHUNK = 256 * 1024
         private const val MAX_HISTORY = 100
         private const val MAX_HISTORY_BYTES = 64L shl 20
-        // Keeps a hostile device from using up all sequence numbers.
         private const val MAX_SEQUENCE = 1L shl 52
         private val NEWEST = compareByDescending<Clip> { it.sequence }.thenByDescending { it.origin.value }
         private val Clip.order get() = sequence to origin.value
         private fun now() = Clock.System.now().toEpochMilliseconds()
         private fun ClipContent.size(): Int = (text?.encodeToByteArray()?.size ?: 0) + (html?.encodeToByteArray()?.size ?: 0) + (image?.size ?: 0)
 
-        /** Whether both hold the same words, whatever a system did to spaces, line ends and markup. */
         private fun ClipContent.resembles(other: ClipContent): Boolean {
             val a = text ?: return true
             val b = other.text ?: return true
@@ -348,5 +320,5 @@ public class Clipboard internal constructor(private val relay: Relay) {
     }
 }
 
-/** The shared clipboard on this instance. The first use lets devices that hold [Clipboard.SEND] send clips here. */
+/** First use lets paired devices send clips here. */
 public val Relay.clipboard: Clipboard get() = Clipboard.of(this)

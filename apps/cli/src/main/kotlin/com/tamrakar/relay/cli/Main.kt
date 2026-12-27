@@ -80,7 +80,6 @@ private fun MutableList<String>.option(name: String): String? {
     return if (i < size) removeAt(i) else throw UsageException("$name needs a value")
 }
 
-// Kept here because Java closes an unreachable file, which would end the lock.
 private var lock: FileLock? = null
 
 private suspend fun run(args: MutableList<String>) {
@@ -102,7 +101,6 @@ private suspend fun run(args: MutableList<String>) {
     if (args.size !in wanted) throw UsageException("wrong number of arguments for $command")
 
     val home = File(System.getenv("RELAY_HOME") ?: "${System.getProperty("user.home")}/.relay").apply { mkdirs() }
-    // Two processes with one identity would take each other's connections.
     lock = RandomAccessFile(File(home, ".lock"), "rw").channel.tryLock()
     if (lock == null) throw UsageException("relay is already running with $home")
 

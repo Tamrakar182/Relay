@@ -121,7 +121,7 @@ class AppTest {
         mac.platform.clipboard.write(ClipContent("later"))
         delay(300)
         assertEquals("hello", phone.platform.copied?.text)
-        phone.model.sendClipboard(mac.id) // an explicit send still works
+        phone.model.sendClipboard(mac.id)
         mac.model.clips.first { l -> l.any { it.content.text == "hello" } }
     }
 
@@ -147,7 +147,7 @@ class AppTest {
             val there = phone.questions.first { it.isNotEmpty() }.single()
             assertEquals((here.ask as Ask.Pair).request.verificationCode, (there.ask as Ask.Pair).request.verificationCode)
             mac.answer(here, false)
-            phone.questions.first { it.isEmpty() } // goes away there too
+            phone.questions.first { it.isEmpty() }
             assertTrue(mac.devices.value.isEmpty() && phone.devices.value.isEmpty())
 
             mac.joining.first { it == null }
@@ -171,11 +171,10 @@ class AppTest {
         mac.model.shelveText("https://kotlinlang.org")
         val seen = phone.model.shelf.others.first { it[mac.id]?.size == 2 }.getValue(mac.id)
         assertEquals(listOf("https://kotlinlang.org", null), seen.map { it.text })
-        file.delete() // the shelf has its own copy
+        file.delete()
         draw("shelf", phone.model, 400, 820, tab = Tab.Shelf)
         draw("shelf-mine", mac.model, tab = Tab.Shelf)
 
-        // Asked for here, so it arrives without a question.
         phone.model.fetch(mac.id, seen[1])
         val got = phone.model.received.first()
         assertContentEquals(bytes, File(got.location).readBytes())
@@ -190,14 +189,12 @@ class AppTest {
         phone.model.fetch(mac.id, item)
         assertTrue("gone" in phone.model.messages.first { "Paired" !in it })
 
-        // A device that may not look sees nothing new.
         mac.model.allow(mac.model.devices.value.single(), Shelf.SEE, false)
         mac.model.devices.first { Shelf.SEE !in it.single().permissions }
         mac.model.shelveText("private")
         mac.model.shelf.mine.first { it.size == 2 }
         delay(300)
         assertTrue(phone.model.shelf.others.value.values.flatten().none { it.text == "private" })
-        // It's still there after a restart.
         mac.model.stop()
         AppModel(mac.platform).apply { start(); ready.first { it }; assertEquals(2, shelf.mine.value.size); stop() }
     }
@@ -225,7 +222,7 @@ class AppTest {
         val q = qr(text)
         val s = 4
         val n = (q.size + 8) * s
-        val stride = n + 7 // cameras pad their rows
+        val stride = n + 7
         val luma = ByteArray(stride * n) { i ->
             val (x, y) = i % stride to i / stride
             if (q.getOrNull(y / s - 4)?.getOrNull(x / s - 4) == true) 20 else 220.toByte()
@@ -234,7 +231,6 @@ class AppTest {
         assertEquals(null, readQr(ByteArray(stride * n), stride, n, n))
     }
 
-    /** Invitations with an Internet address are about 750 characters, which makes a dense code. */
     @Test
     fun aLongCodeReadsInARoughPicture() {
         val text = "relay://pair/" + Random(1).nextBytes(551).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
@@ -260,7 +256,6 @@ class AppTest {
         assertEquals(emptyList(), unreadable)
     }
 
-    /** The person approving is told to compare codes, so the other device must show one by then. */
     @Test
     fun bothDevicesShowTheCodeBeforeApproval() = runBlocking(Dispatchers.Default) {
         withTimeout(20.seconds) {
@@ -283,14 +278,12 @@ class AppTest {
                 draw("look-$i", mac.model, 400, 1500, settings = st, tab = Tab.Settings)
             }
 
-            // A failure stays on screen until it's been read.
             phone.model.accept("relay://pair/nonsense")
             assertTrue("expired" in phone.model.joining.first { it?.problem != null }!!.problem!!)
             draw("failed", phone.model)
             phone.model.stopJoining()
             assertEquals(null, phone.model.joining.value)
 
-            // Closing the dialog withdraws the invitation.
             mac.model.invite()
             mac.model.invitation.first { it != null }
             mac.model.stopInviting()
@@ -301,7 +294,6 @@ class AppTest {
         }
     }
 
-    /** Text must be readable with any color a person picks. */
     @Test
     fun everyColorIsReadable() {
         val poor = mutableListOf<String>()
@@ -343,7 +335,6 @@ class AppTest {
         }
     }
 
-    /** Draws every screen to build/screens, for looking at. Fails if one can't be drawn. */
     @Test
     fun screensRender() = test { mac, phone ->
         net.bandwidth = 1_500_000

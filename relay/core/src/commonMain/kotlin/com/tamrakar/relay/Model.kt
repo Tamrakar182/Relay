@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
 import kotlin.time.Duration
 
-/** Identifies a device by its public key, never by its network address. */
+/** A device's identity, derived from its public key. */
 @JvmInline
 @Serializable
 public value class DeviceId(public val value: String) {
@@ -20,16 +20,12 @@ public value class DeviceId(public val value: String) {
 
 public enum class Platform { Android, MacOS, Windows, Linux, Ios, Unknown }
 
-/**
- * Something a paired device may do to this one. SDK modules define their own,
- * and applications can add more.
- */
+/** Something a paired device may do to this one. */
 @JvmInline
 @Serializable
 public value class Permission(public val name: String)
 
 public enum class ConnectionState {
-    /** Not connected, and not trying to be. */
     Disconnected,
 
     /** Reaching the device and looking for a direct path. */
@@ -38,16 +34,14 @@ public enum class ConnectionState {
     /** An authenticated, direct session is open. */
     Connected,
 
-    /** The path stopped answering. Data waits on this device. */
     Paused,
 
     /** The last attempt failed; see [Device.lastError]. */
     Failed,
 }
 
-/** The verified route that data takes. It's absent unless a session is open. */
+/** The route data takes. Null unless a session is open. */
 public data class DataPath(
-    /** Network interface in use, such as `en0`. */
     val networkInterface: String,
     val kind: Kind,
     val roundTrip: Duration? = null,
@@ -57,7 +51,7 @@ public data class DataPath(
     public enum class Kind { DirectLan, DirectInternet, Usb, Simulated }
 }
 
-/** A paired device and what's known about it now. */
+/** A paired device and its current state. */
 public data class Device(
     val id: DeviceId,
     val name: String,
@@ -66,12 +60,11 @@ public data class Device(
     val permissions: Set<Permission>,
     val state: ConnectionState = ConnectionState.Disconnected,
     val path: DataPath? = null,
-    /** Services the other device offers, kept up to date while connected. */
+    /** Services the other device offers. */
     val services: Set<String> = emptySet(),
     val lastError: RelayError? = null,
 )
 
-/** Stable reasons for failure. */
 public enum class RelayError(public val message: String) {
     DeviceOffline("The device can't be reached."),
     CoordinationUnavailable("No way to reach the device worked."),

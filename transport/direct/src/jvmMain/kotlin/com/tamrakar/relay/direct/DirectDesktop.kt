@@ -9,7 +9,7 @@ import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceInfo
 import javax.jmdns.ServiceListener
 
-/** Uses direct connections. See [DirectBuilder] for ways to find devices. */
+/** Uses direct connections. */
 public fun RelayConfig.Builder.direct(block: DirectBuilder.() -> Unit) {
     transport = DirectTransport(DirectBuilder().apply(block), DesktopNetwork)
 }

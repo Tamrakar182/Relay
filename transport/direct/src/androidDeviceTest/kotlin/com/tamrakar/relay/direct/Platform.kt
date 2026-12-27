@@ -17,7 +17,6 @@ internal fun liveTests() = InstrumentationRegistry.getArguments().getString("liv
 private fun physical(m: ConnectivityManager) =
     m.allNetworks.filter { m.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true }
 
-/** False if a VPN carries everything. Sends nothing. */
 internal fun directAllowed(): Boolean {
     val m = context.getSystemService(ConnectivityManager::class.java)
     val from = DatagramSocket().use { it.connect(InetAddress.getByName("8.8.8.8"), 9); it.localAddress }

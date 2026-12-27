@@ -15,10 +15,6 @@ actual fun qr(text: String): List<BooleanArray> {
     return List(m.height) { y -> BooleanArray(m.width) { x -> m[x, y].toInt() == 1 } }
 }
 
-/**
- * Finds a QR code in a camera picture and returns its text. [luma] holds one
- * brightness byte per pixel, in rows of [stride] bytes.
- */
 fun readQr(luma: ByteArray, stride: Int, width: Int, height: Int): String? = try {
     val picture = PlanarYUVLuminanceSource(luma, stride, height, 0, 0, width, height, false)
     QRCodeReader().decode(BinaryBitmap(HybridBinarizer(picture)), mapOf(DecodeHintType.TRY_HARDER to true)).text

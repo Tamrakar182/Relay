@@ -59,7 +59,6 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Devices) {
     LaunchedEffect(model) {
         model.received.collect { r -> launch { if (snacks.showSnackbar("Received ${r.what}", "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) model.open(r.location) } }
     }
-    // Pairing can also begin with a link, or on the other device.
     val pairing = page == Page.Pair || model.joining.collectAsState().value != null || model.questions.collectAsState().value.any { it.ask is Ask.Pair }
     val shown = if (pairing) Page.Pair else page
     fun close() {
@@ -123,13 +122,12 @@ private fun ChooseDevice(model: AppModel, close: () -> Unit, chosen: (DeviceId) 
     text = { Column { for (d in model.devices.collectAsState().value) TextButton({ close(); chosen(d.id) }) { Text(d.name) } } },
 )
 
-/** Asks about incoming files, if the person wants to be asked. */
 @Composable
 private fun Files(model: AppModel) {
     val q = model.questions.collectAsState().value.firstOrNull { it.ask is Ask.Files } ?: return
     val a = q.ask as Ask.Files
     AlertDialog(
-        onDismissRequest = {}, // a stray tap shouldn't refuse
+        onDismissRequest = {},
         title = { Text("Files from ${a.from}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -143,7 +141,6 @@ private fun Files(model: AppModel) {
     )
 }
 
-/** The top of a page that covers the tabs. */
 @Composable
 internal fun PageHeading(text: String, shell: Shell, close: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(12.dp, 12.dp + shell.titleBar, 24.dp, 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
@@ -160,7 +157,6 @@ internal fun Heading(text: String, actions: @Composable () -> Unit = {}) {
     }
 }
 
-/** Shown where a list would be. */
 @Composable
 internal fun Nothing(icon: Icon, title: String, text: String) {
     Column(

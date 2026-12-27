@@ -17,7 +17,6 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/icepath"
 )
 
-// simulated is two devices behind separate NATs, with a STUN server between.
 type simulated struct {
 	a, b *vnet.Net
 	cut  atomic.Bool
@@ -37,7 +36,6 @@ func simulate(t *testing.T, natA, natB vnet.NATType) *simulated {
 			t.Fatal(err)
 		}
 	}
-	// Building virtual networks touches unsynchronized globals in vnet.
 	buildMu.Lock()
 	defer buildMu.Unlock()
 	s := &simulated{}
@@ -110,8 +108,6 @@ func TestHolePunching(t *testing.T) {
 	}
 }
 
-// Typical of two carrier networks: there's no direct path, and the only right
-// answer is to say so.
 func TestSymmetricNATFailsClosed(t *testing.T) {
 	t.Parallel()
 	sim := simulate(t, symNAT, symNAT)

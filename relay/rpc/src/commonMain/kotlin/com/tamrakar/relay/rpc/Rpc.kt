@@ -31,14 +31,9 @@ import kotlin.time.Duration.Companion.seconds
 /** Lets a device call methods that don't name a permission of their own. */
 public val CallMethods: Permission = Permission("rpc.call")
 
-/** Who is calling, and under which trace. */
 public class Call(public val from: DeviceId, public val trace: TraceContext)
 
-/**
- * Lets paired devices that hold [permission] call [method]. Only methods
- * registered this way can be called. The handler is cancelled if the caller
- * gives up. If it throws, the caller sees only [RelayError.HandlerFailed].
- */
+/** Lets paired devices call [method]. If [handler] throws, callers see only [RelayError.HandlerFailed]. */
 public inline fun <reified Req, reified Res> Relay.handle(
     method: String,
     permission: Permission = CallMethods,
@@ -67,7 +62,7 @@ public fun Relay.handleBytes(method: String, permission: Permission, handler: su
                     null
                 } catch (e: CancellationException) {
                     currentCoroutineContext().ensureActive()
-                    RelayError.HandlerFailed // a timeout inside the handler
+                    RelayError.HandlerFailed
                 } catch (e: RelayException) {
                     if (e.error == RelayError.MalformedData) e.error else RelayError.HandlerFailed
                 } catch (e: Exception) {
@@ -76,7 +71,6 @@ public fun Relay.handleBytes(method: String, permission: Permission, handler: su
                 if (error != null) s.send(FrameType.ERROR, WireError(error.name))
                 s.finish()
             }
-            // The caller keeps its side open until it has the answer.
             val watch = launch {
                 try {
                     s.readFrame()
@@ -85,15 +79,11 @@ public fun Relay.handleBytes(method: String, permission: Permission, handler: su
                 work.cancelAndJoin()
             }
             work.join()
-            // Wait for the caller to read the answer and hang up.
             watch.join()
         }
     }
 
-/**
- * Calls [method] on [device]. If the link breaks, an [idempotent] call is tried
- * once more; others fail, because they may have run.
- */
+/** Calls [method] on [device]. Only an [idempotent] call is retried if the link breaks. */
 public suspend inline fun <reified Req, reified Res> Relay.request(
     device: DeviceId,
     method: String,
@@ -102,7 +92,7 @@ public suspend inline fun <reified Req, reified Res> Relay.request(
     idempotent: Boolean = false,
 ): Res = decodeJson(serializer<Res>(), requestBytes(device, method, RelayJson.encodeToString(serializer<Req>(), body).encodeToByteArray(), timeout, idempotent))
 
-/** Calls a method that takes no argument, registered with a [Unit] request. */
+/** Calls a method that takes no argument. */
 public suspend inline fun <reified Res> Relay.request(device: DeviceId, method: String, timeout: Duration = 15.seconds): Res =
     request<Unit, Res>(device, method, Unit, timeout)
 

@@ -76,7 +76,7 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
             val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, context.contentResolver.getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             return Intent.createChooser(view, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val f = File(location) // Android 9 and older
+        val f = File(location)
         val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(address(f), type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         return Intent.createChooser(view, f.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -85,7 +85,6 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
     private fun address(f: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
 }
 
-/** Keeps Relay running for as long as the process lives. */
 class RelayApplication : Application() {
     private val platform by lazy { AndroidPlatform(this) }
     private val scope = MainScope()
@@ -93,7 +92,6 @@ class RelayApplication : Application() {
     val model by lazy {
         AppModel(platform).also { m ->
             m.start()
-            // With the app open, it says so itself.
             scope.launch { m.received.collect { if (open == 0) RelayService.announce(this@RelayApplication, it, platform.viewer(it.location)) } }
         }
     }
@@ -147,7 +145,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // Not onStop, which can come many seconds after the window is gone.
     override fun onResume() {
         super.onResume()
         (application as RelayApplication).shown(true)
@@ -174,7 +171,6 @@ private fun systemColors(dark: Boolean): ColorScheme {
     return if (dark) dynamicDarkColorScheme(c) else dynamicLightColorScheme(c)
 }
 
-/** Runs [RelayService] if the person wants it. */
 @Composable
 private fun Background(model: AppModel) {
     val context = LocalContext.current
@@ -193,7 +189,6 @@ private fun Background(model: AppModel) {
     }
 }
 
-/** Asks what to do with something another app handed over. Any app can, so nothing happens by itself. */
 @Composable
 private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -217,7 +212,6 @@ private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
         title = { Text(if (files.isEmpty()) "Send text to" else "Send ${files.size} file(s) to") },
         text = {
             Column {
-                // Only what was shared: a file: address could point at Relay's own files.
                 val safe = files.filter { it.scheme == "content" && it.authority != "${context.packageName}.files" }
                 TextButton({
                     close()

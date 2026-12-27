@@ -19,8 +19,6 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/coordination/tailcatlink"
 )
 
-// testRelay runs a private DERP relay in this process, so its counters show
-// exactly what was relayed and nothing leaves the machine.
 func testRelay(t *testing.T) (*tailcfg.DERPRegion, func() int64) {
 	d := derpserver.New(key.NewNode(), func(string, ...any) {})
 	srv := httptest.NewUnstartedServer(derpserver.Handler(d))
@@ -65,7 +63,6 @@ func TestPayloadNeverUsesTheRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ca.Close()
-	// The stream only reaches the listener once something is sent on it.
 	c1, c2 := configs(t, loopback())
 	c1.Initiator = true
 	res := make(chan result, 1)

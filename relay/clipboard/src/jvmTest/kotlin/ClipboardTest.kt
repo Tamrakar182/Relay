@@ -66,7 +66,7 @@ class ClipboardTest {
         val image = Random(1).nextBytes(3_000_000)
         val clip = a.clipboard.add(ClipContent("hi", "<b>hi</b>", image, "image/webp"))
         a.clipboard.send(b.deviceId!!, clip)
-        a.clipboard.send(b.deviceId!!, clip) // a repeat changes nothing
+        a.clipboard.send(b.deviceId!!, clip)
         val got = b.clipboard.history.value.single()
         assertEquals(clip.id, got.id)
         assertEquals(a.deviceId, got.origin)
@@ -79,7 +79,6 @@ class ClipboardTest {
     @Test
     fun copiesMoveBothWaysWithoutEchoes() = test { a, b ->
         val ca = FakeClipboard()
-        // Converts what it's given, as real systems do.
         val cb = FakeClipboard { c -> c.image?.let { ClipContent(image = it + 1) } ?: ClipContent(c.text!! + "\u0000") }
         a.clipboard.sync(ca); b.clipboard.sync(cb)
         ca.set(ClipContent("one"))
@@ -107,12 +106,11 @@ class ClipboardTest {
             ca.set(ClipContent("a$i"))
             cb.set(ClipContent("b$i"))
             while (ca.now?.text != cb.now?.text) delay(5)
-            quiet() // and it stays that way
+            quiet()
             assertEquals(ca.now?.text, cb.now?.text)
         }
     }
 
-    /** One device's clip arrives just as something is copied on the other. */
     @Test
     fun aClipArrivingDuringACopySettles() = test { a, b ->
         val ca = FakeClipboard()
@@ -147,7 +145,6 @@ class ClipboardTest {
         assertTrue("open" !in a.clipboard.history.value.toString())
     }
 
-    /** The secret is read before the system says that it is one. */
     @Test
     fun aSecretCopiedRightAfterSomethingElseStaysHere() = test { a, b ->
         val ca = FakeClipboard(reportedWithin = 300.milliseconds)
@@ -163,7 +160,6 @@ class ClipboardTest {
 
     @Test
     fun aSecretCopiedByTheAppStaysHere() = test { a, b ->
-        // Systems may not keep the marker.
         val ca = FakeClipboard { ClipContent(it.text) }
         a.clipboard.sync(ca)
         a.clipboard.copySecret(ca, "invitation")
@@ -184,7 +180,7 @@ class ClipboardTest {
         quiet()
         assertTrue(b.clipboard.history.value.isEmpty())
         r.cancel()
-        a.clipboard.sync(ca).cancel() // can start again
+        a.clipboard.sync(ca).cancel()
     }
 
     @Test

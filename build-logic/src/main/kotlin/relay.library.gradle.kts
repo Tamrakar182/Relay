@@ -1,6 +1,5 @@
 import org.gradle.api.artifacts.VersionCatalogsExtension
 
-// Common setup for SDK modules: JVM and Android targets, explicit API, tests.
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -20,7 +19,6 @@ kotlin {
         minSdk = version("android-minSdk")
     }
     sourceSets {
-        // JVM and Android share code that uses the Java standard library.
         val jvmSharedMain = create("jvmSharedMain") { dependsOn(commonMain.get()) }
         jvmMain { dependsOn(jvmSharedMain) }
         androidMain { dependsOn(jvmSharedMain) }
@@ -39,8 +37,6 @@ tasks.named<Test>("jvmTest") {
     }
 }
 
-// These variables turn on tests that use a real device, network or window.
-// Gradle must not answer them with an earlier result.
 tasks.withType<Test>().configureEach {
     val switches = providers.environmentVariablesPrefixedBy("RELAY_")
     inputs.property("switches", switches)

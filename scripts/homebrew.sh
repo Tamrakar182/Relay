@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Writes the Homebrew files for a published release into build/homebrew, laid
-# out like the tap. It takes the checksums from GitHub and publishes nothing.
-#   scripts/homebrew.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(scripts/version.sh)
 sums=$(gh release view "v$version" --repo Tamrakar182/Relay --json assets --jq '.assets[] | .name + " " + (.digest | ltrimstr("sha256:"))')
-fill() { # <template> <release file> <folder>
+fill() {
   local sum
   sum=$(awk -v f="$2" '$1 == f { print $2 }' <<< "$sums")
   [[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "Release v$version has no $2." >&2; exit 1; }

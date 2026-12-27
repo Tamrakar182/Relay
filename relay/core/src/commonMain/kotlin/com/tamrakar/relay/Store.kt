@@ -1,9 +1,6 @@
 package com.tamrakar.relay
 
-/**
- * Persistent storage for one Relay instance. It holds the device's private key,
- * so implementations must keep other apps and users out.
- */
+/** Holds the device's private key, so it must be inaccessible to other apps and users. */
 public interface RelayStore {
     public suspend fun get(key: String): ByteArray?
 

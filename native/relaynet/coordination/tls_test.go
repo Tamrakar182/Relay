@@ -24,7 +24,6 @@ func TestTLSChannel(t *testing.T) {
 	if _, err := Dial(t.Context(), friend, at, stranger.ID()); fail.CodeOf(err) != fail.AuthenticationFailed {
 		t.Errorf("connected to the wrong server: %v", err)
 	}
-	// TLS 1.3: the stranger learns of the refusal on first read.
 	if ch, err := Dial(t.Context(), stranger, at, server.ID()); err == nil {
 		if _, err := ch.Recv(t.Context()); err == nil {
 			t.Error("stranger was accepted")

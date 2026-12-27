@@ -141,7 +141,6 @@ class TransferTest {
         net.dropLinks()
         file("doc.bin", 10_000_000, seed = 2).setLastModified(1_000_000)
         assertEquals(RelayError.SourceChanged, failure(t))
-        // Same ID, new content.
         a.transfers.send(b.deviceId!!, f.asSources(), t.id).await()
         assertContentEquals(f.readBytes(), File(inbox, "doc.bin").readBytes())
     }

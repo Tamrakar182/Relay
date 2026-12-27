@@ -8,17 +8,14 @@ import (
 )
 
 func bindSocket(fd uintptr, i Interface, v6 bool) error {
-	const unicastIF = 31 // IP_UNICAST_IF and IPV6_UNICAST_IF
+	const unicastIF = 31
 	if v6 {
 		return windows.SetsockoptInt(windows.Handle(fd), windows.IPPROTO_IPV6, unicastIF, i.Index)
 	}
-	// The IPv4 option takes the index in network byte order.
 	ix := int(int32(bits.ReverseBytes32(uint32(i.Index))))
 	return windows.SetsockoptInt(windows.Handle(fd), windows.IPPROTO_IP, unicastIF, ix)
 }
 
-// Windows interface names are user-editable, so ask for the adapter type and
-// require a hardware connector.
 func windowsPhysical(name string) bool {
 	const flags = windows.GAA_FLAG_SKIP_ANYCAST | windows.GAA_FLAG_SKIP_MULTICAST | windows.GAA_FLAG_SKIP_DNS_SERVER
 	size := uint32(32 << 10)

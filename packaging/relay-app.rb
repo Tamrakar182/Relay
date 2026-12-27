@@ -1,4 +1,3 @@
-# The Homebrew cask. scripts/homebrew.sh fills in the version and the checksum.
 cask "relay-app" do
   version "@VERSION@"
   sha256 "@SHA256@"

@@ -11,7 +11,6 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Received files on a real Android media store. Cleans up after itself. */
 class SharedStorageTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val resolver = context.contentResolver
@@ -46,7 +45,6 @@ class SharedStorageTest {
     fun keepsNamesAndNeverReplaces() = runBlocking {
         val saved = mutableListOf<String>()
         try {
-            // Both open at once, so neither name is taken yet.
             val a = storage.open("a$run", "n $run.unknown", 1)
             val b = storage.open("b$run", "n $run.unknown", 1)
             for ((f, text) in listOf(a to "a", b to "b")) f.use { it.write(0, text.toByteArray(), 0, 1); saved += it.commit() }

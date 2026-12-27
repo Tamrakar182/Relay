@@ -10,17 +10,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Sends the clipboard from the notification or Quick Settings. Android lets an app read it only
- * while one of its windows has focus, so this opens an invisible one.
- */
 class SendClipboardActivity : Activity() {
     private val scope = MainScope()
     private var started = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        // Nothing to touch here, so what's behind stays usable.
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
     }
 

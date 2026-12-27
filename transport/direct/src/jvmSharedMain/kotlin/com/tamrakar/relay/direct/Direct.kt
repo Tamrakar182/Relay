@@ -51,7 +51,6 @@ import java.nio.ByteBuffer
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** Which ways of finding devices to use. Data always goes over a direct path. */
 @RelayDsl
 public class DirectBuilder internal constructor() {
     internal var lan = false
@@ -59,20 +58,14 @@ public class DirectBuilder internal constructor() {
     internal var tailcat = false
     internal var stun: List<String>? = null
 
-    /**
-     * Finds devices on the same network, and at known addresses, including those
-     * of an existing Tailscale or Headscale network. With [discovery], this
-     * device's ID is announced to the local network over mDNS.
-     */
+    /** Finds devices on the local network or at known addresses. [discovery] announces this device over mDNS. */
     public fun lan(discovery: Boolean = true) {
         lan = true
         advertise = discovery
     }
 
     /**
-     * Finds devices anywhere, without an account. Connection setup, but no data,
-     * goes through Tailscale's public Tailcat relays, which are rate-limited and
-     * come with no uptime promise.
+     * Finds devices anywhere without an account. Only connection setup uses Tailscale's public, rate-limited relays.
      */
     public fun tailcat() {
         tailcat = true
@@ -84,7 +77,6 @@ public class DirectBuilder internal constructor() {
     }
 }
 
-/** Connects devices with ICE and QUIC over direct UDP. On Android, pass the context through `direct(context)`. */
 internal class DirectTransport(private val options: DirectBuilder, private val platform: PlatformNetwork) : RelayTransport {
     init {
         require(options.lan || options.tailcat) { "enable lan() or tailcat()" }
@@ -103,12 +95,9 @@ internal class DirectTransport(private val options: DirectBuilder, private val p
     }
 }
 
-/** What differs between Android and desktop. */
 internal interface PlatformNetwork {
-    /** Starts reporting networks to the native engine, if it can't find them itself. */
     fun acquire(): AutoCloseable?
 
-    /** Announces this device and reports others through [found]. */
     fun discover(id: String, port: Int, found: (id: String, address: String) -> Unit): AutoCloseable
 }
 
@@ -123,7 +112,7 @@ private class Active(
     private var tcp: TcpSignalingListener? = null
     private val tailcat = MutableStateFlow<TailcatSignalingListener?>(null)
     private val tailcatStart = Mutex()
-    private val discovered = MutableStateFlow<Map<String, List<String>>>(emptyMap()) // newest first
+    private val discovered = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     private val answering = Semaphore(8)
     override val nearby = discovered.map { m -> m.keys.mapTo(mutableSetOf(), ::DeviceId) }
 
@@ -136,7 +125,7 @@ private class Active(
                     try {
                         l.allow(ids.map { it.value }, anyone = open)
                     } catch (e: NativeException) {
-                        if (e.error != NativeError.Closed) throw e // else stopping
+                        if (e.error != NativeError.Closed) throw e
                     }
                 }
             }
@@ -154,7 +143,6 @@ private class Active(
                 }
             }
         }
-        // Needs the Internet, so it must not hold up the LAN.
         if (options.tailcat) host.scope.launch {
             var wait = 1.seconds
             while (tailcat() == null) {
@@ -185,7 +173,7 @@ private class Active(
                 val channel = try {
                     l.accept()
                 } catch (e: NativeException) {
-                    return@launch // closed
+                    return@launch
                 }
                 launch { channel.use { answer(it) } }
             }
@@ -196,11 +184,9 @@ private class Active(
         try {
             val session = channel.connect(identity, peer = null, initiator = false, stunServers = options.stun)
             val peer = DeviceId(session.peer)
-            // Removed devices still know this one's Tailcat address.
             if (peer in host.trusted.value || host.pairing.value) host.onIncoming(NativeLink(peer, session, channel.method, host.scope))
             else session.close()
         } catch (_: NativeException) {
-            // The caller gets the reason on its side.
         }
     }
 
@@ -232,7 +218,6 @@ private class Active(
         throw last ?: RelayException(RelayError.CoordinationUnavailable)
     }
 
-    /** Tries all addresses at once and keeps the first that proves to be [peer]. */
     private suspend fun firstAnswer(addresses: Collection<String>, peer: DeviceId): SignalingChannel? {
         if (addresses.isEmpty()) return null
         val results = Channel<SignalingChannel?>(addresses.size, onUndeliveredElement = { it?.close() })
@@ -258,8 +243,6 @@ private class Active(
         }
     }
 
-    // A failure here means no direct path, and another way of coordinating
-    // wouldn't change that.
     private suspend fun negotiate(channel: SignalingChannel, peer: DeviceId): Link = channel.use {
         try {
             NativeLink(peer, it.connect(identity, peer.value, initiator = true, stunServers = options.stun), it.method, host.scope)
@@ -279,7 +262,6 @@ private class Active(
     }
 }
 
-/** Addresses others might reach this device at, including Tailscale's. */
 private fun localAddresses(): List<String> = runCatching {
     NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }
         .flatMap { it.inetAddresses.asSequence() }
@@ -307,7 +289,6 @@ private class NativeLink(
                     }
                 }
             } catch (_: NativeException) {
-                // Closed here.
             } finally {
                 status.value = LinkStatus.Down
                 session.close()
@@ -341,7 +322,6 @@ private class NativeLink(
     }
 }
 
-/** Bridges byte arrays to the direct buffers that native code needs. */
 private class DirectStream(private val s: NativeStream) : RelayStream {
     private val input = lazy(LazyThreadSafetyMode.NONE) { ByteBuffer.allocateDirect(BUFFER).apply { limit(0) } }
     private val output = lazy(LazyThreadSafetyMode.NONE) { ByteBuffer.allocateDirect(BUFFER) }
@@ -384,10 +364,6 @@ private class DirectStream(private val s: NativeStream) : RelayStream {
 
 internal const val SERVICE_TYPE = "_relay._tcp"
 
-/**
- * Has the port, which changes with every start. Systems report a name only once,
- * so a device that restarts under the same one could keep its old address.
- */
 internal fun serviceName(id: String, port: Int) = "relay-${id.take(12)}-$port"
 
 private suspend inline fun <T> mapping(block: () -> T): T = try {

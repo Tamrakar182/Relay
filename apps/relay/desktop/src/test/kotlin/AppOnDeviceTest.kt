@@ -32,14 +32,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/**
- * Uses the Android app through its own screens, with this computer as the other
- * device. Set RELAY_APP_DEVICE to an adb serial with the app installed. The app
- * must not have other devices paired.
- *
- * For an emulator started with `-camera-back imagefile:<png>`, set
- * RELAY_APP_CAMERA to that file and the app scans the invitation from it.
- */
 class AppOnDeviceTest : PhoneTest() {
     private val camera = System.getenv("RELAY_APP_CAMERA")?.ifEmpty { null }
 
@@ -50,9 +42,8 @@ class AppOnDeviceTest : PhoneTest() {
 
     private fun picture(code: String, to: File) {
         val q = qr(code)
-        // Held upright, the emulator shows only the left 720 pixels.
         val image = BufferedImage(1280, 960, BufferedImage.TYPE_INT_RGB)
-        val s = 300 / q.size // fits when zoomed in too
+        val s = 300 / q.size
         image.createGraphics().apply {
             color = Color.WHITE
             fillRect(0, 0, 1280, 960)
@@ -71,11 +62,9 @@ class AppOnDeviceTest : PhoneTest() {
             store = InMemoryStore()
             defaultPermissions = setOf(Transfers.SEND, Clipboard.SEND)
             direct { lan(discovery = false) }
-            // Says yes only once the phone shows the same digits, as a person would.
             approvePairing = { waitFor(it.verificationCode.chunked(3).joinToString(" ")); true }
         }
         val shelved = File.createTempFile("relay shelf ", ".bin").apply { writeBytes(Random(6).nextBytes(3_000_000)) }
-        // Answers as the app's own shelf does.
         relay.registerService(Shelf.SERVICE, permission = Transfers.SEND) {
             request<Unit, List<ShelfItem>>("list") { listOf(ShelfItem("one", shelved.name, shelved.length())) }
             request<JsonObject, Boolean>("get") { want -> relay.transfers.send(from, shelved.asSources(), want.getValue("transfer").jsonPrimitive.content); true }
@@ -92,12 +81,9 @@ class AppOnDeviceTest : PhoneTest() {
                     adb("shell", "pm grant com.tamrakar.relay.app android.permission.CAMERA")
                     adb("shell", "am start -W -n com.tamrakar.relay.app/.MainActivity")
                 } else {
-                    // As the camera app does after scanning.
                     adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' com.tamrakar.relay.app")
                 }
                 tap("Pair")
-                // A tap can come before the window takes input, and an emulator can
-                // show the last run's picture for a moment.
                 val again = launch {
                     while (true) {
                         delay(4.seconds)
@@ -115,7 +101,7 @@ class AppOnDeviceTest : PhoneTest() {
                 waitFor("hello from a computer")
 
                 val t = relay.transfers.send(phone.id, file.asSources())
-                t.await() // without a question
+                t.await()
                 assertReceived(file)
                 tap("Transfers")
                 waitFor(file.name)
@@ -125,7 +111,6 @@ class AppOnDeviceTest : PhoneTest() {
                 tap("Get")
                 relay.transfers.all.first { l -> l.any { it.files.first().path == shelved.name } }.first { it.files.first().path == shelved.name }.await()
                 assertReceived(shelved)
-                // Shared from another app.
                 adb("shell", "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT shared-to-shelf -p com.tamrakar.relay.app")
                 tap("The shelf")
                 var there = emptyList<ShelfItem>()
@@ -133,19 +118,17 @@ class AppOnDeviceTest : PhoneTest() {
                 assertEquals("shared-to-shelf", there.single().text)
                 println("shelf: both ways")
 
-                // Quick Settings, with another app in front.
                 tap("Clipboard")
                 tap("Copy")
                 delay(1.seconds)
                 adb("shell", "input keyevent HOME")
                 delay(1.seconds)
                 val tile = "com.tamrakar.relay.app/.ClipboardTile"
-                adb("shell", "cmd statusbar add-tile $tile; cmd statusbar expand-settings; sleep 2; cmd statusbar click-tile $tile") // taps are ignored while it's closed
+                adb("shell", "cmd statusbar add-tile $tile; cmd statusbar expand-settings; sleep 2; cmd statusbar click-tile $tile")
                 relay.clipboard.history.first { l -> l.any { it.origin == phone.id && it.content.text == "hello from a computer" } }
                 println("tile: sent")
                 adb("shell", "cmd statusbar remove-tile $tile; cmd statusbar collapse")
 
-                // Closed, then with the phone asleep: the notification keeps it reachable.
                 delay(1.seconds)
                 val away = File(file.parentFile, "away ${file.name}").apply { writeBytes(Random(4).nextBytes(5_000_000)) }
                 val asleep = File(file.parentFile, "asleep ${file.name}").apply { writeBytes(Random(5).nextBytes(5_000_000)) }

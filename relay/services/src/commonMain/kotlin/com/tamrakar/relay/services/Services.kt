@@ -21,10 +21,9 @@ import com.tamrakar.relay.streaming.stream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** What a device needs to use the service [namespace], unless it names another permission. */
+/** The default permission for the service [namespace]. */
 public fun servicePermission(namespace: String): Permission = Permission("service:$namespace")
 
-/** Collects a service's handlers. Names are relative to the service, so two services can't clash. */
 @RelayDsl
 public class ServiceBuilder @PublishedApi internal constructor(
     @PublishedApi internal val relay: Relay,
@@ -39,12 +38,10 @@ public class ServiceBuilder @PublishedApi internal constructor(
         registrations += relay.messaging.on(prefix + name, permission, handler)
     }
 
-    /** Answers calls. */
     public inline fun <reified Req, reified Res> request(name: String, noinline handler: suspend Call.(Req) -> Res) {
         registrations += relay.handle(prefix + name, permission, handler)
     }
 
-    /** Accepts streams. */
     public inline fun <reified In, reified Out> stream(
         name: String,
         options: StreamOptions = StreamOptions(),
@@ -54,11 +51,7 @@ public class ServiceBuilder @PublishedApi internal constructor(
     }
 }
 
-/**
- * Offers a service to paired devices that hold [permission], and tells them
- * about it. To support several versions at once, register each. Cancelling the
- * result withdraws the service and ends its streams.
- */
+/** Offers a service to paired devices. Register each supported version. Cancelling withdraws it. */
 public fun Relay.registerService(
     namespace: String,
     version: Int = 1,
@@ -70,7 +63,6 @@ public fun Relay.registerService(
     val builder = ServiceBuilder(this, prefix(namespace, version), permission)
     fun cancel() = builder.registrations.asReversed().forEach { it.cancel() }
     try {
-        // Fails if this version is already registered.
         val claim = serve(marker(namespace, version), permission) {}
         builder.registrations += claim
         builder.block()
@@ -81,7 +73,6 @@ public fun Relay.registerService(
     return Registration(::cancel)
 }
 
-/** A service on another device, at a version both sides know. */
 public class RemoteService @PublishedApi internal constructor(
     public val relay: Relay,
     public val device: DeviceId,
@@ -110,19 +101,14 @@ public class RemoteService @PublishedApi internal constructor(
     ): T = relay.stream(device, prefix + name, options, block)
 }
 
-/** Versions of [namespace] that [device] offers. Empty while it has never been connected. */
+/** Versions of [namespace] that [device] offers. Empty if never connected. */
 public fun Relay.serviceVersions(device: DeviceId, namespace: String): Set<Int> {
     val start = marker(namespace, null)
     return devices.value.firstOrNull { it.id == device }?.services.orEmpty()
         .mapNotNullTo(mutableSetOf()) { if (it.startsWith(start)) it.removePrefix(start).toIntOrNull() else null }
 }
 
-/**
- * Connects if needed, and returns [namespace] on [device] at the highest of
- * [versions] that it offers. Fails with [RelayError.ServiceUnavailable] if it
- * doesn't offer the service, and [RelayError.ProtocolIncompatible] if it offers
- * only other versions.
- */
+/** Connects if needed and returns the highest of [versions] that [device] offers. */
 public suspend fun Relay.service(device: DeviceId, namespace: String, versions: Set<Int> = setOf(1)): RemoteService {
     connect(device)
     val offered = serviceVersions(device, namespace)

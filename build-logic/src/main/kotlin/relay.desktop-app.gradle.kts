@@ -6,8 +6,6 @@ plugins {
 
 kotlin { jvmToolchain(21) }
 
-// These variables turn on tests that use a real device, network or window.
-// Gradle must not answer them with an earlier result.
 tasks.withType<Test>().configureEach {
     val switches = providers.environmentVariablesPrefixedBy("RELAY_")
     inputs.property("switches", switches)

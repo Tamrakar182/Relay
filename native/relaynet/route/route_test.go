@@ -100,17 +100,13 @@ func TestOnlyBoundSockets(t *testing.T) {
 	}
 }
 
-// A socket bound to one interface must not follow the routing table out of
-// another: that's what keeps payload off a VPN's default route. Loopback can't
-// be the target here, because macOS lets every socket reach it.
 func TestBindingRestrictsRouting(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("checked on macOS only")
 	}
 	_, ip := physical(t)
 	lan := &net.UDPAddr{IP: ip.AsSlice(), Port: 9}
-	lan.IP[3] ^= 0xfe // some other host on the same network; needn't exist
-	// Returns the source address the system chose, which shows the way out.
+	lan.IP[3] ^= 0xfe
 	send := func(i *net.Interface) (netip.Addr, error) {
 		var bindErr error
 		d := net.Dialer{Control: func(_, _ string, c syscall.RawConn) error {
@@ -143,7 +139,6 @@ func TestBindingRestrictsRouting(t *testing.T) {
 		if errors.Is(err, syscall.ENETUNREACH) {
 			continue
 		}
-		// A VPN with a default route of its own can send, but only as itself.
 		own := false
 		addrs, _ := i.Addrs()
 		for _, a := range addrs {
@@ -194,7 +189,6 @@ func TestAndroidNames(t *testing.T) {
 			t.Errorf("%q: want %v", name, want)
 		}
 	}
-	// Desktop systems keep the strict allowlist.
 	if isPhysicalName("linux", "radio0") || isPhysicalName("darwin", "utun3") {
 		t.Error("unknown desktop interface accepted")
 	}
@@ -209,8 +203,6 @@ func TestOnLink(t *testing.T) {
 	}
 }
 
-// As under a VPN that apps may not bypass: binding fails, so each destination's
-// route decides.
 func TestFollowsRoutesOnlyToItsOwnInterface(t *testing.T) {
 	defer func(a func(error) bool, b func(netip.AddrPort) (netip.Addr, error)) {
 		mayFollowRoutes, routeSource = a, b
@@ -258,7 +250,6 @@ func TestFollowsRoutesOnlyToItsOwnInterface(t *testing.T) {
 	if !n.Rerouted() {
 		t.Error("refusals weren't counted")
 	}
-	// The VPN takes over while connected.
 	vpn.Store(true)
 	time.Sleep(checkEvery + 50*time.Millisecond)
 	if _, err := c.WriteTo([]byte("x"), here); fail.CodeOf(err) != fail.DisallowedPath {

@@ -7,7 +7,6 @@ import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Hands macOS's own event to the handler. Pressing real keys would need a permission. */
 class HotKeyTest {
     @Test
     fun theShortcutIsHeardUntilItIsClosed() {
@@ -19,7 +18,7 @@ class HotKeyTest {
         key.close()
         press()
         assertEquals(1, presses)
-        HotKey.register { presses++ }!!.use { press() } // can be turned on again
+        HotKey.register { presses++ }!!.use { press() }
         assertEquals(2, presses)
     }
 

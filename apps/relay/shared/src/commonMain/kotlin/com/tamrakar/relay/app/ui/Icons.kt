@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 
-/** Line icons on a 24-unit grid. */
 enum class Icon(private val path: String) {
     Devices("M4 5h12a1 1 0 0 1 1 1v3M3 16h9M4 16V6M15 11h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1"),
     Transfers("M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"),
@@ -52,7 +51,6 @@ enum class Icon(private val path: String) {
 @Composable
 internal fun Glyph(icon: Icon, label: String? = null, modifier: Modifier = Modifier) = Icon(icon.vector, label, modifier)
 
-/** An icon whose outline blooms when [active]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Badge(icon: Icon, active: Boolean, size: Dp = 64.dp) {

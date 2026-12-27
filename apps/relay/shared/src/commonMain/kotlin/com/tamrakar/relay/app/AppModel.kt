@@ -60,70 +60,54 @@ enum class Theme { System, Light, Dark, Black }
 @Serializable
 data class Settings(
     val theme: Theme = Theme.System,
-    /** The system's own colors, where it has them. */
     val systemColors: Boolean = true,
-    /** The color that others are made from, in degrees. Null for Relay's own. */
     val hue: Int? = null,
     val vivid: Boolean = true,
     val roundLetters: Boolean = true,
     val syncClipboard: Boolean = false,
-    /** Accept files from paired devices without asking. */
     val acceptFiles: Boolean = true,
-    /** Keep going when the window is closed. */
     val background: Boolean = true,
-    /** Start with the computer or phone, without a window. */
     val autostart: Boolean = false,
-    /** Listen for the global shortcut that sends the clipboard. */
     val shortcut: Boolean = false,
 )
 
 enum class Outcome { Done, Failed, Cancelled }
 
-/** A finished transfer, remembered after a restart. */
 @Serializable
 data class Past(
     val id: String,
     val device: String,
     val outgoing: Boolean,
-    /** The first file, and how many there were. */
     val name: String,
     val count: Int,
     val bytes: Long,
     val outcome: Outcome,
     val atMillis: Long,
-    /** Where a single received file is. */
     val location: String? = null,
 )
 
-/** What the app needs from the system it runs on. */
 interface AppPlatform {
     val clipboard: SystemClipboard
 
-    /** Null if copying on this system can be noticed at any time. */
     val clipboardLimit: String?
     val destination: FileDestination
     val shelf: ShelfStorage
     fun configure(builder: RelayConfig.Builder)
 
-    /** Opens a received file, given where [FileDestination] put it. */
     fun open(location: String)
 }
 
-/** Files that arrived. [location] is where the first one is. */
 class Received(val from: String, val count: Int, val name: String, val location: String) {
     val what: String get() = if (count == 1) name else "$count files"
 }
 
-/** Something a person has to answer before a device can go on. */
 sealed interface Ask {
     class Pair(val request: PairingRequest) : Ask
     class Files(val offer: Offer, val from: String) : Ask
 }
 
-/** A device this one is waiting to be let in by. Both show the same [code]. [problem] says why it failed. */
 class Joining(val name: String?, val code: String?, val problem: String? = null)
 
-/** The app's state and actions. Uses only Relay's public API. */
 class AppModel(private val platform: AppPlatform) {
     class Question(val ask: Ask) {
         internal val answer = CompletableDeferred<Boolean>()
@@ -160,22 +144,16 @@ class AppModel(private val platform: AppPlatform) {
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    /** The open invitation, or null before it's made and once it's used or expired. */
     val invitation: StateFlow<Invitation?> = _invitation.asStateFlow()
 
-    /** Set while this device is trying to pair with another. */
     val joining: StateFlow<Joining?> = _joining.asStateFlow()
 
-    /** Devices on this network with their pairing screen open, while [seekNearby] runs. */
     val nearby: StateFlow<List<NearbyDevice>> = _nearby.asStateFlow()
 
-    /** Finished transfers, newest first, including those still in [transfers]. */
     val history: StateFlow<List<Past>> = _history.asStateFlow()
 
-    /** Files as they finish arriving. */
     val received: SharedFlow<Received> = _received.asSharedFlow()
 
-    /** Short messages to show once. */
     val messages: Flow<String> = notes.receiveAsFlow()
 
     fun start() {
@@ -189,7 +167,6 @@ class AppModel(private val platform: AppPlatform) {
             relay.clipboard.loadPinned()
             shelf.start()
             relay.start()
-            // Devices paired before there was a shelf.
             if (relay.store.get(KEY_SHELF_OFFERED) == null) {
                 for (d in relay.devices.value) relay.setPermissions(d.id, d.permissions + Shelf.SEE)
                 relay.store.put(KEY_SHELF_OFFERED, byteArrayOf(1))
@@ -228,9 +205,7 @@ class AppModel(private val platform: AppPlatform) {
         relay.store.put(KEY_HISTORY, json.encodeToString(_history.value).encodeToByteArray())
     }
 
-    /** Says so once a device that was just approved is there. */
     private fun greet(id: DeviceId) = run {
-        // The other person may still be comparing digits.
         withTimeoutOrNull(2.minutes) { devices.first { l -> l.any { it.id == id } } } ?: return@run
         say("Paired with ${nameOf(id)}")
     }
@@ -251,8 +226,6 @@ class AppModel(private val platform: AppPlatform) {
         q.answer.complete(yes)
     }
 
-    // Pairing
-
     fun invite() = run {
         stopInviting()
         val invitation = relay.pairing.createInvite()
@@ -264,7 +237,6 @@ class AppModel(private val platform: AppPlatform) {
         }
     }
 
-    /** Withdraws an invitation that nobody used. */
     fun stopInviting() {
         _invitation.value?.let(relay.pairing::revoke)
         _invitation.value = null
@@ -277,7 +249,7 @@ class AppModel(private val platform: AppPlatform) {
     }
 
     fun accept(code: String) {
-        if (join?.isActive == true) return // a camera sees the same code many times
+        if (join?.isActive == true) return
         _joining.value = Joining(null, null)
         join = run {
             try {
@@ -285,12 +257,11 @@ class AppModel(private val platform: AppPlatform) {
                 _joining.value = null
                 say("Paired with ${r.name}")
             } catch (e: RelayException) {
-                _joining.value = Joining(null, null, explain(e.error)) // stays until it's been read
+                _joining.value = Joining(null, null, explain(e.error))
             }
         }
     }
 
-    /** Shows this device to others nearby and finds them. Stops by itself in case the screen is left open. */
     suspend fun seekNearby() {
         ready.first { it }
         try {
@@ -319,7 +290,6 @@ class AppModel(private val platform: AppPlatform) {
         }
     }
 
-    /** Leaves pairing, refusing whoever is waiting to be let in. */
     fun stopPairing() {
         stopJoining()
         for (q in _questions.value) if (q.ask is Ask.Pair) answer(q, false)
@@ -330,18 +300,12 @@ class AppModel(private val platform: AppPlatform) {
         _joining.value = null
     }
 
-    // Devices
-
     fun connect(d: Device) = run { relay.connect(d.id) }
     fun disconnect(d: Device) = relay.disconnect(d.id)
     fun remove(d: Device) = run { relay.remove(d.id); say("Removed ${d.name}") }
     fun rename(d: Device, name: String) = run { relay.rename(d.id, name.ifBlank { null }) }
     fun allow(d: Device, p: Permission, on: Boolean) = run { relay.setPermissions(d.id, if (on) d.permissions + p else d.permissions - p) }
 
-    /**
-     * What Relay knows about a connection, for a bug report. Holds no names,
-     * addresses or contents.
-     */
     fun copyReport(d: Device) = run {
         val events = relay.diagnostics.events.replayCache.filter { it.peer == d.id.short || it.peer == null }.takeLast(200)
         val now = listOf(
@@ -351,8 +315,6 @@ class AppModel(private val platform: AppPlatform) {
         platform.clipboard.write(ClipContent(now.joinToString("\n") + "\n" + events.joinToString("\n") { json.encodeToString(it) }))
         say("Copied the report")
     }
-
-    // Files
 
     fun send(to: DeviceId, files: suspend () -> List<FileSource>) = run {
         val list = files()
@@ -370,8 +332,6 @@ class AppModel(private val platform: AppPlatform) {
 
     fun open(location: String) = run { platform.open(location) }
 
-    // Shelf
-
     fun shelveFiles(files: suspend () -> List<FileSource>) = run {
         val list = files()
         if (list.size > Shelf.MAX_FILES) return@run say("The shelf takes ${Shelf.MAX_FILES} files at a time.")
@@ -386,24 +346,17 @@ class AppModel(private val platform: AppPlatform) {
     fun send(to: DeviceId, item: ShelfItem) = if (item.text != null) sendText(to, item.text) else send(to) { shelf.sources(item) }
     fun copy(item: ShelfItem) = run { platform.clipboard.write(ClipContent(item.text ?: return@run)); say("Copied") }
 
-    // Clipboard
-
     fun sendText(to: DeviceId, text: String) = run {
         relay.clipboard.send(to, relay.clipboard.add(ClipContent(text)))
         say("Sent to ${nameOf(to)}")
     }
 
-    /** Sends what's on the clipboard, because the person asked to. */
     fun sendClipboard(to: DeviceId) = run {
         val c = platform.clipboard.read() ?: return@run say("The clipboard is empty")
         relay.clipboard.send(to, relay.clipboard.add(c))
         say("Sent to ${nameOf(to)}")
     }
 
-    /**
-     * Sends what's on the clipboard to every connected device, giving one up to
-     * [wait] to connect. Returns what to tell the person.
-     */
     suspend fun shareClipboard(wait: Duration = Duration.ZERO): String {
         ready.first { it }
         val content = platform.clipboard.read() ?: return "The clipboard is empty"
@@ -445,7 +398,6 @@ class AppModel(private val platform: AppPlatform) {
         notes.trySend(text)
     }
 
-    /** Runs an action, telling the person if it fails. */
     private fun run(block: suspend () -> Unit): Job =
         scope.launch {
             try {
@@ -466,13 +418,11 @@ class AppModel(private val platform: AppPlatform) {
         private const val MAX_HISTORY = 200
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** Settings from the last run, for what must be known before the app starts. */
         suspend fun savedSettings(store: RelayStore): Settings =
             store.get(KEY_SETTINGS)?.let { b -> runCatching { json.decodeFromString<Settings>(b.decodeToString()) }.getOrNull() } ?: Settings()
     }
 }
 
-/** What a person can do about a failure. */
 fun explain(e: RelayError): String = when (e) {
     RelayError.DirectPathUnavailable, RelayError.IceNegotiationFailed ->
         "Relay couldn't establish a direct connection. Your files remain on this device. Try the same Wi-Fi network."

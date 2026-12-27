@@ -29,7 +29,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 
-/** How a device is connected, and what happened lately. */
 @Composable
 internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: () -> Unit) {
     val d = model.devices.collectAsState().value.firstOrNull { it.id.value == id } ?: return LaunchedEffect(Unit) { close() }

@@ -1,5 +1,3 @@
-// Package tailcatlink provides account-free remote coordination over Tailcat.
-// It's separate because it accounts for most of the native library's size.
 package tailcatlink
 
 import (
@@ -15,37 +13,25 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/fail"
 )
 
-// port is the port signaling uses inside the Tailcat tunnel.
 const port = 7411
 
-// Config configures account-free remote coordination.
 type Config struct {
-	// Region overrides the public relay map, for self-hosted relays and tests.
-	Region *tailcfg.DERPRegion
-	// NodeKey and PSK restore a persistent listener; empty makes new ones.
+	Region  *tailcfg.DERPRegion
 	NodeKey string
 	PSK     string
-	// Allow decides which client node keys may connect. Nil allows anyone who
-	// has the address, which is only right for a short-lived invitation.
-	Allow func(nodeKey string) bool
+	Allow   func(nodeKey string) bool
 }
 
-// Listener accepts signaling channels at a Tailcat address.
-//
-// The address contains a secret: treat it as a credential and never log it.
 type Listener struct {
 	srv  *tailcat.Server
 	ln   net.Listener
 	once sync.Once
 }
 
-// discard drops Tailcat's own logs, which include addresses and keys.
 func discard(string, ...any) {}
 
-// Listen starts a listener.
 func Listen(ctx context.Context, cfg Config) (*Listener, error) {
 	s := &tailcat.Server{Logf: discard, Region: cfg.Region}
-	// Tailcat would generate missing keys too, but wouldn't tell us the result.
 	s.Key, s.PresharedKey = key.NewNode(), tailcat.NewPresharedKey()
 	if cfg.NodeKey != "" {
 		if err := s.Key.UnmarshalText([]byte(cfg.NodeKey)); err != nil {
@@ -68,18 +54,14 @@ func Listen(ctx context.Context, cfg Config) (*Listener, error) {
 	return &Listener{srv: s, ln: ln}, nil
 }
 
-// Address returns the secret address to put in an invitation.
 func (l *Listener) Address() string { return string(l.srv.TailcatAddr()) }
 
-// Saved is what a listener needs to keep its address. It's secret.
 type Saved struct {
-	NodeKey string `json:"key"`
-	PSK     string `json:"psk"`
-	// Region is the relay description embedded in the address.
-	Region *tailcfg.DERPRegion `json:"region"`
+	NodeKey string              `json:"key"`
+	PSK     string              `json:"psk"`
+	Region  *tailcfg.DERPRegion `json:"region"`
 }
 
-// Save returns the listener's persistent state.
 func (l *Listener) Save() (Saved, error) {
 	info, err := tailcat.ParseAddr(l.srv.TailcatAddr())
 	if err != nil || len(info.Region) != 1 {
@@ -96,7 +78,6 @@ func (l *Listener) Save() (Saved, error) {
 	return Saved{NodeKey: string(k), PSK: string(p), Region: info.Region[0]}, nil
 }
 
-// Accept returns the next peer's channel.
 func (l *Listener) Accept() (coordination.Channel, error) {
 	c, err := l.ln.Accept()
 	if err != nil {
@@ -121,8 +102,6 @@ func (t *channel) Close() error {
 	return t.cl.Close()
 }
 
-// Dial opens a signaling channel to a listener's address. nodeKey may
-// be empty for a one-off client identity.
 func Dial(ctx context.Context, address, nodeKey string) (coordination.Channel, error) {
 	cl := tailcat.NewClient(tailcat.Addr(address))
 	cl.Logf = discard
@@ -137,7 +116,6 @@ func Dial(ctx context.Context, address, nodeKey string) (coordination.Channel, e
 		if ctx.Err() != nil {
 			return nil, fail.Wrap(fail.CodeOf(ctx.Err()), "dialing over Tailcat", ctx.Err())
 		}
-		// The library's error may quote the address, so it isn't passed on.
 		return nil, fail.New(fail.CoordinationFailed, "couldn't reach the peer over Tailcat")
 	}
 	return &channel{Channel: coordination.OnConn(c, "tailcat"), cl: cl}, nil

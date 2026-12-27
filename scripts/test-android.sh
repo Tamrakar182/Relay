@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Installs a test APK and runs it on every connected device, in parallel.
-#   scripts/test-android.sh <apk> <test package>
-# If a test fails, the device's log is kept in build/device-logs.
 set -uo pipefail
 apk=$1 pkg=$2
 adb=${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb

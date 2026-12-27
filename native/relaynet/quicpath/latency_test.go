@@ -15,7 +15,6 @@ type timed struct {
 	at time.Time
 }
 
-// delayed is an in-memory lossless packet link with a fixed one-way delay.
 type delayed struct {
 	in, out chan timed
 	delay   time.Duration
@@ -37,7 +36,7 @@ func (d *delayed) Read(b []byte) (int, error) {
 func (d *delayed) Write(b []byte) (int, error) {
 	select {
 	case d.out <- timed{append([]byte(nil), b...), time.Now().Add(d.delay)}:
-	default: // queue overflow is loss
+	default:
 	}
 	return len(b), nil
 }

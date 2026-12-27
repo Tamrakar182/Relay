@@ -14,8 +14,6 @@ import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-// Native calls block, some for a connection's whole life, so they get their own
-// growing pool instead of taking threads from Dispatchers.IO.
 private val threads: ExecutorService = AtomicInteger().let { n ->
     Executors.newCachedThreadPool { r ->
         Thread(r, "relay-net-${n.incrementAndGet()}").apply { isDaemon = true }
@@ -28,11 +26,6 @@ private fun Long.checked(): Long = if (this < 0) throw failure(this) else this
 
 private fun ByteArray?.text(): String = this?.decodeToString() ?: throw NativeException(NativeError.InvalidArgument)
 
-/**
- * Runs a blocking native call off the caller's thread. [interrupt] must make
- * [block] return soon. [discard] cleans up a result that arrived after the
- * caller was cancelled.
- */
 private suspend fun blocking(interrupt: () -> Unit, discard: (Long) -> Unit = {}, block: () -> Long): Long =
     suspendCancellableCoroutine { cont: CancellableContinuation<Long> ->
         cont.invokeOnCancellation { interrupt() }
@@ -66,7 +59,6 @@ private suspend fun withContextHandle(timeout: Duration, returnsHandle: Boolean,
     }
 }
 
-/** A native object. [close] is idempotent, and using a closed one throws. */
 public abstract class NativeHandle internal constructor(raw: Long) : AutoCloseable {
     private val ref = AtomicLong(raw)
     internal val raw: Long
@@ -88,17 +80,11 @@ public class NativeIdentity(seed: ByteArray) : NativeHandle(Native.identityOpen(
     }
 }
 
-/** A link that carries connection signaling only. It has no way to send app data. */
 public class SignalingChannel internal constructor(raw: Long) : NativeHandle(raw) {
-    /** The device proven to be at the other end, or null if the method doesn't prove it. */
     public val authenticatedPeer: String? = Native.channelPeer(raw).text().ifEmpty { null }
     public val method: String = Native.channelMethod(raw).text()
 
-    /**
-     * Negotiates a direct session. Exactly one side must be the [initiator]. The
-     * other may pass a null [peer] to accept whoever is calling, and must then
-     * check [NativeSession.peer] before trusting it.
-     */
+    /** Exactly one side is the [initiator]. With a null [peer], check [NativeSession.peer] before trusting it. */
     public suspend fun connect(
         identity: NativeIdentity,
         peer: String?,
@@ -117,23 +103,20 @@ public sealed class SignalingListener(raw: Long) : NativeHandle(raw) {
         SignalingChannel(withContextHandle(timeout, returnsHandle = true) { Native.accept(it, raw) })
 }
 
-/** Authenticated coordination over TCP, for a LAN or an existing Tailscale network. */
 public class TcpSignalingListener(identity: NativeIdentity, address: String = ":0") :
     SignalingListener(Native.listen(identity.raw, address.encodeToByteArray()).checked()) {
     public val port: Int = Native.listenerPort(raw).checked().toInt()
 
-    /** Replaces the devices that may connect. Initially there are none. */
     public fun allow(deviceIds: Collection<String>, anyone: Boolean = false) {
         Native.listenerAllow(raw, (deviceIds + if (anyone) listOf("*") else emptyList()).toJson()).checked()
     }
 }
 
-/** Account-free remote coordination. */
 public class TailcatSignalingListener private constructor(raw: Long) : SignalingListener(raw) {
-    /** Contains a secret: share it in an invitation only, and never log it. */
+    /** Contains a secret. Share it only in an invitation and never log it. */
     public val address: String = Native.tailcatAddress(raw).text()
 
-    /** Secret state for [start] that keeps the address the same. */
+    /** Secret state that lets [start] keep the same address. */
     public fun save(): String = Native.tailcatSave(raw).text()
 
     public companion object {
@@ -142,15 +125,11 @@ public class TailcatSignalingListener private constructor(raw: Long) : Signaling
     }
 }
 
-/** An authenticated QUIC connection over a direct path. */
 public class NativeSession internal constructor(raw: Long) : NativeHandle(raw) {
-    /** The authenticated device at the other end. */
     public val peer: String = Native.sessionPeer(raw).text()
 
-    /** Diagnostics as JSON, without addresses. */
     public fun info(): String = Native.sessionInfo(raw).text()
 
-    /** State changes since the session was created. Collect it once. */
     public fun states(): Flow<NativeSessionState> = flow {
         while (true) {
             val code = withContextHandle(Duration.INFINITE, returnsHandle = false) { Native.sessionNextState(it, raw) }
@@ -160,7 +139,6 @@ public class NativeSession internal constructor(raw: Long) : NativeHandle(raw) {
         }
     }
 
-    /** The peer sees the stream once something is written to it. */
     public suspend fun openStream(unidirectional: Boolean = false, timeout: Duration = Duration.INFINITE): NativeStream =
         NativeStream(withContextHandle(timeout, returnsHandle = true) { Native.streamOpen(it, raw, unidirectional) })
 
@@ -168,13 +146,8 @@ public class NativeSession internal constructor(raw: Long) : NativeHandle(raw) {
         NativeStream(withContextHandle(timeout, returnsHandle = true) { Native.streamAccept(it, raw, unidirectional) })
 }
 
-/**
- * A reliable, ordered stream. Buffers must be direct; bytes go between them and
- * the network engine without a copy in between. Cancelling a read or write
- * aborts the stream.
- */
 public class NativeStream internal constructor(raw: Long) : NativeHandle(raw) {
-    /** Fills [buffer] from its position. Returns the byte count, or -1 at the end. */
+    /** Returns the byte count, or -1 at the end. */
     public suspend fun read(buffer: ByteBuffer): Int {
         require(buffer.isDirect && buffer.hasRemaining()) { "needs a direct buffer with space" }
         val h = raw
@@ -185,7 +158,6 @@ public class NativeStream internal constructor(raw: Long) : NativeHandle(raw) {
         return n
     }
 
-    /** Writes everything remaining in [buffer], waiting for flow control. */
     public suspend fun write(buffer: ByteBuffer) {
         require(buffer.isDirect) { "needs a direct buffer" }
         if (!buffer.hasRemaining()) return
@@ -201,7 +173,6 @@ public class NativeStream internal constructor(raw: Long) : NativeHandle(raw) {
 }
 
 public object RelayNet {
-    /** Native objects not yet closed, for leak checks. */
     public val liveHandles: Long get() = Native.liveHandles()
 
     public suspend fun dialTcp(identity: NativeIdentity, address: String, peer: String, timeout: Duration = 5.seconds): SignalingChannel =
@@ -215,7 +186,6 @@ public object RelayNet {
         SignalingChannel(withContextHandle(timeout, returnsHandle = true) { Native.tailcatDial(it, address.encodeToByteArray()) })
 }
 
-// Device IDs and URIs only, so quotes, backslashes and controls are errors.
 internal fun Collection<String>.toJson(): ByteArray = joinToString(",", "[", "]") { s ->
     require(s.none { it == '"' || it == '\\' || it < ' ' }) { "unsupported character" }
     "\"$s\""

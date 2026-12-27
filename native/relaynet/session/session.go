@@ -1,9 +1,3 @@
-// Package session turns a coordination channel into an authenticated, direct
-// QUIC connection.
-//
-// A session lasts as long as one ICE path. After a network change, callers
-// connect again over the same coordination channel, which gathers fresh
-// candidates and does a fresh handshake.
 package session
 
 import (
@@ -34,34 +28,24 @@ const (
 	Checking     State = "checking"
 	Establishing State = "establishing"
 	Connected    State = "connected"
-	// Paused means the path stopped answering: payload is withheld until ICE
-	// recovers, or the session fails.
-	Paused State = "paused"
-	Ended  State = "closed"
+	Paused       State = "paused"
+	Ended        State = "closed"
 )
 
 type Config struct {
-	Identity *identity.Identity
-	// Peer is the expected device. A responder may leave it empty to learn it
-	// from the offer: the session is then authenticated as that device, and
-	// the caller must check Session.Peer before trusting it.
-	Peer identity.DeviceID
-	// Initiator sends the ICE offer and acts as the QUIC client. Exactly one
-	// side must set it.
+	Identity  *identity.Identity
+	Peer      identity.DeviceID
 	Initiator bool
 	ICE       icepath.Config
-	// OnState is called for each change, one at a time, and must not block.
-	OnState func(State)
+	OnState   func(State)
 }
 
-// Timing records monotonic phase durations.
 type Timing struct {
 	Coordination time.Duration `json:"coordinationNs"`
 	ICE          time.Duration `json:"iceNs"`
 	QUIC         time.Duration `json:"quicNs"`
 }
 
-// Session is a connected peer.
 type Session struct {
 	*quicpath.Conn
 	agent  *icepath.Agent
@@ -81,11 +65,10 @@ type Session struct {
 
 func newSessionID() string {
 	var b [16]byte
-	_, _ = rand.Read(b[:]) // never fails
+	_, _ = rand.Read(b[:])
 	return hex.EncodeToString(b[:])
 }
 
-// Connect negotiates a session over ch. It doesn't close ch.
 func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Session, err error) {
 	if cfg.Identity == nil || cfg.Initiator && cfg.Peer == "" {
 		return nil, fail.New(fail.InvalidArgument, "identity and peer are required")
@@ -106,8 +89,6 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 		if err == nil {
 			return
 		}
-		// Prefer the reason the attempt was abandoned over the "cancelled"
-		// it caused.
 		if c, ok := errors.AsType[*fail.Error](context.Cause(ctx)); ok {
 			err = c
 		}
@@ -152,7 +133,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 			if remote, err = ch.Recv(ctx); err != nil {
 				return nil, err
 			}
-			if remote.Session != id { // left over from an earlier attempt
+			if remote.Session != id {
 				remote = coordination.Signal{}
 				continue
 			}
@@ -184,7 +165,6 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 	s.peer = cfg.Peer
 	s.timing.Coordination = time.Since(start)
 
-	// Trickle: candidates go out as they're found.
 	s.setState(Gathering)
 	iceStart := time.Now()
 	out := make(chan coordination.Signal, 64)
@@ -193,7 +173,6 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 		if c != nil {
 			m.Type, m.Candidate = coordination.Candidate, c.Marshal()
 		} else if agent.Denied() {
-			// Nothing can connect without a socket, so don't wait for a timeout.
 			cancel(fail.New(fail.DisallowedPath, "the system doesn't allow direct sockets"))
 			return
 		}
@@ -226,7 +205,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 			select {
 			case m := <-out:
 				if err := ch.Send(sigCtx, m); err != nil {
-					return // the receive side reports a dead channel
+					return
 				}
 			case <-sigCtx.Done():
 				return
@@ -242,8 +221,6 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 		for {
 			m, err := ch.Recv(sigCtx)
 			if err != nil {
-				// ICE may still succeed with what it has, so losing the
-				// channel now isn't fatal by itself.
 				return
 			}
 			if m.Session != id {
@@ -278,7 +255,6 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			// Out of time with checks still running means no path was found.
 			if errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
 				return nil, noPath(agent, "no direct path found in time")
 			}
@@ -322,9 +298,6 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 
 const confirmByte = 1
 
-// confirm makes both sides agree the handshake finished. In TLS 1.3 a client
-// is done before the server has checked the client's certificate, so without
-// this a rejected client would briefly believe it's connected.
 func (s *Session) confirm(ctx context.Context, initiator bool) error {
 	wrap := func(err error) error {
 		if ctx.Err() != nil {
@@ -411,13 +384,12 @@ func (s *Session) iceState(st ice.ConnectionState) {
 	}
 }
 
-// pairChanged withholds payload until the newly selected path is verified.
 func (s *Session) pairChanged(local, remote ice.Candidate) {
 	s.mu.Lock()
 	gate := s.gate
 	s.mu.Unlock()
 	if gate == nil {
-		return // Connect verifies the first pair
+		return
 	}
 	gate.SetOpen(false)
 	path, err := s.agent.Verify(local, remote)
@@ -450,13 +422,11 @@ func (s *Session) end(cause error) {
 	})
 }
 
-// Close ends the session and frees its sockets.
 func (s *Session) Close() error {
 	s.end(fail.New(fail.Closed, "closed locally"))
 	return nil
 }
 
-// Done is closed when the session has ended; Err then says why.
 func (s *Session) Done() <-chan struct{} { return s.ended }
 
 func (s *Session) Err() error {
@@ -471,18 +441,14 @@ func (s *Session) Path() icepath.Path {
 	return s.path
 }
 
-// Peer is the authenticated device at the other end.
 func (s *Session) Peer() identity.DeviceID { return s.peer }
 
 func (s *Session) Timing() Timing { return s.timing }
 
-// RTT is QUIC's smoothed round-trip estimate.
 func (s *Session) RTT() time.Duration { return s.ConnectionStats().SmoothedRTT }
 
 var _ net.PacketConn = (*quicpath.PacketConn)(nil)
 
-// noPath says why no path was found: a VPN in the way is something the user can
-// change.
 func noPath(a *icepath.Agent, msg string) error {
 	if a.Rerouted() {
 		return fail.New(fail.DisallowedPath, "a VPN would carry the traffic")

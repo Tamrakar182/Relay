@@ -11,9 +11,6 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/identity"
 )
 
-// Listener accepts signaling channels from known devices over TCP. It serves
-// both the LAN and an existing Tailscale network: neither network is trusted,
-// so both ends authenticate with their device keys first.
 type Listener struct {
 	ln    net.Listener
 	id    *identity.Identity
@@ -23,7 +20,6 @@ type Listener struct {
 	stop  context.CancelFunc
 }
 
-// Accepted is an authenticated incoming channel.
 type Accepted struct {
 	Channel
 	Peer identity.DeviceID
@@ -31,7 +27,6 @@ type Accepted struct {
 
 const handshakeTimeout = 5 * time.Second
 
-// Listen starts a listener on address, such as ":0".
 func Listen(id *identity.Identity, address string, allow func(identity.DeviceID) bool) (*Listener, error) {
 	if allow == nil {
 		return nil, fail.New(fail.InvalidArgument, "a device check is required")
@@ -46,19 +41,18 @@ func Listen(id *identity.Identity, address string, allow func(identity.DeviceID)
 	return l, nil
 }
 
-// Port returns the TCP port to advertise.
 func (l *Listener) Port() int { return l.ln.Addr().(*net.TCPAddr).Port }
 
 func (l *Listener) serve(ctx context.Context) {
 	defer close(l.done)
-	slots := make(chan struct{}, 16) // bounds unauthenticated connections
+	slots := make(chan struct{}, 16)
 	for {
 		c, err := l.ln.Accept()
 		if err != nil {
 			if ctx.Err() != nil {
 				return
 			}
-			select { // for example, out of file descriptors
+			select {
 			case <-time.After(100 * time.Millisecond):
 				continue
 			case <-ctx.Done():
@@ -91,7 +85,6 @@ func (l *Listener) serve(ctx context.Context) {
 	}
 }
 
-// Accept returns the next authenticated channel.
 func (l *Listener) Accept(ctx context.Context) (Accepted, error) {
 	select {
 	case a := <-l.out:
@@ -108,7 +101,6 @@ func (l *Listener) Close() error {
 	return l.ln.Close()
 }
 
-// Dial opens a channel to peer at a host:port address.
 func Dial(ctx context.Context, id *identity.Identity, address string, peer identity.DeviceID) (Channel, error) {
 	c, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
 	if err != nil {
@@ -129,7 +121,6 @@ func Dial(ctx context.Context, id *identity.Identity, address string, peer ident
 
 var tailscale4, tailscale6 = netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("fd7a:115c:a1e0::/48")
 
-// methodFor labels a channel for diagnostics.
 func methodFor(a net.Addr) string {
 	if t, ok := a.(*net.TCPAddr); ok {
 		ip := t.AddrPort().Addr().Unmap()

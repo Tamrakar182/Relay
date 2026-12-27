@@ -1,4 +1,3 @@
-// Package icepath negotiates a direct UDP path with standalone Pion ICE.
 package icepath
 
 import (
@@ -15,33 +14,26 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/route"
 )
 
-// DefaultSTUN is used when no server is configured.
 const DefaultSTUN = "stun:stun.cloudflare.com:3478"
 
 type Config struct {
-	// STUN server URIs. Nil means DefaultSTUN; empty means none.
-	STUN   []string
-	Policy route.Policy
-	// SimulatedNet replaces the real network in tests. Paths over it are
-	// reported as simulated. It isn't reachable from the native bindings.
+	STUN         []string
+	Policy       route.Policy
 	SimulatedNet transport.Net
 }
 
-// Path describes the selected route. It has no addresses, so it can be logged.
 type Path struct {
 	Interface  string `json:"interface"`
 	LocalType  string `json:"localType"`
 	RemoteType string `json:"remoteType"`
 	IPv6       bool   `json:"ipv6"`
-	// Local is true if the peer's address is private or on this device's subnet.
-	Local     bool `json:"local"`
-	Simulated bool `json:"simulated,omitempty"`
+	Local      bool   `json:"local"`
+	Simulated  bool   `json:"simulated,omitempty"`
 }
 
-// Agent wraps a Pion agent created with the direct-only options.
 type Agent struct {
 	*ice.Agent
-	net    *route.Net // nil when simulated
+	net    *route.Net
 	policy route.Policy
 }
 
@@ -71,7 +63,7 @@ func New(cfg Config) (*Agent, error) {
 		a.net, n = rn, rn
 	}
 	quiet := logging.NewDefaultLoggerFactory()
-	quiet.DefaultLogLevel = logging.LogLevelDisabled // Pion logs addresses
+	quiet.DefaultLogLevel = logging.LogLevelDisabled
 	opts := []ice.AgentOption{
 		ice.WithNet(n),
 		ice.WithUrls(uris),
@@ -79,15 +71,11 @@ func New(cfg Config) (*Agent, error) {
 		ice.WithCandidateTypes([]ice.CandidateType{ice.CandidateTypeHost, ice.CandidateTypeServerReflexive}),
 		ice.WithNetworkTypes([]ice.NetworkType{ice.NetworkTypeUDP4, ice.NetworkTypeUDP6}),
 		ice.WithMulticastDNSMode(ice.MulticastDNSModeDisabled),
-		// With a filter set, Pion binds reflexive sockets to each local
-		// address instead of the wildcard, which route.Net refuses.
 		ice.WithInterfaceFilter(func(string) bool { return true }),
 		ice.WithRemoteIPFilter(func(ip net.IP) bool {
 			ad, ok := netip.AddrFromSlice(ip)
 			return ok && cfg.Policy.AllowedRemote(ad)
 		}),
-		// Verify needs the socket behind a reflexive candidate. The peer already
-		// gets the same address as a host candidate.
 		ice.WithRevealRelatedAddresses(),
 		ice.WithDisconnectedTimeout(4 * time.Second),
 		ice.WithFailedTimeout(8 * time.Second),
@@ -105,7 +93,6 @@ func New(cfg Config) (*Agent, error) {
 	return a, nil
 }
 
-// AddRemote adds a peer candidate, dropping those the policy refuses.
 func (a *Agent) AddRemote(raw string) error {
 	c, err := ice.UnmarshalCandidate(raw)
 	if err != nil {
@@ -121,13 +108,10 @@ func (a *Agent) AddRemote(raw string) error {
 	return a.AddRemoteCandidate(c)
 }
 
-// Denied reports whether the system refused every socket.
 func (a *Agent) Denied() bool { return a.net != nil && a.net.Denied() }
 
-// Rerouted reports whether the system would have sent traffic through a VPN.
 func (a *Agent) Rerouted() bool { return a.net != nil && a.net.Rerouted() }
 
-// Verify checks a candidate pair against the policy.
 func (a *Agent) Verify(local, remote ice.Candidate) (Path, error) {
 	p := Path{LocalType: local.Type().String(), RemoteType: remote.Type().String(),
 		IPv6: local.NetworkType().IsIPv6(), Simulated: a.net == nil}
@@ -140,8 +124,6 @@ func (a *Agent) Verify(local, remote ice.Candidate) (Path, error) {
 	if a.net == nil {
 		return p, nil
 	}
-	// A reflexive candidate's own address is the NAT's; its socket is the
-	// related address.
 	host, port := local.Address(), local.Port()
 	if r := local.RelatedAddress(); r != nil && local.Type() != ice.CandidateTypeHost {
 		host, port = r.Address, r.Port

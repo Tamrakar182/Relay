@@ -98,7 +98,6 @@ private fun Look(s: Settings, shell: Shell, change: ((Settings) -> Settings) -> 
             Swatch(Color(0xFFD9531E), "Relay orange", !system && s.hue == null) { change { it.copy(systemColors = false, hue = null) } }
             for ((h, name) in hues) Swatch(tone(h.toFloat(), 0.2f, 55), name, !system && s.hue == h) { change { it.copy(systemColors = false, hue = h) } }
         }
-        // Saved on release: a drag passes through hundreds of values.
         var drag by remember(s.hue) { mutableStateOf((s.hue ?: 40).toFloat()) }
         Box(contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxWidth().height(12.dp).background(rainbow, CircleShape))

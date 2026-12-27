@@ -21,7 +21,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
-/** Runs two devices in one process, over real sockets on a physical interface. */
 class RelayNetTest {
     private var platform: AutoCloseable? = null
     private var before = 0L
@@ -34,7 +33,6 @@ class RelayNetTest {
 
     @AfterTest
     fun noLeaks() {
-        // A cancelled call frees its context just after the caller resumes.
         val end = System.nanoTime() + 5_000_000_000
         while (RelayNet.liveHandles > before && System.nanoTime() < end) Thread.sleep(20)
         assertEquals(before, RelayNet.liveHandles, "native handles leaked")
@@ -85,7 +83,7 @@ class RelayNetTest {
                         do { val n = s.read(b) } while (n >= 0)
                         s.write(b.flip() as ByteBuffer)
                         s.finish()
-                        s.read(ByteBuffer.allocateDirect(1)) // wait for the peer to finish reading
+                        s.read(ByteBuffer.allocateDirect(1))
                     }
                 }
                 x.openStream().use { s ->
@@ -134,7 +132,6 @@ class RelayNetTest {
         }
     }
 
-    /** Closing right after finish() must not cut off data still in flight. */
     @Test
     fun closeAfterFinishDeliversEverything() = test {
         connected { x, y ->
@@ -180,7 +177,6 @@ class RelayNetTest {
                         RelayNet.dialTcp(a, "127.0.0.1:${l.port}", a.deviceId)
                     }
                     assertEquals(NativeError.AuthenticationFailed, e.error)
-                    // Not on the allow list: never offered to accept().
                     try {
                         RelayNet.dialTcp(a, "127.0.0.1:${l.port}", b.deviceId).close()
                     } catch (_: NativeException) {
@@ -200,7 +196,7 @@ class RelayNetTest {
                     x.openStream().use { s ->
                         s.write(direct("x"))
                         started.complete(Unit)
-                        s.read(ByteBuffer.allocateDirect(1)) // nothing ever comes
+                        s.read(ByteBuffer.allocateDirect(1))
                     }
                 }
                 val accept = launch { x.acceptStream().close() }

@@ -39,10 +39,7 @@ private class DiskFile(private val file: File, override val path: String) : File
     }
 }
 
-/**
- * The file, or every file in the folder, ready to send. Links inside a folder
- * are skipped, because they could lead out of it.
- */
+/** The file, or every file in the folder. Links inside a folder are skipped. */
 public fun File.asSources(): List<FileSource> {
     if (isFile) return listOf(DiskFile(this, name))
     require(isDirectory) { "no such file" }
@@ -53,7 +50,7 @@ public fun File.asSources(): List<FileSource> {
         .toList()
 }
 
-/** Saves received files in a folder, and unfinished ones in a hidden folder inside it. */
+/** Saves received files in a folder. */
 public class FolderDestination(folder: File) : FileDestination {
     private val root = folder.absoluteFile
     private val partials = File(root, ".relay-partial")
@@ -86,7 +83,6 @@ public class FolderDestination(folder: File) : FileDestination {
             naming.withLock {
                 val wanted = File(root, path)
                 wanted.parentFile.mkdirs()
-                // An existing link must not lead out of the folder.
                 val parent = wanted.parentFile.canonicalFile
                 val base = root.canonicalFile
                 if (parent != base && !parent.toPath().startsWith(base.toPath())) throw RelayException(RelayError.MalformedData, "unsafe path")
@@ -103,7 +99,7 @@ public class FolderDestination(folder: File) : FileDestination {
                     val dot = wanted.name.lastIndexOf('.').takeIf { it > 0 } ?: wanted.name.length
                     target = File(parent, "${wanted.name.take(dot)} (${n++})${wanted.name.drop(dot)}")
                 }
-                partials.delete() // only succeeds when empty
+                partials.delete()
                 target.path
             }
         }

@@ -24,17 +24,12 @@ import java.awt.datatransfer.Clipboard as AwtClipboard
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * The desktop's clipboard. [changes] works on macOS only. Elsewhere this can't
- * see whether a password manager marked something as secret, so nothing is
- * captured by itself, and applications can offer an explicit action instead.
- */
 public class DesktopClipboard internal constructor(clipboard: () -> AwtClipboard, private val pasteboard: String?) : SystemClipboard {
     public constructor() : this({ Toolkit.getDefaultToolkit().systemClipboard }, null)
 
     private val awt by lazy(clipboard)
 
-    override val reportedWithin: Duration get() = 1000.milliseconds // the watcher looks every 400
+    override val reportedWithin: Duration get() = 1000.milliseconds
 
     @Volatile
     private var secret = false
@@ -42,14 +37,13 @@ public class DesktopClipboard internal constructor(clipboard: () -> AwtClipboard
     override val changes: Flow<Unit> = channelFlow {
         if (!System.getProperty("os.name").startsWith("Mac")) return@channelFlow
         while (isActive) {
-            // Java offers neither the change count nor the marker for secrets.
             val p = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-e", WATCHER, ProcessHandle.current().pid().toString(), pasteboard ?: "")
                 .redirectError(ProcessBuilder.Redirect.DISCARD).start()
             val stop = launch {
                 try {
                     kotlinx.coroutines.awaitCancellation()
                 } finally {
-                    p.destroy() // also ends the blocked read
+                    p.destroy()
                 }
             }
             val lines = p.inputStream.bufferedReader()
@@ -61,7 +55,7 @@ public class DesktopClipboard internal constructor(clipboard: () -> AwtClipboard
                 }
             }
             stop.cancel()
-            delay(5_000) // it ended unexpectedly
+            delay(5_000)
         }
     }.conflate()
 
@@ -69,7 +63,6 @@ public class DesktopClipboard internal constructor(clipboard: () -> AwtClipboard
         val t = busy { awt.getContents(null) } ?: return@withContext null
         val text = t.get(DataFlavor.stringFlavor) as? String
         val html = t.get(DataFlavor.allHtmlFlavor) as? String
-        // Text often comes with a picture of itself.
         val image = if (text == null) (t.get(DataFlavor.imageFlavor) as? Image)?.png() else null
         if (text.isNullOrEmpty() && image == null) null else ClipContent(text, html, image, sensitive = secret)
     }
@@ -96,10 +89,9 @@ public class DesktopClipboard internal constructor(clipboard: () -> AwtClipboard
     } catch (_: IOException) {
         null
     } catch (_: UnsupportedFlavorException) {
-        null // changed just now
+        null
     }
 
-    /** Another application may hold the clipboard for a moment. */
     private suspend fun <T> busy(block: () -> T): T {
         repeat(5) {
             try {
@@ -122,11 +114,6 @@ public class DesktopClipboard internal constructor(clipboard: () -> AwtClipboard
     }
 
     private companion object {
-        // Prints a line per change, never the contents. Ends with its parent.
-        // Applications clear the pasteboard, then add to it, and only clearing
-        // counts as a change. So an empty one isn't reported yet, and the types
-        // are looked at again each time in case the marker came last.
-        // The types are a convention among password managers: nspasteboard.org.
         val WATCHER = """
             ObjC.import('AppKit'); ObjC.import('signal');
             function run(args) {

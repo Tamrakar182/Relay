@@ -9,8 +9,6 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/coordination"
 )
 
-// Uses Tailscale's public relays, so it only runs on request. It carries one
-// signal each way and no user data.
 func TestPublicRelay(t *testing.T) {
 	if os.Getenv("RELAY_LIVE_TESTS") == "" {
 		t.Skip("set RELAY_LIVE_TESTS=1")

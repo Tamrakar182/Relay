@@ -7,11 +7,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 
-/**
- * A VPN that goes nowhere. Like Tailscale's, it doesn't let apps bypass it.
- * scripts/test-vpn.sh runs it beside the example app, because Android lets a
- * VPN's own app bypass it.
- */
 class TestVpn : VpnService() {
     private var tunnel: ParcelFileDescriptor? = null
 
@@ -29,7 +24,6 @@ class TestVpn : VpnService() {
     }
 }
 
-/** Starts or stops [TestVpn] from adb. Emulators only: it would end a VPN that a person is using. */
 class TestVpnActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

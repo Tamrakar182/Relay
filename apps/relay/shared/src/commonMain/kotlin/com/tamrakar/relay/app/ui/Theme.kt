@@ -22,7 +22,6 @@ import com.tamrakar.relay.app.resources.Res
 import com.tamrakar.relay.app.resources.google_sans_flex
 import org.jetbrains.compose.resources.Font
 
-// Signal orange on warm paper, or on deep plum: a relay baton passed by hand.
 private val light = lightColorScheme(
     primary = Color(0xFFB3380A), onPrimary = Color.White, primaryContainer = Color(0xFFFFD9C9), onPrimaryContainer = Color(0xFF3B0D00),
     secondary = Color(0xFF6B4E8E), onSecondary = Color.White, secondaryContainer = Color(0xFFEBDCFF), onSecondaryContainer = Color(0xFF26103F),
@@ -56,7 +55,6 @@ private fun type(round: Boolean): Typography {
     ) }
 }
 
-/** [system] gives the system's own colors, where it has them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RelayTheme(settings: Settings, system: (@Composable (dark: Boolean) -> ColorScheme)? = null, content: @Composable () -> Unit) {

@@ -62,7 +62,6 @@ internal fun DevicesScreen(model: AppModel, shell: Shell, pair: () -> Unit, deta
     }
 }
 
-/** Says "direct" only for a path that Relay has verified. */
 internal fun describe(d: Device): String {
     val p = d.path
     return when (d.state) {

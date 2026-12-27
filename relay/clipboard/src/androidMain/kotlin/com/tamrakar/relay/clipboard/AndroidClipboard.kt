@@ -15,14 +15,6 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/**
- * Android's clipboard. Since Android 10 an app can read it, and hear about
- * changes, only while one of its windows has focus. Writing works at any time.
- *
- * To put images on the clipboard, [share] must save one and return a `content:`
- * address for it, for example from a FileProvider. Without it, writing an image
- * fails and it's only added to the history.
- */
 public class AndroidClipboard(context: Context, private val share: (suspend (ClipContent) -> Uri)? = null) : SystemClipboard {
     private val resolver: ContentResolver = context.applicationContext.contentResolver
     private val manager = context.applicationContext.getSystemService(ClipboardManager::class.java)
@@ -49,7 +41,7 @@ public class AndroidClipboard(context: Context, private val share: (suspend (Cli
             } catch (_: IOException) {
                 null
             } catch (_: SecurityException) {
-                null // the other app didn't share it
+                null
             }
         }
     }
@@ -65,7 +57,6 @@ public class AndroidClipboard(context: Context, private val share: (suspend (Cli
             html != null -> ClipData.newHtmlText(LABEL, content.text ?: html, html)
             else -> ClipData.newPlainText(LABEL, content.text)
         }
-        // Also keeps it out of the preview that Android shows.
         if (content.sensitive) clip.description.extras = PersistableBundle().apply { putBoolean(SENSITIVE, true) }
         withContext(Dispatchers.Main) { manager.setPrimaryClip(clip) }
     }
@@ -84,7 +75,6 @@ public class AndroidClipboard(context: Context, private val share: (suspend (Cli
     private companion object {
         const val LABEL = "Relay"
 
-        // ClipDescription.EXTRA_IS_SENSITIVE, which apps also set before API 33.
         const val SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }
 }

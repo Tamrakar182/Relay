@@ -1,6 +1,5 @@
 package com.tamrakar.relay.nativenet
 
-/** Why a native networking call failed. [value] matches `fail.Code` in the Go engine. */
 public enum class NativeError(public val value: Int) {
     Internal(1),
     InvalidArgument(2),
@@ -24,7 +23,6 @@ public enum class NativeError(public val value: Int) {
 
 public class NativeException(public val error: NativeError) : Exception("native networking failed: $error")
 
-/** Progress of a session. [value] matches `stateCodes` in the bindings. */
 public enum class NativeSessionState(public val value: Int) {
     Coordinating(1),
     Gathering(2),

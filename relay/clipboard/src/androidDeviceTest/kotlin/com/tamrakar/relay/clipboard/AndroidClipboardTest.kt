@@ -24,7 +24,6 @@ import kotlin.time.Duration.Companion.seconds
 
 class BlankActivity : Activity()
 
-/** Replaces what's on the device's clipboard, so it runs on emulators only. */
 class AndroidClipboardTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 

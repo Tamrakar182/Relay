@@ -51,7 +51,6 @@ class MessagingTest {
         assertTrue(receipt.processed)
         for (i in 1L..200) a.send(b.deviceId!!, "build.completed", BuildCompleted("Collector", i))
         assertEquals((0L..200).toList(), got)
-        // The same trace appears on both devices.
         val sent = a.diagnostics.events.replayCache.last { it.name == "message.send" }
         assertTrue(b.diagnostics.events.replayCache.any { it.name == "message.handle" && it.traceId == sent.traceId })
         assertFalse("Collector" in a.diagnostics.export() + b.diagnostics.export())
@@ -60,7 +59,6 @@ class MessagingTest {
     @Test
     fun flowSubscribersReceive() = test { a, b ->
         val got = async { b.subscribe<String>("c").take(3).toList().map { it.payload } }
-        // Until the collector is there, the sender is told nobody listens.
         while (runCatching { a.send(b.deviceId!!, "c", "x") }.isFailure) delay(5)
         assertFalse(a.send(b.deviceId!!, "c", "y").processed)
         a.send(b.deviceId!!, "c", "z")
@@ -125,7 +123,7 @@ class MessagingTest {
             a.stop()
 
             a = sender()
-            assertFailsWith<RelayException> { a.messaging.enqueue(id, "n", 1) } // not running yet
+            assertFailsWith<RelayException> { a.messaging.enqueue(id, "n", 1) }
             a.start()
             a.messaging.queued.first { it.size >= 50 }
             val got = Collections.synchronizedList(mutableListOf<Int>())
@@ -134,7 +132,6 @@ class MessagingTest {
             a.messaging.queued.first { it.isEmpty() }
             assertEquals((0 until 50).toList(), got)
             assertEquals(RelayError.Expired, a.messaging.undelivered.first().error)
-            // Nothing is left behind, and a second start sends nothing again.
             assertEquals(null, store.get("outbox-$gone"))
             a.stop(); a.start()
             a.messaging.enqueue(id, "n", 50)
@@ -158,13 +155,11 @@ class MessagingTest {
         counting(got, b, "later")
         a.messaging.queued.first { it.isEmpty() }
         assertEquals(listOf(3, 1, 2), got)
-        // A handler that fails gives up on that message only.
         b.messaging.on<Int>("bad") { if (it.payload == 1) error("no") else got += it.payload }
         a.messaging.enqueue(id, "bad", 1); a.messaging.enqueue(id, "bad", 2)
         a.messaging.queued.first { it.isEmpty() }
         assertEquals(2, got.last())
         assertEquals(RelayError.HandlerFailed, a.messaging.undelivered.first().error)
-        // Removing the device gives up on what waits for it.
         b.stop()
         a.messaging.enqueue(id, "n", 4)
         a.remove(id)

@@ -20,37 +20,29 @@ public data class TraceContext(val traceId: String, val spanId: String) {
     }
 }
 
-/**
- * One finished operation. [attributes] hold only counts, sizes, durations and
- * fixed names. Payloads, file names, addresses and keys must never go in.
- */
+/** A finished operation. [attributes] never hold payloads, file names, addresses or keys. */
 @Serializable
 public data class TraceEvent(
     val name: String,
     val traceId: String,
     val spanId: String,
-    /** Wall-clock start; compare it across devices with care. */
     val startedAtMillis: Long,
-    /** Measured with a monotonic clock. */
     val durationMicros: Long,
     val peer: String? = null,
     val attributes: Map<String, String> = emptyMap(),
     val error: String? = null,
 )
 
-/** Local diagnostics. Nothing here is ever sent anywhere by Relay. */
 public class Diagnostics internal constructor(private val capacity: Int) {
-    // The replay cache is the bounded history.
     private val flow = MutableSharedFlow<TraceEvent>(replay = capacity, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Recent events, followed by new ones. */
+    /** Recent events, then new ones. */
     public val events: SharedFlow<TraceEvent> = flow.asSharedFlow()
 
     public fun record(event: TraceEvent) {
         flow.tryEmit(event)
     }
 
-    /** Records only the kind of failure: messages can contain names and addresses. */
     internal fun unexpected(e: Throwable) {
         val t = TraceContext.create()
         val kind = (e as? RelayException)?.error?.name ?: e::class.simpleName ?: "Unknown"
@@ -60,7 +52,6 @@ public class Diagnostics internal constructor(private val capacity: Int) {
     /** Recent events as JSON, safe to attach to a bug report. */
     public fun export(): String = json.encodeToString(flow.replayCache)
 
-    /** Runs [block] and records how long it took and whether it failed. */
     public suspend fun <T> span(
         name: String,
         peer: DeviceId? = null,

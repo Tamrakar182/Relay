@@ -29,7 +29,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** A saved message that is waiting to be delivered. */
 public data class QueuedMessage(
     val id: String,
     val device: DeviceId,
@@ -60,7 +59,6 @@ private class SavedList(@ProtoNumber(1) val messages: List<SavedMessage> = empty
 @Serializable
 private class SavedPayload(@ProtoNumber(1) val bytes: ByteArray = ByteArray(0), @ProtoNumber(2) val contentType: String = "")
 
-/** Messages that outlast the app. A list says what waits; each payload is saved by itself. */
 internal class Queue(private val relay: Relay, private val messaging: Messaging) {
     private val lock = Mutex()
     private var loaded = false
@@ -84,7 +82,7 @@ internal class Queue(private val relay: Relay, private val messaging: Messaging)
         relay.store.put(LIST, Wire.encode(SavedList(list.map { SavedMessage(it.id, it.device.value, it.channel, it.size, it.queuedAtMillis, it.expiresAtMillis) })))
 
     suspend fun add(m: QueuedMessage, payload: ByteArray, contentType: String) {
-        relay.scope // fails unless running
+        relay.scope
         if (relay.devices.value.none { it.id == m.device }) throw RelayException(RelayError.NotPaired)
         lock.withLock {
             load()
@@ -93,9 +91,6 @@ internal class Queue(private val relay: Relay, private val messaging: Messaging)
                 throw RelayException(RelayError.InsufficientStorage, "too many messages are waiting")
             }
             withContext(NonCancellable) {
-                // The list goes first both here and when loading: an entry
-                // without its payload is dropped, but a payload that isn't
-                // listed would stay forever.
                 save(now + m)
                 relay.store.put(PAYLOAD + m.id, Wire.encode(SavedPayload(payload, contentType)))
                 _waiting.value = now + m
@@ -113,7 +108,6 @@ internal class Queue(private val relay: Relay, private val messaging: Messaging)
         }
     }
 
-    /** One worker for each device and channel, so that one that nobody listens to holds up no other. */
     private suspend fun run(): Unit = coroutineScope {
         lock.withLock { load() }
         val lanes = HashSet<Pair<DeviceId, String>>()
@@ -126,7 +120,7 @@ internal class Queue(private val relay: Relay, private val messaging: Messaging)
             val m = waiting.map { l -> l.firstOrNull { it.device == device && it.channel == channel } }.first { it != null }!!
             val payload = relay.store.get(PAYLOAD + m.id)?.let { Wire.decode<SavedPayload>(it) }
             if (payload == null) {
-                remove(m.id) // never fully saved, or cancelled just now
+                remove(m.id)
                 continue
             }
             val left = (m.expiresAtMillis - Clock.System.now().toEpochMilliseconds()).milliseconds
@@ -137,9 +131,7 @@ internal class Queue(private val relay: Relay, private val messaging: Messaging)
                 e.error
             }
             if (error != null && error !in FINAL) {
-                // Nobody listens yet, or something passing went wrong.
                 val wait = (1.seconds * (1 shl minOf(refusals++, 9))).coerceAtMost(5.minutes)
-                // A device that comes back may have started listening.
                 withTimeoutOrNull(minOf(wait, left)) {
                     relay.devices.first { l -> l.none { it.id == device && it.path != null } }
                     relay.devices.first { l -> l.any { it.id == device && it.path != null } }

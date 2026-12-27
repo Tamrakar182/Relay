@@ -14,15 +14,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 
-/**
- * Saves received files where the person's other apps find them: pictures, videos
- * and music in the gallery's folders, everything else in Downloads, each under
- * [folder]. Needs Android 10 and no permission.
- *
- * Folders stay together in Downloads, whatever they hold. Unfinished files are
- * hidden from other apps, and Android deletes them after a week. The place
- * returned for a finished file is a `content:` address.
- */
 public class SharedStorage(context: Context, private val folder: String = "Relay") : FileDestination {
     private val app = context.applicationContext
     private val resolver = app.contentResolver
@@ -45,7 +36,6 @@ public class SharedStorage(context: Context, private val folder: String = "Relay
         Partial(key, uri, openOrNull(uri) ?: throw IOException("can't write the new file"))
     }
 
-    /** Null if Android or the person has deleted it. */
     private fun openOrNull(uri: Uri): ParcelFileDescriptor? = try {
         resolver.openFileDescriptor(uri, "rw")
     } catch (_: IOException) {
@@ -73,7 +63,7 @@ public class SharedStorage(context: Context, private val folder: String = "Relay
         val uri = try {
             media?.let { (into, directory) -> insert(into, directory) }
         } catch (_: IllegalArgumentException) {
-            null // a type this gallery doesn't take
+            null
         }
         return uri ?: insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, Environment.DIRECTORY_DOWNLOADS) ?: throw IOException("Android refused the file")
     }
@@ -93,7 +83,6 @@ public class SharedStorage(context: Context, private val folder: String = "Relay
 
         override suspend fun commit(): String = withContext(Dispatchers.IO) {
             close()
-            // Android renames it here if the name was taken in the meantime.
             val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             if (resolver.update(uri, done, null, null) != 1) throw IOException("the unfinished file is gone")
             partials.edit().remove(key).commit()

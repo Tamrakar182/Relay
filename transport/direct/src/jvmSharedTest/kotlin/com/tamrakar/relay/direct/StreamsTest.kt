@@ -30,7 +30,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** Streams and services over the native engine, where closing at the wrong time loses data. */
 class StreamsTest {
     @Before
     fun needsDirectSockets() = assumeTrue("a VPN forbids direct sockets", directAllowed())
@@ -75,7 +74,6 @@ class StreamsTest {
         }
         b.devices.first { b.serviceVersions(a.deviceId!!, name) == setOf(1) }
         val s = b.service(a.deviceId!!, name)
-        // Repeated, since a lost ending would show only sometimes.
         repeat(200) {
             assertEquals(List(50) { it }, s.stream<Int, Unit, _>("count") { incoming.toList() })
             val e = assertFailsWith<RelayException> { s.stream<Int, Int, _>("boom") { send(1); incoming.collect {} } }

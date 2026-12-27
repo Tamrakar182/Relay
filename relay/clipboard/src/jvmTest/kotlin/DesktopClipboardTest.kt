@@ -19,7 +19,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/** Uses clipboards of its own, never the one of whoever runs the tests. */
 class DesktopClipboardTest {
     private val board = "relay-test-${UUID.randomUUID()}"
     private val clipboard = DesktopClipboard({ java.awt.datatransfer.Clipboard(board) }, board)
@@ -38,7 +37,6 @@ class DesktopClipboardTest {
         assertEquals(0xff336699.toInt(), back.getRGB(1, 1))
     }
 
-    /** Adds the types one at a time, as slowly as the watcher may ever see it. */
     private fun copySlowly(vararg types: String) = ProcessBuilder(
         "/usr/bin/osascript", "-l", "JavaScript", "-e",
         """ObjC.import('AppKit'); function run(a) { const b = $.NSPasteboard.pasteboardWithName(a[0]); b.clearContents;
@@ -67,7 +65,7 @@ class DesktopClipboardTest {
     @Test
     fun macReportsChangesAndSecrets() = runBlocking(Dispatchers.Default) {
         assumeTrue(System.getProperty("os.name").startsWith("Mac"))
-        clipboard.write(ClipContent("x")) // what read() returns; only the marker is under test
+        clipboard.write(ClipContent("x"))
         copy("public.utf8-plain-text")
         val events = MutableStateFlow(0)
         val job = launch { clipboard.changes.collect { events.value++ } }

@@ -18,14 +18,6 @@ import java.io.File
 @Serializable
 data class Hello(val text: String)
 
-/**
- * Two computers, one conversation:
- *
- *     sample host <folder>             prints a code, then answers
- *     sample guest <folder> <code>     pairs, says hello and sends this file
- *
- * The folder keeps the device's identity and what it receives.
- */
 fun main(args: Array<String>): Unit = runBlocking {
     val folder = File(args.getOrElse(1) { error("host <folder>, or guest <folder> <code>") })
     val relay = Relay.create {
@@ -41,7 +33,7 @@ fun main(args: Array<String>): Unit = runBlocking {
         relay.handle<Int, Int>("double") { it * 2 }
         relay.transfers.receiveInto(FolderDestination(File(folder, "received"))) { offer ->
             println("Receiving ${offer.files.joinToString { it.path }}")
-            true // a real app would ask
+            true
         }
         println(relay.pairing.createInvite().code)
         awaitCancellation()

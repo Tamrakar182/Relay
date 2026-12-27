@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Lists the libraries inside Relay's programs, with their licenses.
-
-    scripts/licenses.py
-
-Run it after changing dependencies. Writes files/licenses.json in the app's
-resources, which its Licenses screen shows, and apps/THIRD_PARTY_LICENSES.txt,
-which goes with the command-line programs and the SDK. Needs JAVA_HOME and Go, and the
-Internet for license files that aren't cached.
-"""
 import json, os, re, subprocess, sys, tempfile, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -18,7 +9,6 @@ NOTICES = ROOT / "apps/THIRD_PARTY_LICENSES.txt"
 CACHE = Path.home() / ".gradle/caches/modules-2/files-2.1"
 REPOS = ["https://repo1.maven.org/maven2", "https://dl.google.com/dl/android/maven2"]
 APACHE = "Apache-2.0"
-# For libraries that don't include their license.
 LICENSE_FILES = {"io.modelcontextprotocol": "https://raw.githubusercontent.com/modelcontextprotocol/kotlin-sdk/{}/LICENSE"}
 
 INIT = """
@@ -53,7 +43,6 @@ def pom(g, a, v):
 
 
 def pom_license(g, a, v):
-    """The license a POM names, or that its parents do."""
     ns = "{http://maven.apache.org/POM/4.0.0}"
     for _ in range(6):
         p = pom(g, a, v)
@@ -102,7 +91,6 @@ def jvm(*projects):
         r = subprocess.run([ROOT / "gradlew", "-q", "--no-configuration-cache", "-I", f.name, *[f"{p}:listLibraries" for p in projects]], cwd=ROOT, text=True, capture_output=True)
     if r.returncode:
         sys.exit(r.stderr)
-    # Files are the same everywhere, except that one project may not have them.
     return sorted(dict(sorted(l[4:].split("\t") for l in r.stdout.splitlines() if l.startswith("LIB "))).items())
 
 
@@ -119,7 +107,6 @@ def go():
             found[path] = (version, Path(d))
     root = subprocess.run(["go", "env", "GOROOT", "GOVERSION"], text=True, capture_output=True, check=True).stdout.split()
     lib = Path(root[0])
-    # Homebrew keeps the license one folder up.
     found["Go standard library"] = (root[1].removeprefix("go"), lib if (lib / "LICENSE").exists() else lib.parent)
     return found
 
@@ -134,7 +121,6 @@ problems = []
 
 
 def jvm_libraries(*projects):
-    """(name, version, license, text, parts) for each; one entry for artifacts of a group that share all of that."""
     groups = {}
     for coord, file in jvm(*projects):
         g, a, v = coord.split(":")
