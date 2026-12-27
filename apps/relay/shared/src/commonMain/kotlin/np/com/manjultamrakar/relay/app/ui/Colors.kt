@@ -1,8 +1,5 @@
 package np.com.manjultamrakar.relay.app.ui
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
@@ -38,30 +35,4 @@ private fun linear(l: Float, a: Float, b: Float): FloatArray {
 private fun encode(v: Float): Float {
     val c = v.coerceIn(0f, 1f)
     return if (c <= 0.0031308f) 12.92f * c else 1.055f * c.pow(1 / 2.4f) - 0.055f
-}
-
-internal fun palette(hue: Int, vivid: Boolean, dark: Boolean): ColorScheme {
-    val h = hue.toFloat()
-    val strong = if (vivid) 0.21f else 0.11f
-    val tint = if (vivid) 0.022f else 0.012f
-    fun p(t: Int) = tone(h, strong, t)
-    fun s(t: Int) = tone(h + 35, strong * 0.45f, t)
-    fun x(t: Int) = tone(h + 120, strong * 0.6f, t)
-    fun n(t: Int) = tone(h, tint, t)
-    fun v(t: Int) = tone(h, tint * 1.6f, t)
-    return if (dark) darkColorScheme(
-        primary = p(80), onPrimary = p(20), primaryContainer = p(30), onPrimaryContainer = p(90), inversePrimary = p(40),
-        secondary = s(80), onSecondary = s(20), secondaryContainer = s(30), onSecondaryContainer = s(90),
-        tertiary = x(80), onTertiary = x(20), tertiaryContainer = x(30), onTertiaryContainer = x(90),
-        background = n(6), onBackground = n(90), surface = n(6), onSurface = n(90), surfaceVariant = v(30), onSurfaceVariant = v(80),
-        surfaceContainerLowest = n(4), surfaceContainerLow = n(10), surfaceContainer = n(12), surfaceContainerHigh = n(17), surfaceContainerHighest = n(22),
-        inverseSurface = n(90), inverseOnSurface = n(20), outline = v(60), outlineVariant = v(30), surfaceTint = p(80),
-    ) else lightColorScheme(
-        primary = p(40), onPrimary = p(100), primaryContainer = p(90), onPrimaryContainer = p(10), inversePrimary = p(80),
-        secondary = s(40), onSecondary = s(100), secondaryContainer = s(90), onSecondaryContainer = s(10),
-        tertiary = x(40), onTertiary = x(100), tertiaryContainer = x(90), onTertiaryContainer = x(10),
-        background = n(98), onBackground = n(10), surface = n(98), onSurface = n(10), surfaceVariant = v(90), onSurfaceVariant = v(30),
-        surfaceContainerLowest = n(100), surfaceContainerLow = n(96), surfaceContainer = n(94), surfaceContainerHigh = n(92), surfaceContainerHighest = n(90),
-        inverseSurface = n(20), inverseOnSurface = n(95), outline = v(50), outlineVariant = v(80), surfaceTint = p(40),
-    )
 }

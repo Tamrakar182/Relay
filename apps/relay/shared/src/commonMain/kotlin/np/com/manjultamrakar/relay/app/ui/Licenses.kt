@@ -1,11 +1,9 @@
 package np.com.manjultamrakar.relay.app.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,12 +49,12 @@ internal fun LicensesScreen(shell: Shell, close: () -> Unit) {
         }
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 48.dp)) {
             item { Text("Relay is built with these ${a.libraries.size} libraries. Thank you to everyone who made them.", Modifier.padding(24.dp, 0.dp, 24.dp, 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(a.libraries) { l ->
-                Row(Modifier.fillMaxWidth().clickable { open = l }.padding(24.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            segments(a.libraries, onClick = { open = it }) { l ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 16.dp)) {
                         Text(l.name, style = MaterialTheme.typography.titleMedium)
                         val more = listOf(l.version, l.note).filter { it.isNotEmpty() }.joinToString(" · ")
-                        if (more.isNotEmpty()) Text(more, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (more.isNotEmpty()) Detail(more)
                     }
                     Text(l.license, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }

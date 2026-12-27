@@ -61,6 +61,7 @@ enum class Theme { System, Light, Dark, Black }
 data class Settings(
     val theme: Theme = Theme.System,
     val systemColors: Boolean = true,
+    val color: String = "tangerine",
     val hue: Int? = null,
     val vivid: Boolean = true,
     val roundLetters: Boolean = true,

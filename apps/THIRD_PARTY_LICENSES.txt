@@ -1751,7 +1751,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-Go standard library 1.27.4
+Go standard library 1.27.5
 
 BSD-3-Clause
 

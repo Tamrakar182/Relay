@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- The app has a new look on Android and Mac: seven color themes, larger type, grouped lists, and buttons that change shape when pressed.
+- Settings are regrouped, with brightness and color at the top. You can still pick any color of your own. If you had, it may look slightly different.
+- The default color is now Tangerine. On Android 12 and later, the app follows your wallpaper unless you turn off "Match my wallpaper".
+- On Android, the status bar icons stay readable when the app's brightness differs from the system's.
+- The SDK is the same as in 0.2.0, and the app still works with devices on that version.
+
 ## 0.2.0
 
 - Packages, Maven coordinates and app IDs now start with `np.com.manjultamrakar.relay`. Change the imports and the dependency group.

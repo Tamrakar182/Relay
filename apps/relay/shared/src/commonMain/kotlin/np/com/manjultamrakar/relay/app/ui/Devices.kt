@@ -7,23 +7,20 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,18 +43,13 @@ import np.com.manjultamrakar.relay.transfer.Transfers
 @Composable
 internal fun DevicesScreen(model: AppModel, shell: Shell, pair: () -> Unit, details: (Device) -> Unit, modifier: Modifier) {
     val devices by model.devices.collectAsState()
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 96.dp)) {
-        item {
-            Heading("Devices") {
-                Button(pair) { Glyph(Icon.Add); Text("Pair", Modifier.padding(start = 8.dp)) }
+    TabPage("Devices", modifier, { MorphButton(pair) { Glyph(Icon.Add); Text("Pair", Modifier.padding(start = 8.dp)) } }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            if (devices.isEmpty()) item {
+                Nothing(Icon.Devices, "Nothing paired yet", "Pair your phone or computer to pass files and clipboard straight between them, with no account.")
             }
-        }
-        if (devices.isEmpty()) item {
-            Nothing(Icon.Devices, "Nothing paired yet", "Pair your phone or computer to pass files and clipboard straight between them, with no account.")
-        }
-        items(devices, { it.id.value }) { DeviceCard(model, it, shell) { details(it) } }
-        if (shell.dropped != null && devices.isNotEmpty()) item {
-            Text("Drop files on a device to send them.", Modifier.padding(36.dp, 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            items(devices, { it.id.value }) { DeviceCard(model, it, shell) { details(it) } }
+            if (shell.dropped != null && devices.isNotEmpty()) item { Detail("Drop files on a device to send them.", Modifier.padding(margin + 4.dp, 8.dp)) }
         }
     }
 }
@@ -89,18 +81,18 @@ private fun DeviceCard(model: AppModel, d: Device, shell: Shell, details: () -> 
     var edit by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     Surface(
-        Modifier.fillMaxWidth().padding(16.dp, 6.dp).takesFiles(shell, RoundedCornerShape(32.dp), MaterialTheme.colorScheme.primary) { model.send(d.id, it) }, RoundedCornerShape(32.dp),
-        if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        Modifier.fillMaxWidth().padding(margin, 6.dp).takesFiles(shell, RoundedCornerShape(32.dp), MaterialTheme.colorScheme.primary) { model.send(d.id, it) }, RoundedCornerShape(32.dp),
+        MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Badge(if (d.platform in setOf(Platform.Android, Platform.Ios)) Icon.Phone else Icon.Laptop, on)
                 Column(Modifier.weight(1f)) {
                     Text(d.name, style = MaterialTheme.typography.headlineSmall)
-                    Text(describe(d))
+                    Detail(describe(d), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {
-                    IconButton({ menu = true }) { Glyph(Icon.More, "More for ${d.name}") }
+                    MorphIconButton(Icon.More, "More for ${d.name}", { menu = true })
                     DropdownMenu(menu, { menu = false }) {
                         @Composable
                         fun entry(label: String, action: () -> Unit) = DropdownMenuItem({ Text(label) }, { menu = false; action() })
@@ -113,11 +105,11 @@ private fun DeviceCard(model: AppModel, d: Device, shell: Shell, details: () -> 
                 }
             }
             val e = d.lastError
-            if (d.state == ConnectionState.Failed && e != null) Text(explain(e), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.state == ConnectionState.Failed && e != null) Detail(explain(e))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ shell.pickFiles(d.id) }) { Text("Send files") }
-                FilledTonalButton({ model.sendClipboard(d.id) }) { Text("Send clipboard") }
-                FilledTonalButton({ text = true }) { Text("Send text") }
+                MorphButton({ shell.pickFiles(d.id) }) { Text("Send files") }
+                MorphTonalButton({ model.sendClipboard(d.id) }) { Text("Send clipboard") }
+                MorphTonalButton({ text = true }) { Text("Send text") }
             }
         }
     }
@@ -130,8 +122,8 @@ internal fun TextDialog(title: String, value: String, action: String, close: () 
     var t by remember { mutableStateOf(value) }
     AlertDialog(
         close,
-        { Button({ close(); done(t) }, enabled = t.isNotBlank()) { Text(action) } },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        { MorphButton({ close(); done(t) }, enabled = t.isNotBlank()) { Text(action) } },
+        dismissButton = { MorphTextButton(close) { Text("Cancel") } },
         title = { Text(title) },
         text = { OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth(), minLines = 2, maxLines = 8) },
     )
@@ -143,7 +135,7 @@ private fun EditDialog(model: AppModel, d: Device, close: () -> Unit) {
     val now = model.devices.collectAsState().value.firstOrNull { it.id == d.id } ?: d
     AlertDialog(
         close,
-        { Button({ if (name != d.name) model.rename(d, name.take(100)); close() }) { Text("Done") } },
+        { MorphButton({ if (name != d.name) model.rename(d, name.take(100)); close() }) { Text("Done") } },
         title = { Text("${d.platform.name} device") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

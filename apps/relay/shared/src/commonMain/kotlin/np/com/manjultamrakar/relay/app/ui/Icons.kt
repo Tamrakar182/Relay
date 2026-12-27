@@ -1,21 +1,13 @@
 package np.com.manjultamrakar.relay.app.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -23,7 +15,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.Morph
 
 enum class Icon(private val path: String) {
     Devices("M4 5h12a1 1 0 0 1 1 1v3M3 16h9M4 16V6M15 11h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1"),
@@ -37,6 +28,8 @@ enum class Icon(private val path: String) {
     More("M12 5.5v.01M12 12v.01M12 18.5v.01"),
     Pin("M9 4h6l-1 6 3 3H7l3-3zM12 13v7"),
     Back("M20 12H5M11 6l-6 6 6 6"),
+    Forward("M9 6l6 6-6 6"),
+    Check("M5 12.5l4.5 4.5L19 7.5"),
     Close("M6 6l12 12M18 6L6 18"),
     ;
 
@@ -51,16 +44,10 @@ enum class Icon(private val path: String) {
 @Composable
 internal fun Glyph(icon: Icon, label: String? = null, modifier: Modifier = Modifier) = Icon(icon.vector, label, modifier)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Badge(icon: Icon, active: Boolean, size: Dp = 64.dp) {
-    val bloom by animateFloatAsState(if (active) 1f else 0f, MaterialTheme.motionScheme.slowSpatialSpec())
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
-    val shape = GenericShape { s, _ ->
-        addPath(morph.toPath(bloom.coerceIn(0f, 1f)).apply { transform(Matrix().apply { scale(s.width, s.height) }) })
-    }
     val c = MaterialTheme.colorScheme
-    Box(Modifier.size(size).background(if (active) c.primary else c.surfaceContainerHighest, shape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).background(if (active) c.primary else c.surfaceContainerHighest, cookieShape(active)), contentAlignment = Alignment.Center) {
         Icon(icon.vector, null, Modifier.size(size * 0.45f), tint = if (active) c.onPrimary else c.onSurfaceVariant)
     }
 }

@@ -14,7 +14,8 @@ import androidx.compose.ui.graphics.luminance
 import np.com.manjultamrakar.relay.app.ui.App
 import np.com.manjultamrakar.relay.app.ui.Licenses
 import np.com.manjultamrakar.relay.app.ui.Shell
-import np.com.manjultamrakar.relay.app.ui.palette
+import np.com.manjultamrakar.relay.app.ui.customSeed
+import np.com.manjultamrakar.relay.app.ui.namedSeeds
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Scanner
 import np.com.manjultamrakar.relay.app.ui.Tab
@@ -272,7 +273,7 @@ class AppTest {
             phone.model.joining.first { it == null }
             assertEquals(1, phone.model.devices.value.size)
 
-            for ((i, st) in listOf(Settings(Theme.Dark, hue = 185), Settings(Theme.Light, hue = 295, vivid = false, roundLetters = false), Settings(Theme.Black, hue = 130)).withIndex()) {
+            for ((i, st) in listOf(Settings(Theme.Dark), Settings(Theme.Light, color = "matcha"), Settings(Theme.Dark, hue = 185), Settings(Theme.Light, hue = 295, vivid = false, roundLetters = false), Settings(Theme.Black, hue = 130)).withIndex()) {
                 mac.model.change { st }
                 mac.model.settings.first { it == st }
                 draw("look-$i", mac.model, 400, 1500, settings = st, tab = Tab.Settings)
@@ -297,14 +298,15 @@ class AppTest {
     @Test
     fun everyColorIsReadable() {
         val poor = mutableListOf<String>()
-        for (hue in 0..359 step 3) for (vivid in listOf(true, false)) for (dark in listOf(true, false)) palette(hue, vivid, dark).run {
+        val seeds = namedSeeds.associate { it.id to it.seed } + (0..359 step 9).flatMap { hue -> listOf(true, false).map { "hue $hue, vivid $it" to customSeed(hue, it) } }
+        for ((id, seed) in seeds) for ((dark, black) in listOf(false to false, true to false, true to true)) seed.scheme(dark, black).run {
             for ((name, text, behind) in listOf(
                 Triple("primary", onPrimary, primary), Triple("primaryContainer", onPrimaryContainer, primaryContainer),
                 Triple("secondaryContainer", onSecondaryContainer, secondaryContainer), Triple("surface", onSurface, surface),
-                Triple("card", onSurfaceVariant, surfaceContainer), Triple("link", primary, surfaceContainer), Triple("highest", onSurfaceVariant, surfaceContainerHighest),
+                Triple("card", onSurfaceVariant, surfaceContainerHigh), Triple("link", primary, surfaceContainerHigh), Triple("section", onSurfaceVariant, background), Triple("highest", onSurfaceVariant, surfaceContainerHighest),
             )) {
                 val (a, b) = listOf(text.luminance(), behind.luminance()).sortedDescending()
-                if ((a + 0.05) / (b + 0.05) < 4.5) poor += "$name at $hue, vivid $vivid, dark $dark: ${(a + 0.05) / (b + 0.05)}"
+                if ((a + 0.05) / (b + 0.05) < 4.5) poor += "$name at $id, dark $dark, black $black: ${(a + 0.05) / (b + 0.05)}"
             }
         }
         assertEquals(emptyList(), poor)
@@ -350,7 +352,7 @@ class AppTest {
         mac.model.pin(mac.model.clips.value.last())
         mac.model.transfers.first { it.size == 2 }.last().status.first { it.bytesDone > 1_500_000 }
         val out = File("build/screens").apply { mkdirs() }
-        draw("connection", mac.model, 400, 820, then = Offset(510f, 500f)) { click(Offset(700f, 280f)) }
+        draw("connection", mac.model, 400, 820, then = Offset(500f, 530f)) { click(Offset(664f, 312f)) }
         mac.model.copyReport(mac.model.devices.value.single())
         while (mac.platform.copied?.text?.startsWith("state: Connected") != true) delay(5)
         for (secret in listOf("Holiday", "Notes", "Pocket", "Studio", "kotlinlang")) assertTrue(secret !in mac.platform.copied!!.text!!, secret)

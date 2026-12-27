@@ -17,6 +17,7 @@ kotlin {
             api(libs.compose.material3)
             api(libs.compose.ui)
             implementation(libs.compose.resources)
+            implementation(libs.material.kolor)
         }
         named("jvmSharedMain") { dependencies { implementation(libs.zxing) } }
         jvmTest.dependencies {

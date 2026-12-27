@@ -9,7 +9,11 @@ NOTICES = ROOT / "apps/THIRD_PARTY_LICENSES.txt"
 CACHE = Path.home() / ".gradle/caches/modules-2/files-2.1"
 REPOS = ["https://repo1.maven.org/maven2", "https://dl.google.com/dl/android/maven2"]
 APACHE = "Apache-2.0"
-LICENSE_FILES = {"io.modelcontextprotocol": "https://raw.githubusercontent.com/modelcontextprotocol/kotlin-sdk/{}/LICENSE"}
+LICENSE_FILES = {
+    "io.modelcontextprotocol": "https://raw.githubusercontent.com/modelcontextprotocol/kotlin-sdk/{}/LICENSE",
+    "com.materialkolor": "https://raw.githubusercontent.com/jordond/MaterialKolor/{}/LICENSE",
+    "com.github.ajalt.colormath": "https://raw.githubusercontent.com/ajalt/colormath/{}/LICENSE",
+}
 
 INIT = """
 if (gradle.parent == null) gradle.rootProject {

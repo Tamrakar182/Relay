@@ -113,7 +113,7 @@ It is on Maven Central:
 
 ```kotlin
 repositories { google(); mavenCentral() }
-dependencies { implementation("np.com.manjultamrakar.relay:relay-direct:0.2.0") }
+dependencies { implementation("np.com.manjultamrakar.relay:relay-direct:0.3.0") }
 ```
 
 The other modules are `relay-messaging`, `relay-rpc`, `relay-streaming`, `relay-services`,

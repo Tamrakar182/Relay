@@ -8,6 +8,7 @@ jmdns = "3.6.5"
 compose = "1.13.0"
 activity-compose = "1.13.1"
 zxing = "3.6.0"
+material-kolor = "5.0.1"
 jna = "5.19.1"
 mcp = "0.17.0"
 camera = "1.7.0"
@@ -44,6 +45,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "material-kolor" }
 mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server-jvm", version.ref = "mcp" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 

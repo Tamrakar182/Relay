@@ -1,6 +1,7 @@
 package np.com.manjultamrakar.relay.app
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -18,24 +19,31 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Column
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import np.com.manjultamrakar.relay.AndroidStore
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.RelayConfig
@@ -139,6 +147,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             RelayTheme(s, if (Build.VERSION.SDK_INT >= 31) ({ systemColors(it) }) else null) {
+                BarIcons()
                 App(model, shell)
                 shared?.let { Share(model, it) { shared = null } }
             }
@@ -172,6 +181,19 @@ private fun systemColors(dark: Boolean): ColorScheme {
 }
 
 @Composable
+private fun BarIcons() {
+    val view = LocalView.current
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+}
+
+@Composable
 private fun Background(model: AppModel) {
     val context = LocalContext.current
     val ready by model.ready.collectAsState()
@@ -189,6 +211,7 @@ private fun Background(model: AppModel) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -196,8 +219,8 @@ private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
     if (!ready) return
     if (i.action == Intent.ACTION_VIEW) {
         AlertDialog(
-            close, { Button({ close(); model.accept(i.dataString.orEmpty()) }) { Text("Pair") } },
-            dismissButton = { TextButton(close) { Text("Cancel") } },
+            close, { Button({ close(); model.accept(i.dataString.orEmpty()) }, ButtonDefaults.shapes()) { Text("Pair") } },
+            dismissButton = { TextButton(close, ButtonDefaults.shapes()) { Text("Cancel") } },
             title = { Text("Pair with this device?") },
             text = { Text("Only continue if you just scanned an invitation from your own device.") },
         )
@@ -208,7 +231,7 @@ private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
     val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
     val devices by model.devices.collectAsState()
     AlertDialog(
-        close, { TextButton(close) { Text("Cancel") } },
+        close, { TextButton(close, ButtonDefaults.shapes()) { Text("Cancel") } },
         title = { Text(if (files.isEmpty()) "Send text to" else "Send ${files.size} file(s) to") },
         text = {
             Column {
@@ -216,11 +239,11 @@ private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
                 TextButton({
                     close()
                     if (files.isNotEmpty()) model.shelveFiles { safe.map { it.asSource(context) } } else if (text != null) model.shelveText(text)
-                }) { Text("The shelf") }
+                }, ButtonDefaults.shapes()) { Text("The shelf") }
                 for (d in devices) TextButton({
                     close()
                     if (files.isNotEmpty()) model.send(d.id) { safe.map { it.asSource(context) } } else if (text != null) model.sendText(d.id, text)
-                }) { Text(d.name) }
+                }, ButtonDefaults.shapes()) { Text(d.name) }
             }
         },
     )

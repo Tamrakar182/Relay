@@ -5,24 +5,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,23 +42,18 @@ import np.com.manjultamrakar.relay.transfer.Transfer
 import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
 
 @Composable
-internal fun Card(content: @Composable () -> Unit) =
-    Surface(Modifier.fillMaxWidth().padding(16.dp, 5.dp), RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceContainer) {
-        Box(Modifier.padding(20.dp, 14.dp)) { content() }
-    }
-
-@Composable
 internal fun TransfersScreen(model: AppModel, modifier: Modifier) {
     val all by model.transfers.collectAsState()
     val history by model.history.collectAsState()
     val current = all.map { it.id }.toSet()
     val earlier = history.filter { it.id !in current }
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 96.dp)) {
-        item { Heading("Transfers") { if (all.isNotEmpty() || earlier.isNotEmpty()) TextButton(model::clearFinished) { Text("Clear finished") } } }
-        if (all.isEmpty() && earlier.isEmpty()) item { Nothing(Icon.Transfers, "No transfers", "Files go straight to the other device. If there's no direct way, they stay here.") }
-        items(all.asReversed(), { "${it.device}/${it.id}" }) { Card { TransferRow(model, it) } }
-        if (earlier.isNotEmpty()) item { Section("Earlier") }
-        items(earlier, { "past/${it.id}/${it.atMillis}" }) { Card { PastRow(model, it) } }
+    TabPage("Transfers", modifier, { if (all.isNotEmpty() || earlier.isNotEmpty()) MorphTextButton(model::clearFinished) { Text("Clear finished") } }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            if (all.isEmpty() && earlier.isEmpty()) item { Nothing(Icon.Transfers, "No transfers", "Files go straight to the other device. If there's no direct way, they stay here.") }
+            segments(all.asReversed(), { "${it.device}/${it.id}" }) { TransferRow(model, it) }
+            if (earlier.isNotEmpty()) item { Section("Earlier") }
+            segments(earlier, { "past/${it.id}/${it.atMillis}" }) { PastRow(model, it) }
+        }
     }
 }
 
@@ -75,7 +65,7 @@ private fun TransferRow(model: AppModel, t: Transfer) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val first = t.files.firstOrNull()?.path.orEmpty()
         Text(if (t.files.size > 1) "$first and ${t.files.size - 1} more" else first, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text((if (t.outgoing) "To " else "From ") + model.nameOf(t.device), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text((if (t.outgoing) "To " else "From ") + model.nameOf(t.device), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!s.phase.isFinal) {
             val part = if (s.bytesTotal > 0) s.bytesDone.toFloat() / s.bytesTotal else 0f
             LinearWavyProgressIndicator({ part }, Modifier.fillMaxWidth(), amplitude = { if (s.phase == Phase.Active) 1f else 0f })
@@ -94,12 +84,12 @@ private fun TransferRow(model: AppModel, t: Transfer) {
                     Phase.Failed -> s.error?.let(::explain) ?: "Failed"
                     Phase.Cancelled -> "Cancelled"
                 },
-                Modifier.weight(1f).padding(vertical = 8.dp),
+                Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
             )
-            if (t.outgoing && s.phase == Phase.Paused) TextButton(t::resume) { Text("Resume") }
-            if (t.outgoing && (s.phase == Phase.Active || s.phase == Phase.Waiting)) TextButton(t::pause) { Text("Pause") }
-            if (!s.phase.isFinal) TextButton(t::cancel) { Text("Cancel") }
-            if (s.phase == Phase.Completed && saved.size == 1) TextButton({ model.open(saved.single()) }) { Text("Open") }
+            if (t.outgoing && s.phase == Phase.Paused) MorphTextButton(t::resume) { Text("Resume") }
+            if (t.outgoing && (s.phase == Phase.Active || s.phase == Phase.Waiting)) MorphTextButton(t::pause) { Text("Pause") }
+            if (!s.phase.isFinal) MorphTextButton(t::cancel) { Text("Cancel") }
+            if (s.phase == Phase.Completed && saved.size == 1) MorphTextButton({ model.open(saved.single()) }) { Text("Open") }
         }
     }
 }
@@ -110,15 +100,15 @@ private fun PastRow(model: AppModel, p: Past) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (p.count > 1) "${p.name} and ${p.count - 1} more" else p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text((if (p.outgoing) "To " else "From ") + p.device, color = quiet)
+            Text((if (p.outgoing) "To " else "From ") + p.device, style = MaterialTheme.typography.bodyMedium, color = quiet)
             val what = when (p.outcome) {
                 Outcome.Done -> size(p.bytes)
                 Outcome.Failed -> "Failed"
                 Outcome.Cancelled -> "Cancelled"
             }
-            Text("$what · ${ago((Clock.System.now().toEpochMilliseconds() - p.atMillis).milliseconds)}", color = quiet)
+            Text("$what · ${ago((Clock.System.now().toEpochMilliseconds() - p.atMillis).milliseconds)}", style = MaterialTheme.typography.bodyMedium, color = quiet)
         }
-        p.location?.let { TextButton({ model.open(it) }) { Text("Open") } }
+        p.location?.let { MorphTextButton({ model.open(it) }) { Text("Open") } }
     }
 }
 
@@ -137,14 +127,15 @@ internal fun ClipboardScreen(model: AppModel, modifier: Modifier) {
     val clips by model.clips.collectAsState()
     var search by remember { mutableStateOf("") }
     val shown = clips.filter { search.isBlank() || it.content.text?.contains(search, true) == true }.sortedByDescending { it.pinned }
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 96.dp)) {
-        item { Heading("Clipboard") { if (clips.any { !it.pinned }) TextButton(model::clearClips) { Text("Clear") } } }
-        if (clips.isEmpty()) item {
-            Nothing(Icon.Clipboard, "Nothing copied yet", "Send something from a device's card, or turn on clipboard sharing in Settings.")
-        } else item {
-            OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(16.dp, 4.dp), label = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(24.dp))
+    TabPage("Clipboard", modifier, { if (clips.any { !it.pinned }) MorphTextButton(model::clearClips) { Text("Clear") } }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            if (clips.isEmpty()) item {
+                Nothing(Icon.Clipboard, "Nothing copied yet", "Send something from a device's card, or turn on clipboard sharing in Settings.")
+            } else item {
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(margin, 0.dp, margin, 12.dp), label = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(24.dp))
+            }
+            segments(shown, { it.id }) { ClipRow(model, it) }
         }
-        items(shown, { it.id }) { Card { ClipRow(model, it) } }
     }
 }
 
@@ -153,26 +144,22 @@ private fun ClipRow(model: AppModel, c: Clip) {
     var menu by remember { mutableStateOf(false) }
     Column {
         Text(c.content.text ?: "Image · ${size(c.content.image?.size?.toLong() ?: 0)}", maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                (if (c.content.isUrl) "Link · " else "") + model.nameOf(c.origin) + if (c.pinned) " · Pinned" else "",
-                Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge,
-            )
-            TextButton({ model.copy(c) }) { Text("Copy") }
+        Detail((if (c.content.isUrl) "Link · " else "") + model.nameOf(c.origin) + if (c.pinned) " · Pinned" else "")
+        Row(Modifier.fillMaxWidth(), Arrangement.End, Alignment.CenterVertically) {
+            MorphTextButton({ model.copy(c) }) { Text("Copy") }
             Box {
-                TextButton({ menu = true }) { Text("Send") }
+                MorphTextButton({ menu = true }) { Text("Send") }
                 DropdownMenu(menu, { menu = false }) {
                     val devices by model.devices.collectAsState()
                     if (devices.isEmpty()) DropdownMenuItem({ Text("No paired devices") }, {}, enabled = false)
                     for (d in devices) DropdownMenuItem({ Text(d.name) }, { menu = false; model.send(d.id, c) })
                 }
             }
-            IconButton({ model.pin(c) }) {
-                CompositionLocalProvider(LocalContentColor provides if (c.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) {
-                    Glyph(Icon.Pin, if (c.pinned) "Unpin" else "Pin")
-                }
-            }
-            IconButton({ model.remove(c) }) { Glyph(Icon.Close, "Remove") }
+            MorphIconButton(
+                Icon.Pin, if (c.pinned) "Unpin" else "Pin", { model.pin(c) },
+                if (c.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            MorphIconButton(Icon.Close, "Remove", { model.remove(c) })
         }
     }
 }
