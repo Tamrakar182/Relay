@@ -1,5 +1,5 @@
 # Pushing a tag such as v0.1.0 tests, signs and publishes a release with the
-# Android app. mac-app.yml then adds the Mac files and updates Homebrew.
+# Android app. scripts/publish-mac.sh then adds the Mac files and updates Homebrew.
 # docs/RELEASING.md has the setup.
 name: Release
 
@@ -69,12 +69,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Relay $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
-
-  mac:
-    name: Mac
-    needs: android
-    permissions:
-      contents: write
-    uses: ./.github/workflows/mac-app.yml
-    secrets:
-      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}

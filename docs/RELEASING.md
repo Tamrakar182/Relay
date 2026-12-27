@@ -31,7 +31,7 @@ keyPassword=...
 
 Without it, release builds are signed with the debug key: fine for testing, never for publishing.
 
-For the release to update [the Homebrew tap](https://github.com/Tamrakar182/homebrew-tap), add
+For the Mac workflow to update [the Homebrew tap](https://github.com/Tamrakar182/homebrew-tap), add
 a fine-grained token that may write the contents of `homebrew-tap` and nothing else:
 
 ```sh
@@ -48,10 +48,10 @@ and bug form send people there.
 2. Try the Mac files: `gh workflow run mac-app.yml`. CI doesn't build them.
 3. When CI is green on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    tests, builds and checks the Android app, and publishes the release.
-4. The same workflow then builds the Mac files on a Mac, adds them to the release and updates
-   Homebrew. If that part fails or waits too long for a Mac, cancel it and use one of these:
+4. When it is done, add the Mac files and update Homebrew, in one of two ways:
     - On your own Mac, in a few minutes: `git switch --detach v<version> && scripts/publish-mac.sh`
-    - On GitHub: `gh workflow run mac-app.yml --ref v<version>`
+    - On GitHub, which can keep you waiting for a Mac:
+      `gh workflow run mac-app.yml --ref v<version>`
 5. Publish the SDK to Maven Central from a Mac, as described below.
 
 Homebrew's files hold the checksums of those in the release. If you ever replace one by hand, run
@@ -62,8 +62,8 @@ Homebrew's files hold the checksums of those in the release. If you ever replace
 |               | Starts                          | Runs on |                                                                                 |
 |---------------|---------------------------------|---------|---------------------------------------------------------------------------------|
 | `ci.yml`      | Pushes to `main`, pull requests | Linux   | Engine, SDK on a simulated network, Android app, the real engine on an emulator |
-| `release.yml` | A `v*` tag                      | Linux   | Signs and publishes the Android app, then runs `mac-app.yml`                    |
-| `mac-app.yml` | After `release.yml`, or by hand | Mac     | All Mac tests, the files below that need a Mac, and Homebrew                    |
+| `release.yml` | A `v*` tag                      | Linux   | Signs and publishes the Android app                                             |
+| `mac-app.yml` | By hand                         | Mac     | All Mac tests, the files below that need a Mac, and Homebrew                    |
 
 ## What's in a release
 
