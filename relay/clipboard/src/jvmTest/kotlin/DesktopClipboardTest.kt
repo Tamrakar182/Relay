@@ -1,4 +1,4 @@
-package com.tamrakar.relay.clipboard
+package np.com.manjultamrakar.relay.clipboard
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

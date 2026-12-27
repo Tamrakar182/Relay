@@ -1,4 +1,4 @@
-package com.tamrakar.relay.app
+package np.com.manjultamrakar.relay.app
 
 import com.sun.jna.Function
 import com.sun.jna.NativeLibrary

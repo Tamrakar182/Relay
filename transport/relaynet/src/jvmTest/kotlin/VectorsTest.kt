@@ -1,4 +1,4 @@
-package com.tamrakar.relay.nativenet
+package np.com.manjultamrakar.relay.nativenet
 
 import java.io.File
 import kotlin.test.Test

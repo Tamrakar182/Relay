@@ -1,20 +1,7 @@
-package com.tamrakar.relay.app
+package np.com.manjultamrakar.relay.app
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import com.tamrakar.relay.ConnectionState
-import com.tamrakar.relay.InMemoryStore
-import com.tamrakar.relay.RelayConfig
-import com.tamrakar.relay.app.ui.App
-import com.tamrakar.relay.app.ui.RelayTheme
-import com.tamrakar.relay.app.ui.Shell
-import com.tamrakar.relay.app.ui.Tab
-import com.tamrakar.relay.clipboard.ClipContent
-import com.tamrakar.relay.clipboard.SystemClipboard
-import com.tamrakar.relay.direct.direct
-import com.tamrakar.relay.transfer.FileSource
-import com.tamrakar.relay.transfer.FolderDestination
-import com.tamrakar.relay.transfer.asSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -23,6 +10,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import np.com.manjultamrakar.relay.ConnectionState
+import np.com.manjultamrakar.relay.InMemoryStore
+import np.com.manjultamrakar.relay.RelayConfig
+import np.com.manjultamrakar.relay.app.ui.App
+import np.com.manjultamrakar.relay.app.ui.RelayTheme
+import np.com.manjultamrakar.relay.app.ui.Shell
+import np.com.manjultamrakar.relay.app.ui.Tab
+import np.com.manjultamrakar.relay.clipboard.ClipContent
+import np.com.manjultamrakar.relay.clipboard.SystemClipboard
+import np.com.manjultamrakar.relay.direct.direct
+import np.com.manjultamrakar.relay.transfer.FileSource
+import np.com.manjultamrakar.relay.transfer.FolderDestination
+import np.com.manjultamrakar.relay.transfer.asSources
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assume.assumeTrue
 import java.io.File
@@ -84,11 +84,11 @@ class ScreenshotTest : PhoneTest() {
         try {
             withTimeout(150.seconds) {
                 mac.ready.first { it }
-                adb("shell", "pm grant com.tamrakar.relay.app android.permission.POST_NOTIFICATIONS")
+                adb("shell", "pm grant np.com.manjultamrakar.relay.app android.permission.POST_NOTIFICATIONS")
                 mac.invite()
                 val code = mac.invitation.first { it != null }!!.code
                 val approving = launch { mac.answer(mac.questions.first { it.isNotEmpty() }.first(), true) }
-                adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' com.tamrakar.relay.app")
+                adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' np.com.manjultamrakar.relay.app")
                 tap("Pair")
                 while (withTimeoutOrNull(4.seconds) { approving.join() } == null) find("Pair")?.let { tap("Pair") }
                 val phone = mac.devices.first { it.singleOrNull()?.state == ConnectionState.Connected }.single()

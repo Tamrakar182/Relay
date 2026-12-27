@@ -1,16 +1,16 @@
-package com.tamrakar.relay.app
+package np.com.manjultamrakar.relay.app
 
-import com.tamrakar.relay.InMemoryStore
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.clipboard.ClipContent
-import com.tamrakar.relay.clipboard.Clipboard
-import com.tamrakar.relay.clipboard.clipboard
-import com.tamrakar.relay.direct.direct
-import com.tamrakar.relay.services.registerService
-import com.tamrakar.relay.services.service
-import com.tamrakar.relay.transfer.Transfers
-import com.tamrakar.relay.transfer.asSources
-import com.tamrakar.relay.transfer.transfers
+import np.com.manjultamrakar.relay.InMemoryStore
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.clipboard.ClipContent
+import np.com.manjultamrakar.relay.clipboard.Clipboard
+import np.com.manjultamrakar.relay.clipboard.clipboard
+import np.com.manjultamrakar.relay.direct.direct
+import np.com.manjultamrakar.relay.services.registerService
+import np.com.manjultamrakar.relay.services.service
+import np.com.manjultamrakar.relay.transfer.Transfers
+import np.com.manjultamrakar.relay.transfer.asSources
+import np.com.manjultamrakar.relay.transfer.transfers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.cancelAndJoin
@@ -57,7 +57,7 @@ class AppOnDeviceTest : PhoneTest() {
     fun pairsAndReceivesThroughTheApp() = runBlocking(Dispatchers.Default) {
         assumeTrue("set RELAY_APP_DEVICE", serial != null)
         val relay = Relay.create {
-            namespace = "com.tamrakar.relay.app"
+            namespace = "np.com.manjultamrakar.relay.app"
             device { name = "Test computer" }
             store = InMemoryStore()
             defaultPermissions = setOf(Transfers.SEND, Clipboard.SEND)
@@ -74,14 +74,14 @@ class AppOnDeviceTest : PhoneTest() {
         relay.start()
         try {
             withTimeout(180.seconds) {
-                adb("shell", "pm grant com.tamrakar.relay.app android.permission.POST_NOTIFICATIONS")
+                adb("shell", "pm grant np.com.manjultamrakar.relay.app android.permission.POST_NOTIFICATIONS")
                 val code = relay.pairing.createInvite().code
                 if (camera != null) {
                     picture(code, File(camera))
-                    adb("shell", "pm grant com.tamrakar.relay.app android.permission.CAMERA")
-                    adb("shell", "am start -W -n com.tamrakar.relay.app/.MainActivity")
+                    adb("shell", "pm grant np.com.manjultamrakar.relay.app android.permission.CAMERA")
+                    adb("shell", "am start -W -n np.com.manjultamrakar.relay.app/.MainActivity")
                 } else {
-                    adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' com.tamrakar.relay.app")
+                    adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' np.com.manjultamrakar.relay.app")
                 }
                 tap("Pair")
                 val again = launch {
@@ -111,7 +111,7 @@ class AppOnDeviceTest : PhoneTest() {
                 tap("Get")
                 relay.transfers.all.first { l -> l.any { it.files.first().path == shelved.name } }.first { it.files.first().path == shelved.name }.await()
                 assertReceived(shelved)
-                adb("shell", "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT shared-to-shelf -p com.tamrakar.relay.app")
+                adb("shell", "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT shared-to-shelf -p np.com.manjultamrakar.relay.app")
                 tap("The shelf")
                 var there = emptyList<ShelfItem>()
                 while (there.isEmpty()) { delay(200); there = relay.service(phone.id, Shelf.SERVICE).request("list", Unit) }
@@ -123,7 +123,7 @@ class AppOnDeviceTest : PhoneTest() {
                 delay(1.seconds)
                 adb("shell", "input keyevent HOME")
                 delay(1.seconds)
-                val tile = "com.tamrakar.relay.app/.ClipboardTile"
+                val tile = "np.com.manjultamrakar.relay.app/.ClipboardTile"
                 adb("shell", "cmd statusbar add-tile $tile; cmd statusbar expand-settings; sleep 2; cmd statusbar click-tile $tile")
                 relay.clipboard.history.first { l -> l.any { it.origin == phone.id && it.content.text == "hello from a computer" } }
                 println("tile: sent")
@@ -147,7 +147,7 @@ class AppOnDeviceTest : PhoneTest() {
                     adb("shell", "dumpsys deviceidle unforce; dumpsys battery reset; input keyevent WAKEUP; wm dismiss-keyguard")
                     away.delete(); asleep.delete()
                 }
-                assertTrue("FATAL" !in adb("logcat", "-d", "--pid=" + adb("shell", "pidof", "com.tamrakar.relay.app").trim()))
+                assertTrue("FATAL" !in adb("logcat", "-d", "--pid=" + adb("shell", "pidof", "np.com.manjultamrakar.relay.app").trim()))
             }
         } finally {
             relay.stop()

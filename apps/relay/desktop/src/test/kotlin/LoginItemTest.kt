@@ -1,4 +1,4 @@
-package com.tamrakar.relay.app
+package np.com.manjultamrakar.relay.app
 
 import java.io.File
 import kotlin.test.Test
@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class LoginItemTest {
     private val home = File.createTempFile("relay-login", "").apply { delete(); mkdirs(); deleteOnExit() }
-    private val file = File(home, "Library/LaunchAgents/com.tamrakar.relay.app.plist")
+    private val file = File(home, "Library/LaunchAgents/np.com.manjultamrakar.relay.app.plist")
 
     @Test
     fun writesAValidFileAndRemovesIt() {
@@ -20,6 +20,14 @@ class LoginItemTest {
         }
         item.set(false)
         assertTrue(!file.exists())
+        home.deleteRecursively()
+    }
+
+    @Test
+    fun replacesTheFileFromBeforeTheRename() {
+        val old = File(home, "Library/LaunchAgents/com.tamrakar.relay.app.plist").apply { parentFile.mkdirs(); writeText("old") }
+        LoginItem("/Applications/Relay.app/Contents/MacOS/Relay", home).set(true)
+        assertTrue(file.exists() && !old.exists())
         home.deleteRecursively()
     }
 

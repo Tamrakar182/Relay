@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include "_cgo_export.h"
 
-#define FN(ret, name) JNIEXPORT ret JNICALL Java_com_tamrakar_relay_nativenet_Native_##name
+#define FN(ret, name) JNIEXPORT ret JNICALL Java_np_com_manjultamrakar_relay_nativenet_Native_##name
 #define INVALID (-2)
 
 typedef struct { void *p; jsize n; } bytes;

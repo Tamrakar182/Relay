@@ -1,12 +1,5 @@
-package com.tamrakar.relay.messaging
+package np.com.manjultamrakar.relay.messaging
 
-import com.tamrakar.relay.InMemoryStore
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.RelayError
-import com.tamrakar.relay.RelayException
-import com.tamrakar.relay.testing.SimulatedNetwork
-import com.tamrakar.relay.testing.pair
-import com.tamrakar.relay.testing.testRelay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -18,6 +11,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
+import np.com.manjultamrakar.relay.InMemoryStore
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.RelayError
+import np.com.manjultamrakar.relay.RelayException
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.testing.pair
+import np.com.manjultamrakar.relay.testing.testRelay
 import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals

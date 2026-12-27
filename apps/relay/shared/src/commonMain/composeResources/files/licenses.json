@@ -615,7 +615,7 @@
   },
   {
    "name": "github.com/pion/ice/v4",
-   "version": "v4.4.10",
+   "version": "v4.4.11",
    "license": "MIT",
    "text": 8
   },
@@ -645,7 +645,7 @@
   },
   {
    "name": "github.com/pion/transport/v5",
-   "version": "v5.0.1",
+   "version": "v5.1.7",
    "license": "MIT",
    "text": 8
   },
@@ -777,7 +777,7 @@
   },
   {
    "name": "golang.org/x/sys",
-   "version": "v0.50.0",
+   "version": "v0.51.0",
    "license": "BSD-3-Clause",
    "text": 6
   },
@@ -899,17 +899,6 @@
    ]
   },
   {
-   "name": "org.jetbrains.compose.desktop",
-   "version": "1.13.0",
-   "license": "Apache-2.0",
-   "text": 0,
-   "parts": [
-    "desktop",
-    "desktop-jvm",
-    "desktop-jvm-macos-arm64"
-   ]
-  },
-  {
    "name": "org.jetbrains.compose.foundation",
    "version": "1.13.0",
    "license": "Apache-2.0",
@@ -929,8 +918,6 @@
    "license": "Apache-2.0",
    "text": 0,
    "parts": [
-    "material",
-    "material-desktop",
     "material-ripple",
     "material-ripple-android",
     "material-ripple-desktop"
@@ -986,8 +973,6 @@
     "ui-text",
     "ui-text-android",
     "ui-text-desktop",
-    "ui-tooling-preview",
-    "ui-tooling-preview-desktop",
     "ui-unit",
     "ui-unit-android",
     "ui-unit-desktop",

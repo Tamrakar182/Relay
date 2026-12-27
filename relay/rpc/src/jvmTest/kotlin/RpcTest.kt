@@ -1,12 +1,5 @@
-package com.tamrakar.relay.rpc
+package np.com.manjultamrakar.relay.rpc
 
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.RelayError
-import com.tamrakar.relay.RelayException
-import com.tamrakar.relay.testing.SimulatedNetwork
-import com.tamrakar.relay.testing.pair
-import com.tamrakar.relay.testing.testRelay
-import com.tamrakar.relay.transport.use
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +9,13 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.RelayError
+import np.com.manjultamrakar.relay.RelayException
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.testing.pair
+import np.com.manjultamrakar.relay.testing.testRelay
+import np.com.manjultamrakar.relay.transport.use
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -50,7 +50,7 @@ class RpcTest {
     fun failuresAreTyped() = test { a, b ->
         val to = a.deviceId!!
         a.handle<Int, Int>("boom") { error("detail") }
-        a.handle<Int, Int>("private", com.tamrakar.relay.Permission("other")) { it }
+        a.handle<Int, Int>("private", np.com.manjultamrakar.relay.Permission("other")) { it }
         b.handle<Int, Int>("m") { it }
         error(RelayError.HandlerFailed) { b.request<Int, Int>(to, "boom", 1) }
         error(RelayError.MalformedData) { b.request<String, Int>(to, "boom", "x") }
@@ -61,7 +61,7 @@ class RpcTest {
 
     @Test
     fun aRefusalIsHeardBeforeTheRequestIsSent() = test { a, b ->
-        a.handle<Int, Int>("private", com.tamrakar.relay.Permission("other")) { it }
+        a.handle<Int, Int>("private", np.com.manjultamrakar.relay.Permission("other")) { it }
         for ((method, error) in listOf("private" to RelayError.PermissionDenied, "missing" to RelayError.ServiceUnavailable)) error(error) {
             b.openStream(a.deviceId!!, "rpc:$method").use { s ->
                 kotlinx.coroutines.delay(100)

@@ -7,10 +7,10 @@ fun signing(property: String, variable: String): String? = local.getProperty(pro
 val keystore = signing("storeFile", "RELAY_KEYSTORE")
 
 android {
-    namespace = "com.tamrakar.relay.app"
+    namespace = "np.com.manjultamrakar.relay.app"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "com.tamrakar.relay.app"
+        applicationId = "np.com.manjultamrakar.relay.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = 36
         versionCode = version.toString().substringBefore('-').split('.').fold(0) { all, part -> all * 100 + part.toInt() }

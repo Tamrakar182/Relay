@@ -3,7 +3,7 @@ plugins { id("relay.compose") }
 kotlin {
     explicitApi = org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode.Disabled
     android {
-        namespace = "com.tamrakar.relay.app.shared"
+        namespace = "np.com.manjultamrakar.relay.app.shared"
         compileSdk { version = release(37) { minorApiLevel = 1 } }
         androidResources { enable = true }
     }
@@ -21,9 +21,9 @@ kotlin {
         named("jvmSharedMain") { dependencies { implementation(libs.zxing) } }
         jvmTest.dependencies {
             implementation(project(":relay:testing"))
-            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui)
         }
     }
 }
 
-compose.resources { packageOfResClass = "com.tamrakar.relay.app.resources" }
+compose.resources { packageOfResClass = "np.com.manjultamrakar.relay.app.resources" }

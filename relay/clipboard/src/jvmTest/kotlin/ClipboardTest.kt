@@ -1,12 +1,5 @@
-package com.tamrakar.relay.clipboard
+package np.com.manjultamrakar.relay.clipboard
 
-import com.tamrakar.relay.InMemoryStore
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.RelayError
-import com.tamrakar.relay.RelayException
-import com.tamrakar.relay.testing.SimulatedNetwork
-import com.tamrakar.relay.testing.pair
-import com.tamrakar.relay.testing.testRelay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -15,6 +8,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import np.com.manjultamrakar.relay.InMemoryStore
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.RelayError
+import np.com.manjultamrakar.relay.RelayException
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.testing.pair
+import np.com.manjultamrakar.relay.testing.testRelay
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

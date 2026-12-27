@@ -1,14 +1,5 @@
-package com.tamrakar.relay.mcp
+package np.com.manjultamrakar.relay.mcp
 
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.clipboard.Clipboard
-import com.tamrakar.relay.clipboard.clipboard
-import com.tamrakar.relay.testing.SimulatedNetwork
-import com.tamrakar.relay.testing.pair
-import com.tamrakar.relay.testing.testRelay
-import com.tamrakar.relay.transfer.FolderDestination
-import com.tamrakar.relay.transfer.Transfers
-import com.tamrakar.relay.transfer.transfers
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -23,6 +14,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.clipboard.Clipboard
+import np.com.manjultamrakar.relay.clipboard.clipboard
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.testing.pair
+import np.com.manjultamrakar.relay.testing.testRelay
+import np.com.manjultamrakar.relay.transfer.FolderDestination
+import np.com.manjultamrakar.relay.transfer.Transfers
+import np.com.manjultamrakar.relay.transfer.transfers
 import java.io.BufferedReader
 import java.io.File
 import java.io.PipedInputStream

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-serial=$1 vpn=com.tamrakar.relay.transport.direct.test app=com.tamrakar.relay.app
+serial=$1 vpn=np.com.manjultamrakar.relay.transport.direct.test app=np.com.manjultamrakar.relay.app
 [[ $serial == emulator-* ]] || { echo "only for emulators: it would end a VPN in use" >&2; exit 2; }
 a() { "${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb" -s "$serial" "$@"; }
 a install -r -t "$(find transport/direct/build/outputs -name '*.apk' | head -1)" >/dev/null
 a install -r "$(find apps/relay/android/build/outputs/apk/debug -name '*.apk')" >/dev/null
 a shell pm clear $app >/dev/null
 uid=$(a shell dumpsys package $app | grep -oE '(appId|userId)=[0-9]+' | head -1 | cut -d= -f2)
-vpn() { a shell am start -n $vpn/com.tamrakar.relay.direct.TestVpnActivity ${1:+--es routes "$1"} >/dev/null; }
+vpn() { a shell am start -n $vpn/np.com.manjultamrakar.relay.direct.TestVpnActivity ${1:+--es routes "$1"} >/dev/null; }
 up() {
   vpn "$1"
   for _ in $(seq 40); do a shell ip route get 100.64.0.9 uid "$uid" 2>/dev/null | grep -q 'dev tun' && return; sleep 0.25; done

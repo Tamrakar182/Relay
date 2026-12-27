@@ -1,12 +1,12 @@
-package com.tamrakar.relay.streaming
+package np.com.manjultamrakar.relay.streaming
 
-import com.tamrakar.relay.Permission
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.RelayError
-import com.tamrakar.relay.RelayException
-import com.tamrakar.relay.testing.SimulatedNetwork
-import com.tamrakar.relay.testing.pair
-import com.tamrakar.relay.testing.testRelay
+import np.com.manjultamrakar.relay.Permission
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.RelayError
+import np.com.manjultamrakar.relay.RelayException
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.testing.pair
+import np.com.manjultamrakar.relay.testing.testRelay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -73,14 +73,14 @@ public class Icons {
         try (var files = Files.walk(set.getParent())) {
             for (var f : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(f);
         }
-        ImageIO.write(tile(512), "png", Path.of("apps/relay/desktop/src/main/resources/icon.png").toFile());
+        ImageIO.write(tile(512), "png", Path.of("apps/relay/desktop/src/main/composeResources/drawable/icon.png").toFile());
         ImageIO.write(tile(256), "png", Path.of("docs/images/icon.png").toFile());
 
         var res = Path.of("apps/relay/android/src/main/res/drawable");
         Files.writeString(res.resolve("ic_launcher_foreground.xml"), vector(108, 72 / 48.0 * .74, "#FFF8F4", false));
         Files.writeString(res.resolve("ic_launcher_monochrome.xml"), vector(108, 72 / 48.0 * .74, "#FFFFFF", false));
         Files.writeString(res.resolve("ic_notify.xml"), vector(24, 22 / 40.0, "#FFFFFF", true));
-        Files.writeString(Path.of("apps/relay/desktop/src/main/resources/tray.xml"), vector(24, 22 / 40.0, "#FFFFFF", true));
+        Files.writeString(Path.of("apps/relay/desktop/src/main/composeResources/drawable/tray.xml"), vector(24, 22 / 40.0, "#FFFFFF", true));
         Files.writeString(res.resolve("ic_launcher_background.xml"), """
             <!-- Made by scripts/Icons.java. -->
             <shape xmlns:android="http://schemas.android.com/apk/res/android">

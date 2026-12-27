@@ -84,8 +84,8 @@ macOS refuses versions below 1.0, so until then the Mac app calls itself 1.0.0.
 
 ## Not set up
 
-- **Maven Central.** It needs a namespace you can prove is yours: `com.tamrakar` requires owning
-  tamrakar.com, while `io.github.tamrakar182` comes with the GitHub account. It also needs signed
-  packages and a documentation jar for each. The licenses of the Go libraries inside
-  `relay-relaynet` should go into it too; they are in `apps/THIRD_PARTY_LICENSES.txt`.
+- **Maven Central.** The namespace `np.com.manjultamrakar` has to be verified there with a DNS record on
+  manjultamrakar.com.np. It also needs signed packages and a documentation jar for each. The licenses
+  of the Go libraries inside `relay-relaynet` should go into it too; they are in
+  `apps/THIRD_PARTY_LICENSES.txt`.
 - **iPhone.** Neither the SDK nor the app has an iOS version.

@@ -12,12 +12,13 @@ cask "relay-app" do
 
   app "Relay.app"
 
-  uninstall quit: "com.tamrakar.relay.app"
+  uninstall quit: "np.com.manjultamrakar.relay.app"
 
-  zap launchctl: "com.tamrakar.relay.app",
+  zap launchctl: ["np.com.manjultamrakar.relay.app", "com.tamrakar.relay.app"],
       trash:     [
         "~/.relay-app",
         "~/Library/LaunchAgents/com.tamrakar.relay.app.plist",
+        "~/Library/LaunchAgents/np.com.manjultamrakar.relay.app.plist",
       ]
 
   caveats <<~EOS

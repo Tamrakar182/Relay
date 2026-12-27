@@ -1,12 +1,5 @@
-package com.tamrakar.relay.transfer
+package np.com.manjultamrakar.relay.transfer
 
-import com.tamrakar.relay.FileStore
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.RelayError
-import com.tamrakar.relay.RelayException
-import com.tamrakar.relay.testing.SimulatedNetwork
-import com.tamrakar.relay.testing.pair
-import com.tamrakar.relay.testing.testRelay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -14,6 +7,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import np.com.manjultamrakar.relay.FileStore
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.RelayError
+import np.com.manjultamrakar.relay.RelayException
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.testing.pair
+import np.com.manjultamrakar.relay.testing.testRelay
 import java.io.File
 import java.nio.file.Files
 import java.util.Random
@@ -41,7 +41,7 @@ class TransferTest {
         writeBytes(ByteArray(size).also { Random(seed).nextBytes(it) })
     }
 
-    private fun relay(name: String, block: com.tamrakar.relay.RelayConfig.Builder.() -> Unit = {}) =
+    private fun relay(name: String, block: np.com.manjultamrakar.relay.RelayConfig.Builder.() -> Unit = {}) =
         testRelay(name, net, setOf(Transfers.SEND), block)
 
     private fun test(block: suspend CoroutineScope.(Relay, Relay) -> Unit) = runBlocking(Dispatchers.Default) {

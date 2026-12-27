@@ -5,13 +5,16 @@ plugins { id("relay.desktop-app") }
 dependencies {
     implementation(project(":apps:relay:shared"))
     implementation(project(":transport:direct"))
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.resources)
     implementation(libs.jna)
     testImplementation(kotlin("test-junit"))
 }
 
+compose.resources { packageOfResClass = "np.com.manjultamrakar.relay.app.desktop.resources" }
+
 compose.desktop.application {
-    mainClass = "com.tamrakar.relay.app.MainKt"
+    mainClass = "np.com.manjultamrakar.relay.app.MainKt"
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-Xdock:name=Relay", "-Dapple.awt.application.name=Relay")
     nativeDistributions {
@@ -19,7 +22,7 @@ compose.desktop.application {
         packageName = "Relay"
         packageVersion = "1.0.0"
         macOS {
-            bundleID = "com.tamrakar.relay.app"
+            bundleID = "np.com.manjultamrakar.relay.app"
             iconFile.set(file("icons/relay.icns"))
         }
     }

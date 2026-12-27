@@ -1,18 +1,18 @@
-import com.tamrakar.relay.FileStore
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.direct.direct
-import com.tamrakar.relay.messaging.Messaging
-import com.tamrakar.relay.messaging.messaging
-import com.tamrakar.relay.rpc.CallMethods
-import com.tamrakar.relay.rpc.handle
-import com.tamrakar.relay.rpc.request
-import com.tamrakar.relay.transfer.FolderDestination
-import com.tamrakar.relay.transfer.Transfers
-import com.tamrakar.relay.transfer.asSources
-import com.tamrakar.relay.transfer.transfers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import np.com.manjultamrakar.relay.FileStore
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.direct.direct
+import np.com.manjultamrakar.relay.messaging.Messaging
+import np.com.manjultamrakar.relay.messaging.messaging
+import np.com.manjultamrakar.relay.rpc.CallMethods
+import np.com.manjultamrakar.relay.rpc.handle
+import np.com.manjultamrakar.relay.rpc.request
+import np.com.manjultamrakar.relay.transfer.FolderDestination
+import np.com.manjultamrakar.relay.transfer.Transfers
+import np.com.manjultamrakar.relay.transfer.asSources
+import np.com.manjultamrakar.relay.transfer.transfers
 import java.io.File
 
 @Serializable

@@ -1,7 +1,7 @@
 plugins { id("relay.tool") }
 
 application {
-    mainClass = "com.tamrakar.relay.cli.MainKt"
+    mainClass = "np.com.manjultamrakar.relay.cli.MainKt"
     applicationName = "relay"
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED", "-Dapple.awt.UIElement=true")
 }

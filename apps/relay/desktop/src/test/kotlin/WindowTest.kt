@@ -1,20 +1,20 @@
-package com.tamrakar.relay.app
+package np.com.manjultamrakar.relay.app
 
 import androidx.compose.ui.awt.ComposeWindow
-import com.tamrakar.relay.ConnectionState
-import com.tamrakar.relay.InMemoryStore
-import com.tamrakar.relay.Relay
-import com.tamrakar.relay.direct.direct
-import com.tamrakar.relay.transfer.FolderDestination
-import com.tamrakar.relay.transfer.Transfers
-import com.tamrakar.relay.transfer.asSources
-import com.tamrakar.relay.transfer.transfers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import np.com.manjultamrakar.relay.ConnectionState
+import np.com.manjultamrakar.relay.InMemoryStore
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.direct.direct
+import np.com.manjultamrakar.relay.transfer.FolderDestination
+import np.com.manjultamrakar.relay.transfer.Transfers
+import np.com.manjultamrakar.relay.transfer.asSources
+import np.com.manjultamrakar.relay.transfer.transfers
 import org.junit.Assume.assumeTrue
 import java.awt.Component
 import java.awt.Container
@@ -68,7 +68,7 @@ class WindowTest {
         val dir = File.createTempFile("relay-window", "").apply { delete(); mkdirs() }
         val model = AppModel(DesktopPlatform(File(dir, "home").apply { mkdirs() }, File(dir, "in"))).also { it.start() }
         val other = Relay.create {
-            namespace = "com.tamrakar.relay.app"
+            namespace = "np.com.manjultamrakar.relay.app"
             device { name = "Other" }
             store = InMemoryStore()
             defaultPermissions = setOf(Transfers.SEND)

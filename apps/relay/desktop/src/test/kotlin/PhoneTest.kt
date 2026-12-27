@@ -1,4 +1,4 @@
-package com.tamrakar.relay.app
+package np.com.manjultamrakar.relay.app
 
 abstract class PhoneTest {
     protected val serial: String? = System.getenv("RELAY_APP_DEVICE")

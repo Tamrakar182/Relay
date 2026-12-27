@@ -3,13 +3,13 @@ module github.com/tamrakar/relay/native/relaynet
 go 1.27.5
 
 require (
-	github.com/pion/ice/v4 v4.4.10
+	github.com/pion/ice/v4 v4.4.11
 	github.com/pion/logging v0.2.4
 	github.com/pion/stun/v4 v4.0.1
-	github.com/pion/transport/v5 v5.0.1
+	github.com/pion/transport/v5 v5.1.7
 	github.com/quic-go/quic-go v0.67.0
 	github.com/tailscale/tailcat v0.8.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	tailscale.com v1.105.0-pre.0.20261118173401-6a92f86aceb2
 )
 

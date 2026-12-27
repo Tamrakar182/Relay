@@ -114,7 +114,7 @@ the folder:
 
 ```kotlin
 repositories { maven("path/to/relay-sdk") }
-dependencies { implementation("com.tamrakar.relay:relay-direct:0.1.0") }
+dependencies { implementation("np.com.manjultamrakar.relay:relay-direct:0.1.0") }
 ```
 
 The other modules are `relay-messaging`, `relay-rpc`, `relay-streaming`, `relay-services`,

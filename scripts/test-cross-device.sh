@@ -5,7 +5,7 @@ serial=$1 via=$2; shift 2
 extra=() size=60
 for a in "$@"; do case $a in --handover) extra=(-e handover 1) ;; *) size=$a ;; esac; done
 adb=${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb
-pkg=com.tamrakar.relay.transport.direct.test
+pkg=np.com.manjultamrakar.relay.transport.direct.test
 name=phone-$RANDOM
 tmp=$(mktemp -d); pid=
 cleanup() { [[ -n $pid ]] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
@@ -20,7 +20,7 @@ if [[ ${#extra[@]} -gt 0 ]]; then
   sleep 3
 fi
 "$adb" -s "$serial" logcat -c
-"$adb" -s "$serial" shell am instrument -w -e class com.tamrakar.relay.direct.CrossDeviceTest \
+"$adb" -s "$serial" shell am instrument -w -e class np.com.manjultamrakar.relay.direct.CrossDeviceTest \
   -e invite "$code" -e via "$via" -e name "$name" -e megabytes "$size" ${extra[@]+"${extra[@]}"} \
   "$pkg/androidx.test.runner.AndroidJUnitRunner" >"$tmp/phone" 2>&1
 sleep 1

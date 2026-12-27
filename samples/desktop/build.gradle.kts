@@ -5,10 +5,10 @@ plugins {
 }
 
 dependencies {
-    implementation("com.tamrakar.relay:relay-direct:0.1.0")
-    implementation("com.tamrakar.relay:relay-messaging:0.1.0")
-    implementation("com.tamrakar.relay:relay-rpc:0.1.0")
-    implementation("com.tamrakar.relay:relay-transfer:0.1.0")
+    implementation("np.com.manjultamrakar.relay:relay-direct:0.1.0")
+    implementation("np.com.manjultamrakar.relay:relay-messaging:0.1.0")
+    implementation("np.com.manjultamrakar.relay:relay-rpc:0.1.0")
+    implementation("np.com.manjultamrakar.relay:relay-transfer:0.1.0")
 }
 
 kotlin { jvmToolchain(21) }

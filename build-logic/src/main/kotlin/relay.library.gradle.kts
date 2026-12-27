@@ -1,4 +1,5 @@
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -12,17 +13,24 @@ fun version(name: String) = libs.findVersion(name).get().requiredVersion.toInt()
 kotlin {
     explicitApi()
     jvmToolchain(21)
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     jvm()
     android {
-        namespace = "com.tamrakar.relay." + project.path.removePrefix(":").replace(':', '.').replace('-', '_')
+        namespace = "np.com.manjultamrakar.relay." + project.path.removePrefix(":").replace(':', '.').replace('-', '_')
         compileSdk = version("android-compileSdk")
         minSdk = version("android-minSdk")
     }
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmShared") {
+                withJvm()
+                withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
+            }
+        }
+    }
     sourceSets {
-        val jvmSharedMain = create("jvmSharedMain") { dependsOn(commonMain.get()) }
-        jvmMain { dependsOn(jvmSharedMain) }
-        androidMain { dependsOn(jvmSharedMain) }
-        jvmTest.dependencies {
+        named("jvmSharedTest").get().dependencies {
             implementation(kotlin("test-junit"))
             implementation(libs.findLibrary("coroutines-test").get())
         }
