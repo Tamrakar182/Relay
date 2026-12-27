@@ -4,7 +4,7 @@ kotlin {
     explicitApi = org.jetbrains.kotlin.gradle.dsl.ExplicitApiMode.Disabled
     android {
         namespace = "np.com.manjultamrakar.relay.app.shared"
-        compileSdk { version = release(37) { minorApiLevel = 1 } }
+        compileSdk { version = release(libs.versions.appCompileSdk.get().toInt()) { minorApiLevel = libs.versions.appCompileSdkMinor.get().toInt() } }
         androidResources { enable = true }
     }
     sourceSets {

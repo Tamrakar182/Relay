@@ -109,12 +109,11 @@ relay.transfers.receiveInto(FolderDestination(downloads)) { offer -> askUser(off
 val transfer = relay.transfers.send(mac, File("video.mp4").asSources())
 ```
 
-It isn't on Maven Central yet. Unpack `relay-sdk-<version>.zip` from a release and point Gradle at
-the folder:
+It is on Maven Central:
 
 ```kotlin
-repositories { maven("path/to/relay-sdk") }
-dependencies { implementation("np.com.manjultamrakar.relay:relay-direct:0.1.0") }
+repositories { google(); mavenCentral() }
+dependencies { implementation("np.com.manjultamrakar.relay:relay-direct:0.2.0") }
 ```
 
 The other modules are `relay-messaging`, `relay-rpc`, `relay-streaming`, `relay-services`,

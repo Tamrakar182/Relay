@@ -6,6 +6,18 @@ application {
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED", "-Dapple.awt.UIElement=true")
 }
 
+val generateVersion = tasks.register("generateVersion") {
+    val version = project.version.toString()
+    val dir = layout.buildDirectory.dir("generated/version")
+    inputs.property("version", version)
+    outputs.dir(dir)
+    doLast {
+        dir.get().file("Version.kt").asFile.writeText("package np.com.manjultamrakar.relay.mcp\n\ninternal const val VERSION = \"$version\"\n")
+    }
+}
+
+kotlin { sourceSets.main { kotlin.srcDir(generateVersion) } }
+
 dependencies {
     implementation(project(":relay:clipboard"))
     implementation(project(":relay:core"))

@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.compose")
 }
 
-kotlin { jvmToolchain(21) }
+kotlin { jvmToolchain(catalogNumber("java")) }
 
 tasks.withType<Test>().configureEach {
     val switches = providers.environmentVariablesPrefixedBy("RELAY_")

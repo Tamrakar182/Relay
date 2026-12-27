@@ -41,7 +41,7 @@ private val json = Json { prettyPrint = true }
 
 internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, ask: Boolean): Server {
     val server = Server(
-        Implementation("relay", "0.1.0"),
+        Implementation("relay", VERSION),
         ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
     )
 

@@ -31,7 +31,7 @@ keyPassword=...
 
 Without it, release builds are signed with the debug key: fine for testing, never for publishing.
 
-For the Mac workflow to update [the Homebrew tap](https://github.com/Tamrakar182/homebrew-tap), add
+For the release to update [the Homebrew tap](https://github.com/Tamrakar182/homebrew-tap), add
 a fine-grained token that may write the contents of `homebrew-tap` and nothing else:
 
 ```sh
@@ -43,15 +43,16 @@ and bug form send people there.
 
 ## Each release
 
-1. Set the version in `build.gradle.kts` and give it a section in `CHANGELOG.md`, which becomes the
+1. Set `versionName` in `gradle.properties` and give it a section in `CHANGELOG.md`, which becomes the
    release notes. Android's version code follows from the version.
 2. Try the Mac files: `gh workflow run mac-app.yml`. CI doesn't build them.
 3. When CI is green on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    tests, builds and checks the Android app, and publishes the release.
-4. When it is done, add the Mac files and update Homebrew, in one of two ways:
+4. The same workflow then builds the Mac files on a Mac, adds them to the release and updates
+   Homebrew. If that part fails or waits too long for a Mac, cancel it and use one of these:
     - On your own Mac, in a few minutes: `git switch --detach v<version> && scripts/publish-mac.sh`
-    - On GitHub, which can keep you waiting for a Mac:
-      `gh workflow run mac-app.yml --ref v<version>`
+    - On GitHub: `gh workflow run mac-app.yml --ref v<version>`
+5. Publish the SDK to Maven Central from a Mac, as described below.
 
 Homebrew's files hold the checksums of those in the release. If you ever replace one by hand, run
 `scripts/update-tap.sh` afterwards.
@@ -61,8 +62,8 @@ Homebrew's files hold the checksums of those in the release. If you ever replace
 |               | Starts                          | Runs on |                                                                                 |
 |---------------|---------------------------------|---------|---------------------------------------------------------------------------------|
 | `ci.yml`      | Pushes to `main`, pull requests | Linux   | Engine, SDK on a simulated network, Android app, the real engine on an emulator |
-| `release.yml` | A `v*` tag                      | Linux   | Signs and publishes the Android app                                             |
-| `mac-app.yml` | By hand                         | Mac     | All Mac tests, the files below that need a Mac, and Homebrew                    |
+| `release.yml` | A `v*` tag                      | Linux   | Signs and publishes the Android app, then runs `mac-app.yml`                    |
+| `mac-app.yml` | After `release.yml`, or by hand | Mac     | All Mac tests, the files below that need a Mac, and Homebrew                    |
 
 ## What's in a release
 
@@ -82,10 +83,22 @@ macOS refuses versions below 1.0, so until then the Mac app calls itself 1.0.0.
 
 `java scripts/Icons.java` draws the icon again, in every size and format.
 
+## Maven Central
+
+The SDK is published from a Mac, because `relay-relaynet` contains the Mac library:
+
+```sh
+git switch --detach v<version>
+scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
+./gradlew --no-configuration-cache publishToMavenCentral
+```
+
+Then check the deployment at [central.sonatype.com](https://central.sonatype.com/publishing/deployments)
+and press **Publish**. A published version can't be changed or removed.
+
+This needs `mavenCentralUsername`, `mavenCentralPassword`, `signingInMemoryKey` and
+`signingInMemoryKeyPassword` in `~/.gradle/gradle.properties`.
+
 ## Not set up
 
-- **Maven Central.** The namespace `np.com.manjultamrakar` has to be verified there with a DNS record on
-  manjultamrakar.com.np. It also needs signed packages and a documentation jar for each. The licenses
-  of the Go libraries inside `relay-relaynet` should go into it too; they are in
-  `apps/THIRD_PARTY_LICENSES.txt`.
 - **iPhone.** Neither the SDK nor the app has an iOS version.

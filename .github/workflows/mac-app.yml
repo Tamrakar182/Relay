@@ -1,6 +1,6 @@
 # Tests on a Mac and builds what needs one: the DMG, and the command-line tool,
-# MCP server and SDK, which contain the Mac library. Only by hand, because Mac
-# runners are scarce and cost ten times as much in a private repository.
+# MCP server and SDK, which contain the Mac library. release.yml runs it for every
+# release. By hand:
 #   gh workflow run mac-app.yml                  the files of main, kept with the run for two weeks
 #   gh workflow run mac-app.yml --ref v0.1.0     also adds them to that release and updates Homebrew
 # scripts/publish-mac.sh does the latter on your own Mac, without the wait.
@@ -8,6 +8,10 @@ name: Mac app
 
 on:
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      TAP_TOKEN:
+        required: true
 
 permissions:
   contents: read

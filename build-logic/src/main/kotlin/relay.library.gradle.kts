@@ -8,17 +8,16 @@ plugins {
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")
-fun version(name: String) = libs.findVersion(name).get().requiredVersion.toInt()
 
 kotlin {
     explicitApi()
-    jvmToolchain(21)
+    jvmToolchain(catalogNumber("java"))
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     jvm()
     android {
         namespace = "np.com.manjultamrakar.relay." + project.path.removePrefix(":").replace(':', '.').replace('-', '_')
-        compileSdk = version("android-compileSdk")
-        minSdk = version("android-minSdk")
+        compileSdk = catalogNumber("compileSdk")
+        minSdk = catalogNumber("minSdk")
     }
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
     applyDefaultHierarchyTemplate {

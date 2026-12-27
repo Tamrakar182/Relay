@@ -8,11 +8,11 @@ val keystore = signing("storeFile", "RELAY_KEYSTORE")
 
 android {
     namespace = "np.com.manjultamrakar.relay.app"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    compileSdk { version = release(libs.versions.appCompileSdk.get().toInt()) { minorApiLevel = libs.versions.appCompileSdkMinor.get().toInt() } }
     defaultConfig {
         applicationId = "np.com.manjultamrakar.relay.app"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = 36
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.appTargetSdk.get().toInt()
         versionCode = version.toString().substringBefore('-').split('.').fold(0) { all, part -> all * 100 + part.toInt() }
         versionName = version.toString()
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -34,8 +34,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.toVersion(libs.versions.java.get())
+        targetCompatibility = JavaVersion.toVersion(libs.versions.java.get())
     }
 }
 

@@ -11,6 +11,11 @@ val stageDesktopLibs = tasks.register<Sync>("stageDesktopLibs") {
     }
 }
 
+val stageLicenses = tasks.register<Sync>("stageLicenses") {
+    into(layout.buildDirectory.dir("licenses"))
+    from(rootProject.file("apps/THIRD_PARTY_LICENSES.txt")) { into("META-INF/relay-relaynet") }
+}
+
 kotlin {
     android {
         namespace = "np.com.manjultamrakar.relay.nativenet"
@@ -20,7 +25,10 @@ kotlin {
     }
 
     sourceSets {
-        commonMain.dependencies { api(libs.coroutines.core) }
+        commonMain {
+            resources.srcDir(stageLicenses)
+            dependencies { api(libs.coroutines.core) }
+        }
         jvmMain { resources.srcDir(stageDesktopLibs) }
         getByName("androidDeviceTest") {
             dependencies {

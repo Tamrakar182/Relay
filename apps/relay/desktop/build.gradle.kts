@@ -20,7 +20,7 @@ compose.desktop.application {
     nativeDistributions {
         targetFormats(TargetFormat.Dmg)
         packageName = "Relay"
-        packageVersion = "1.0.0"
+        packageVersion = providers.gradleProperty("macVersion").get()
         macOS {
             bundleID = "np.com.manjultamrakar.relay.app"
             iconFile.set(file("icons/relay.icns"))
