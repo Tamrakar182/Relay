@@ -9,8 +9,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -51,6 +55,7 @@ import java.net.Inet6Address
 import java.net.NetworkInterface
 import java.nio.ByteBuffer
 import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
 @RelayDsl
@@ -131,9 +136,9 @@ private class Active(
     private val answering = Semaphore(8)
     override val nearby = discovered.map { m -> m.keys.mapTo(mutableSetOf(), ::DeviceId) }
 
-    fun begin() {
+    suspend fun begin() {
         if (options.lan) {
-            val l = TcpSignalingListener(identity).also(closing::addFirst)
+            val l = listen().also(closing::addFirst)
             tcp = l
             keepAllowed(l::allow)
             serve(l)
@@ -158,6 +163,15 @@ private class Active(
                 wait = (wait * 2).coerceAtMost(60.seconds)
             }
         }
+    }
+
+    private suspend fun listen(): TcpSignalingListener {
+        val saved = host.store.get(KEY_PORT)?.decodeToString()?.toIntOrNull()
+        if (saved != null) try {
+            return TcpSignalingListener(identity, ":$saved")
+        } catch (_: NativeException) {
+        }
+        return TcpSignalingListener(identity).also { host.store.put(KEY_PORT, it.port.toString().encodeToByteArray()) }
     }
 
     private fun keepAllowed(allow: (Collection<String>, Boolean) -> Unit) {
@@ -217,10 +231,15 @@ private class Active(
         }
     }
 
-    override val hintChanges get() = tailscale?.addressChanges ?: emptyFlow()
+    override val hintChanges = merge(
+        if (options.lan) flow { while (true) { emit(localAddresses()); delay(ADDRESS_CHECK) } }.distinctUntilChanged().map { }.flowOn(Dispatchers.IO) else emptyFlow(),
+        tailscale?.addressChanges ?: emptyFlow(),
+    )
 
     override suspend fun hints(): List<String> = buildList {
-        tcp?.let { l -> localAddresses().forEach { add("tcp:$it:${l.port}") } }
+        tcp?.let { l ->
+            localAddresses().map { "$it:${l.port}" }.sortedByDescending(EmbeddedTailscale::reaches).take(MAX_ADDRESSES).forEach { add("tcp:$it") }
+        }
         tailscale?.addresses()?.forEach { add("tcp:$it") }
         if (options.tailcat) tailcat()?.let { add("tailcat:${it.address}") }
     }
@@ -289,7 +308,9 @@ private class Active(
 
     private companion object {
         const val KEY_TAILCAT = "tailcat"
+        const val KEY_PORT = "lan-port"
         const val MAX_ADDRESSES = 8
+        val ADDRESS_CHECK = 30.seconds
     }
 }
 
@@ -298,7 +319,7 @@ private fun localAddresses(): List<String> = runCatching {
         .flatMap { it.inetAddresses.asSequence() }
         .filter { !it.isLinkLocalAddress && !it.isMulticastAddress }
         .map { if (it is Inet6Address) "[${it.hostAddress!!.substringBefore('%')}]" else it.hostAddress!! }
-        .distinct().take(8).toList()
+        .distinct().toList()
 }.getOrDefault(emptyList())
 
 private class NativeLink(
@@ -432,7 +453,7 @@ private class DirectStream(private val s: NativeStream) : RelayStream {
 
 internal const val SERVICE_TYPE = "_relay._tcp"
 
-internal fun serviceName(id: String, port: Int) = "relay-${id.take(12)}-$port"
+internal fun newServiceName(id: String) = "relay-${id.take(12)}-${Random.nextInt(10_000, 100_000)}"
 
 private suspend inline fun <T> mapping(block: () -> T): T = try {
     block()

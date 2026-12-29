@@ -31,8 +31,8 @@ internal fun OtherNetworks(model: AppModel, s: Settings, status: StateFlow<Tailn
     Section("Other networks")
     Group {
         Toggle(
-            "Find devices over Tailscale",
-            "Relay joins your Tailscale network as a device of its own, to find your other devices when you're away. What you send never goes through it.",
+            "Join Tailscale without its app",
+            "Leave this off if the Tailscale app runs on your devices: Relay already uses it to find them, with no login. Otherwise Relay can join your network by itself. What you send never goes through it.",
             s.tailscale,
         ) { on -> model.change { it.copy(tailscale = on) } }
         if (s.tailscale) Tile({ editing = true }) {

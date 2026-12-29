@@ -19,6 +19,7 @@ private object DesktopNetwork : PlatformNetwork {
 
     override fun discover(id: String, port: Int, found: (String, String) -> Unit): AutoCloseable {
         val type = "$SERVICE_TYPE.local."
+        val name = newServiceName(id)
         val hosts = NetworkInterface.getNetworkInterfaces().asSequence()
             .filter { it.isUp && !it.isLoopback && !it.isPointToPoint && it.supportsMulticast() }
             .flatMap { it.inetAddresses.asSequence() }.filterIsInstance<Inet4Address>().toList<InetAddress>()
@@ -36,7 +37,7 @@ private object DesktopNetwork : PlatformNetwork {
                             }
                         },
                     )
-                    registerService(ServiceInfo.create(type, serviceName(id, port), port, 0, 0, mapOf("id" to id)))
+                    registerService(ServiceInfo.create(type, name, port, 0, 0, mapOf("id" to id)))
                 }
             }.getOrNull()
         }

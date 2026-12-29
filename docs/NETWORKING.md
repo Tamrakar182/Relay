@@ -2,12 +2,12 @@
 
 ## Finding devices
 
-| Way | How | Notes |
-|---|---|---|
-| LAN | mDNS service `_relay._tcp`, under a name that changes with every start, and addresses exchanged on earlier connections | Mutual TLS over TCP |
-| Existing Tailscale or Headscale | The same listener, reached at the device's Tailscale address | Signaling only. Verified from an emulator to a Mac |
-| Embedded Tailscale, off by default | A Tailscale node inside the app, on port 7411 of its tailnet address | Signaling only. Needs an auth key, or a person to open a login link. Tested against a fake control server only |
-| Tailcat | Public relays run by Tailscale | Rate-limited, no uptime promise. The address is secret and stable across restarts |
+| Way                                | How                                                                                                                    | Notes                                                                                                                                               |
+|------------------------------------|------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| LAN                                | mDNS service `_relay._tcp`, under a name that changes with every start, and addresses exchanged on earlier connections | Mutual TLS over TCP                                                                                                                                 |
+| Existing Tailscale or Headscale    | The same listener, reached at the device's Tailscale address                                                           | Signaling only. Used by itself, with nothing to turn on, once the devices have connected with Tailscale running. Verified from an emulator to a Mac |
+| Embedded Tailscale, off by default | A Tailscale node inside the app, on port 7411 of its tailnet address                                                   | Signaling only. Needs an auth key, or a person to open a login link. Tested against a fake control server only                                      |
+| Tailcat                            | Public relays run by Tailscale                                                                                         | Rate-limited, no uptime promise. The address is secret and stable across restarts                                                                   |
 
 Paired devices exchange current addresses each time they connect.
 
@@ -15,16 +15,23 @@ Paired devices exchange current addresses each time they connect.
 
 STUN defaults to `stun:stun.cloudflare.com:3478`; change it with `stunServers(…)`. There is no TURN.
 
-Interfaces that may carry data: `en*` on macOS; `en*`, `eth*`, `wl*` on Linux; on Android, networks the system reports as Wi-Fi, mobile or Ethernet and not VPN. Unknown desktop interfaces are refused.
+Interfaces that may carry data: `en*` on macOS; `en*`, `eth*`, `wl*` on Linux; on Android, networks
+the system reports as Wi-Fi, mobile or Ethernet and not VPN. Unknown desktop interfaces are refused.
 
-`DataPath.kind` is `DirectLan` if the peer's address is private or on this device's subnet, otherwise `DirectInternet`. Both are direct.
+`DataPath.kind` is `DirectLan` if the peer's address is private or on this device's subnet,
+otherwise `DirectInternet`. Both are direct.
 
-Sockets are bound to their interface. Android refuses that while a VPN that apps may not bypass is on, such as Tailscale's. Relay then leaves the socket to the system's own routes, and before sending to an address asks the system which source address it would use. If that isn't the interface's own address, the VPN would carry the traffic, and nothing is sent. The answer is reused for 250 ms.
+Sockets are bound to their interface. Android refuses that while a VPN that apps may not bypass is
+on, such as Tailscale's. Relay then leaves the socket to the system's own routes, and before sending
+to an address asks the system which source address it would use. If that isn't the interface's own
+address, the VPN would carry the traffic, and nothing is sent. The answer is reused for 250 ms.
 
 ## Limits
 
-- On Android, a VPN that carries all traffic, such as Tailscale with an exit node, makes connecting fail with `DisallowedPath`. The user can exclude the app in the VPN's own settings.
+- On Android, a VPN that carries all traffic, such as Tailscale with an exit node, makes connecting
+  fail with `DisallowedPath`. The user can exclude the app in the VPN's own settings.
 - Two symmetric NATs, common with some mobile carriers, can't connect without IPv6.
 - On IPv6-only mobile networks, only IPv6 candidates are offered.
-- One session on loopback moves about 200 MB/s, and 75 MB/s at a simulated 40 ms round trip. Packets stay at 1200 bytes, because the path's real limit isn't probed.
+- One session on loopback moves about 200 MB/s, and 75 MB/s at a simulated 40 ms round trip. Packets
+  stay at 1200 bytes, because the path's real limit isn't probed.
 - A datagram holds at most 1,100 bytes. Nothing splits or resends it.

@@ -6,7 +6,8 @@
 - Datagrams: small packets that aren't resent if they get lost, with `relay.onDatagrams(…)` and `relay.datagrams(…)`, or in a service. At most 1,100 bytes. `send` says whether each one was sent. If the other device has an older version, opening fails with the new error `Unsupported`.
 - Embedded Tailscale, off unless you ask for it: `direct { tailscale { … } }` joins a Tailscale or Headscale network from inside the app to find your devices. Data still goes over a direct path only.
 - Tailscale in the app, under Settings, Other networks. In `relay` and `relay-mcp` it is `--tailscale`, and `relay-mcp login` joins first. Each also takes the address of a Headscale server.
-- A device that gets a new address while connected, for example by joining a tailnet, now tells the others at once.
+- A device that gets a new address while connected, for example by joining a tailnet, now tells the others within 30 seconds.
+- If the Tailscale app already runs on both devices, they find each other through it more reliably: a device keeps its port across restarts, and Tailscale addresses are shared first. There is nothing to log in to.
 - Double-clicking the title bar of the Mac app restores its size too, not only expands it.
 - Devices on 0.2.0 and 0.3.0 can still connect.
 - Recompile code that uses the SDK: some constructors gained a parameter. A `when` over every `RelayError` needs a branch for `Unsupported`.

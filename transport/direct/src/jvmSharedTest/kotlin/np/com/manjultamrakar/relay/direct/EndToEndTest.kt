@@ -13,6 +13,7 @@ import np.com.manjultamrakar.relay.transfer.Transfers
 import np.com.manjultamrakar.relay.transfer.asSources
 import np.com.manjultamrakar.relay.transfer.transfers
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -120,6 +121,31 @@ class EndToEndTest {
             }
         } finally {
             a.stop(); b.stop()
+        }
+    }
+
+    @Test
+    fun savedAddressesStillWorkAfterBothRestart(): Unit = runBlocking(Dispatchers.Default) {
+        val stores = List(2) { InMemoryStore() }
+        fun both() = stores.map { s ->
+            Relay.create {
+                namespace = "np.com.manjultamrakar.relay.e2e"
+                store = s
+                directForTest { lan(discovery = false); stunServers() }
+            }
+        }
+        repeat(2) { round ->
+            val (a, b) = both()
+            try {
+                withTimeout(25.seconds) {
+                    a.start(); b.start()
+                    if (round == 0) a.pairing.accept(b.pairing.createInvite())
+                    for (d in listOf(a, b)) d.devices.first { it.singleOrNull()?.state == ConnectionState.Connected }
+                    for (s in stores) while ("tcp:" !in s.get("peers")!!.decodeToString()) delay(20)
+                }
+            } finally {
+                a.stop(); b.stop()
+            }
         }
     }
 
