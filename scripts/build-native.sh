@@ -7,7 +7,7 @@ min_api=26
 
 build() {
   local target=$1 file=librelaynet.so dir=$out/$1
-  local flags=(-tags relay_jni -buildmode=c-shared -trimpath)
+  local flags=(-tags "relay_jni $("$root/scripts/tailscale-tags.sh")" -buildmode=c-shared -trimpath)
   local ld='-s -w -buildid='
   case $target in
     macos-arm64)

@@ -110,6 +110,25 @@ public final class np/com/manjultamrakar/relay/nativenet/TailcatSignalingListene
 	public static synthetic fun start-8Mi8wO0$default (Lnp/com/manjultamrakar/relay/nativenet/TailcatSignalingListener$Companion;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
+public final class np/com/manjultamrakar/relay/nativenet/TailscaleNode : np/com/manjultamrakar/relay/nativenet/NativeHandle {
+	public static final field Companion Lnp/com/manjultamrakar/relay/nativenet/TailscaleNode$Companion;
+	public final fun awaitChange (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun dial-zkXUZaI (Lnp/com/manjultamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun dial-zkXUZaI$default (Lnp/com/manjultamrakar/relay/nativenet/TailscaleNode;Lnp/com/manjultamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun listen (Lnp/com/manjultamrakar/relay/nativenet/NativeIdentity;)Lnp/com/manjultamrakar/relay/nativenet/TailscaleSignalingListener;
+	public final fun save ()Ljava/lang/String;
+	public final fun status ()Ljava/lang/String;
+}
+
+public final class np/com/manjultamrakar/relay/nativenet/TailscaleNode$Companion {
+	public final fun start (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class np/com/manjultamrakar/relay/nativenet/TailscaleSignalingListener : np/com/manjultamrakar/relay/nativenet/SignalingListener {
+	public final fun allow (Ljava/util/Collection;Z)V
+	public static synthetic fun allow$default (Lnp/com/manjultamrakar/relay/nativenet/TailscaleSignalingListener;Ljava/util/Collection;ZILjava/lang/Object;)V
+}
+
 public final class np/com/manjultamrakar/relay/nativenet/TcpSignalingListener : np/com/manjultamrakar/relay/nativenet/SignalingListener {
 	public fun <init> (Lnp/com/manjultamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;)V
 	public synthetic fun <init> (Lnp/com/manjultamrakar/relay/nativenet/NativeIdentity;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

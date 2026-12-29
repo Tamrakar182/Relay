@@ -70,6 +70,8 @@ data class Settings(
     val background: Boolean = true,
     val autostart: Boolean = false,
     val shortcut: Boolean = false,
+    val tailscale: Boolean = false,
+    val tailscaleServer: String = "",
 )
 
 enum class Outcome { Done, Failed, Cancelled }
@@ -87,12 +89,22 @@ data class Past(
     val location: String? = null,
 )
 
+sealed interface TailnetStatus {
+    data object Off : TailnetStatus
+    data object Joining : TailnetStatus
+    class NeedsLogin(val url: String) : TailnetStatus
+    data object NeedsApproval : TailnetStatus
+    data object Connected : TailnetStatus
+    data object Failed : TailnetStatus
+}
+
 interface AppPlatform {
     val clipboard: SystemClipboard
 
     val clipboardLimit: String?
     val destination: FileDestination
     val shelf: ShelfStorage
+    val tailnet: StateFlow<TailnetStatus>? get() = null
     fun configure(builder: RelayConfig.Builder)
 
     fun open(location: String)
@@ -127,6 +139,8 @@ class AppModel(private val platform: AppPlatform) {
     private val saving = Mutex()
     private val notes = Channel<String>(Channel.BUFFERED)
     private var sync: Registration? = null
+    private var startedWith = Settings()
+    private val _restartNeeded = MutableStateFlow(false)
 
     val relay: Relay = Relay.create {
         namespace = "np.com.manjultamrakar.relay.app"
@@ -141,6 +155,8 @@ class AppModel(private val platform: AppPlatform) {
     val clips: StateFlow<List<Clip>> get() = relay.clipboard.history
     val privateMode: StateFlow<Boolean> get() = relay.clipboard.privateMode
     val clipboardLimit: String? get() = platform.clipboardLimit
+    val tailnet: StateFlow<TailnetStatus>? get() = platform.tailnet
+    val restartNeeded: StateFlow<Boolean> = _restartNeeded.asStateFlow()
     val questions: StateFlow<List<Question>> = _questions.asStateFlow()
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
@@ -161,7 +177,8 @@ class AppModel(private val platform: AppPlatform) {
         run {
             _history.value = relay.store.get(KEY_HISTORY)?.let { b -> runCatching { json.decodeFromString<List<Past>>(b.decodeToString()) }.getOrNull() }.orEmpty()
             scope.launch { watchTransfers() }
-            _settings.value = savedSettings(relay.store)
+            startedWith = savedSettings(relay.store)
+            _settings.value = startedWith
             relay.transfers.receiveInto(platform.destination) { offer ->
                 shelf.wants(offer.transferId) || _settings.value.acceptFiles || ask(Ask.Files(offer, nameOf(offer.from)))
             }
@@ -387,6 +404,7 @@ class AppModel(private val platform: AppPlatform) {
         _settings.update(edit)
         relay.store.put(KEY_SETTINGS, json.encodeToString(_settings.value).encodeToByteArray())
         applySync()
+        _restartNeeded.value = _settings.value.let { it.tailscale != startedWith.tailscale || it.tailscale && it.tailscaleServer != startedWith.tailscaleServer }
     }
 
     private fun applySync() {

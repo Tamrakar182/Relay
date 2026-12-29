@@ -66,6 +66,7 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit,
                 Toggle("Run in the background", shell.background, s.background) { on -> model.change { it.copy(background = on) } }
                 shell.autostart?.let { text -> Toggle("Start by itself", text, s.autostart) { on -> model.change { it.copy(autostart = on) } } }
             }
+            model.tailnet?.let { OtherNetworks(model, s, it, shell) }
             Section("About")
             Group {
                 Tile {

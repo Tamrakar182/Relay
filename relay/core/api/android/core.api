@@ -750,11 +750,13 @@ public abstract interface class np/com/manjultamrakar/relay/transport/ActiveTran
 	public abstract fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun dial-tH-3_2Y (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getDeviceId-4jbgv5g ()Ljava/lang/String;
+	public fun getHintChanges ()Lkotlinx/coroutines/flow/Flow;
 	public fun getNearby ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun hints (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class np/com/manjultamrakar/relay/transport/ActiveTransport$DefaultImpls {
+	public static fun getHintChanges (Lnp/com/manjultamrakar/relay/transport/ActiveTransport;)Lkotlinx/coroutines/flow/Flow;
 	public static fun getNearby (Lnp/com/manjultamrakar/relay/transport/ActiveTransport;)Lkotlinx/coroutines/flow/Flow;
 }
 

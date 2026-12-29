@@ -6,6 +6,7 @@
 |---|---|---|
 | LAN | mDNS service `_relay._tcp`, under a name that changes with every start, and addresses exchanged on earlier connections | Mutual TLS over TCP |
 | Existing Tailscale or Headscale | The same listener, reached at the device's Tailscale address | Signaling only. Verified from an emulator to a Mac |
+| Embedded Tailscale, off by default | A Tailscale node inside the app, on port 7411 of its tailnet address | Signaling only. Needs an auth key, or a person to open a login link. Tested against a fake control server only |
 | Tailcat | Public relays run by Tailscale | Rate-limited, no uptime promise. The address is secret and stable across restarts |
 
 Paired devices exchange current addresses each time they connect.

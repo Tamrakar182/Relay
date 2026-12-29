@@ -101,8 +101,9 @@ def jvm(*projects):
 def go():
     base = ROOT / "native/relaynet"
     found = {}
+    tags = subprocess.run([ROOT / "scripts/tailscale-tags.sh"], text=True, capture_output=True, check=True).stdout.strip()
     for goos in ("darwin", "android"):
-        r = subprocess.run(["go", "list", "-tags", "relay_jni", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}", "./bindings"],
+        r = subprocess.run(["go", "list", "-tags", "relay_jni " + tags, "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}", "./bindings"],
                            cwd=base, text=True, capture_output=True, env={**os.environ, "GOOS": goos, "GOARCH": "arm64", "CGO_ENABLED": "1"})
         if r.returncode:
             sys.exit(r.stderr)

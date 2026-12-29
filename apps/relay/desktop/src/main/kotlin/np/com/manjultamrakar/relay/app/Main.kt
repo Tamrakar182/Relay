@@ -58,9 +58,13 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
 
     override val shelf = FolderShelf(File(home, "shelf"))
 
+    private val store = FileStore(home)
+    private val embedded = EmbeddedTailnet(store)
+    override val tailnet get() = embedded.status
+
     override fun configure(builder: RelayConfig.Builder) {
-        builder.store = FileStore(home)
-        builder.direct { lan(); tailcat() }
+        builder.store = store
+        builder.direct { lan(); tailcat(); embedded.joinIfWanted(this) }
     }
 
     override fun open(location: String) {
@@ -189,6 +193,7 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
                     background = if (mac) "Closing the window leaves Relay in the menu bar, still receiving." else "Closing the window leaves Relay in the system tray, still receiving.",
                     shortcut = if (mac) "Press Control-Option-V anywhere to send what you copied to the connected devices." else null,
                     autostart = if (LoginItem.available) "Opens in the menu bar when you log in." else null,
+                    quit = ::quit,
                 )
             }
             RelayTheme(s) { App(model, shell) }

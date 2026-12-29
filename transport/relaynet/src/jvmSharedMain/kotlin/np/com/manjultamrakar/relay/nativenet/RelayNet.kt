@@ -107,8 +107,43 @@ public class TcpSignalingListener(identity: NativeIdentity, address: String = ":
     SignalingListener(Native.listen(identity.raw, address.encodeToByteArray()).checked()) {
     public val port: Int = Native.listenerPort(raw).checked().toInt()
 
-    public fun allow(deviceIds: Collection<String>, anyone: Boolean = false) {
-        Native.listenerAllow(raw, (deviceIds + if (anyone) listOf("*") else emptyList()).toJson()).checked()
+    public fun allow(deviceIds: Collection<String>, anyone: Boolean = false): Unit = allowOn(raw, deviceIds, anyone)
+}
+
+public class TailscaleSignalingListener internal constructor(raw: Long) : SignalingListener(raw) {
+    public fun allow(deviceIds: Collection<String>, anyone: Boolean = false): Unit = allowOn(raw, deviceIds, anyone)
+}
+
+private fun allowOn(listener: Long, deviceIds: Collection<String>, anyone: Boolean) {
+    Native.listenerAllow(listener, (deviceIds + if (anyone) listOf("*") else emptyList()).toJson()).checked()
+}
+
+/** This process as a device of its own on a Tailscale network. */
+public class TailscaleNode private constructor(raw: Long) : NativeHandle(raw) {
+    /** JSON with `state`, `loginUrl` and `addresses`. */
+    public fun status(): String = Native.tailscaleStatus(raw).text()
+
+    /** Secret state that lets [start] rejoin without a key. */
+    public fun save(): String = Native.tailscaleSave(raw).text()
+
+    /** Waits until [status] or [save] differ from version [seen] and returns the new version. */
+    public suspend fun awaitChange(seen: Long): Long =
+        withContextHandle(Duration.INFINITE, returnsHandle = false) { Native.tailscaleWait(it, raw, seen) }
+
+    public fun listen(identity: NativeIdentity): TailscaleSignalingListener =
+        TailscaleSignalingListener(Native.tailscaleListen(raw, identity.raw).checked())
+
+    public suspend fun dial(identity: NativeIdentity, address: String, peer: String, timeout: Duration = 10.seconds): SignalingChannel =
+        SignalingChannel(
+            withContextHandle(timeout, returnsHandle = true) {
+                Native.tailscaleDial(it, raw, identity.raw, address.encodeToByteArray(), peer.encodeToByteArray())
+            },
+        )
+
+    public companion object {
+        /** [configJson] has `authKey`, `hostname`, `controlUrl`, `workDir` and `saved`. */
+        public suspend fun start(configJson: String): TailscaleNode =
+            TailscaleNode(blocking({}, Native::free) { Native.tailscaleStart(configJson.encodeToByteArray()) })
     }
 }
 

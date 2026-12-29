@@ -6,4 +6,6 @@ internal expect fun RelayConfig.Builder.directForTest(block: DirectBuilder.() ->
 
 internal expect fun liveTests(): Boolean
 
+internal expect fun tailscaleControl(): String?
+
 internal expect fun directAllowed(): Boolean

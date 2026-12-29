@@ -113,6 +113,10 @@ class RelayService : Service() {
             m.createNotificationChannel(NotificationChannel(CHANNEL_RECEIVED, "Received files", NotificationManager.IMPORTANCE_DEFAULT))
         }
 
+        fun quit(c: Context) {
+            c.startService(Intent(c, RelayService::class.java).setAction(QUIT))
+        }
+
         fun announce(c: Context, r: Received, open: Intent) {
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
             val id = next++

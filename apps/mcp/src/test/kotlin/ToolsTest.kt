@@ -2,6 +2,8 @@ package np.com.manjultamrakar.relay.mcp
 
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.runInterruptible
@@ -17,6 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import np.com.manjultamrakar.relay.Relay
 import np.com.manjultamrakar.relay.clipboard.Clipboard
 import np.com.manjultamrakar.relay.clipboard.clipboard
+import np.com.manjultamrakar.relay.direct.TailscaleStatus
 import np.com.manjultamrakar.relay.testing.SimulatedNetwork
 import np.com.manjultamrakar.relay.testing.pair
 import np.com.manjultamrakar.relay.testing.testRelay
@@ -64,7 +67,7 @@ class ToolsTest {
     private val dir = Files.createTempDirectory("relay-mcp").toRealPath().toFile()
     private val root = File(dir, "allowed").apply { mkdirs() }
 
-    private fun test(files: Boolean = true, text: Boolean = true, ask: Boolean = true, canAsk: Boolean = true, block: suspend (Client, Relay) -> Unit) = runBlocking(Dispatchers.IO) {
+    private fun test(files: Boolean = true, text: Boolean = true, ask: Boolean = true, canAsk: Boolean = true, tailnet: StateFlow<TailscaleStatus?>? = null, block: suspend (Client, Relay) -> Unit) = runBlocking(Dispatchers.IO) {
         val net = SimulatedNetwork()
         val me = testRelay("Assistant", net)
         val phone = testRelay("Phone", net, setOf(Clipboard.SEND, Transfers.SEND))
@@ -74,7 +77,7 @@ class ToolsTest {
         pair(me, phone)
         val toServer = PipedOutputStream()
         val fromServer = PipedInputStream(1 shl 16)
-        val session = relayServer(me, if (files) listOf(root) else emptyList(), text, ask)
+        val session = relayServer(me, if (files) listOf(root) else emptyList(), text, ask, tailnet)
             .createSession(StdioServerTransport(PipedInputStream(toServer, 1 shl 16).asSource().buffered(), PipedOutputStream(fromServer).asSink().buffered()))
         val c = Client(toServer, fromServer.bufferedReader(), "accept")
         try {
@@ -138,6 +141,18 @@ class ToolsTest {
         val t = phone.transfers.all.first { it.isNotEmpty() }.single()
         assertEquals(listOf("allowed/real.txt"), t.files.map { it.path })
         t.await()
+    }
+
+    @Test
+    fun saysWhetherItIsOnTheTailnetWithoutTheLink() {
+        val status = MutableStateFlow<TailscaleStatus?>(TailscaleStatus.NeedsLogin("https://login.example/secret"))
+        test(tailnet = status) { c, _ ->
+            val asked = c.tool("relay_get_status")
+            assertTrue("relay-mcp login" in asked && "secret" !in asked, asked)
+            status.value = TailscaleStatus.Connected
+            assertTrue("\"tailscale\": \"Connected\"" in c.tool("relay_get_status"))
+        }
+        test { c, _ -> assertTrue("tailscale" !in c.tool("relay_get_status")) }
     }
 
     @Test

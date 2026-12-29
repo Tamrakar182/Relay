@@ -15,6 +15,7 @@ import np.com.manjultamrakar.relay.app.ui.App
 import np.com.manjultamrakar.relay.app.ui.Licenses
 import np.com.manjultamrakar.relay.app.ui.Shell
 import np.com.manjultamrakar.relay.app.ui.customSeed
+import np.com.manjultamrakar.relay.app.ui.isWebAddress
 import np.com.manjultamrakar.relay.app.ui.namedSeeds
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Scanner
@@ -32,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -61,6 +63,7 @@ private class Fake(val name: String, val net: SimulatedNetwork, val folder: File
     }
     override val clipboardLimit: String? = null
     override val destination = FolderDestination(folder)
+    override val tailnet = MutableStateFlow<TailnetStatus>(TailnetStatus.Off)
     override val shelf = FolderShelf(File(folder.path + "-shelf"))
     override fun configure(builder: RelayConfig.Builder) {
         builder.device { name = this@Fake.name }
@@ -131,6 +134,37 @@ class AppTest {
         val p = Fake("Mac", net, File(dir, "x"))
         AppModel(p).apply { start(); ready.first { it }; change { it.copy(theme = Theme.Black) }; while (p.saved.get("app-settings") == null) delay(5); stop() }
         AppModel(p).apply { start(); ready.first { it }; assertEquals(Theme.Black, settings.value.theme); stop() }
+    }
+
+    @Test
+    fun tailscaleAppliesAfterARestart(): Unit = runBlocking(Dispatchers.Default) {
+        withTimeout(30.seconds) {
+            val p = Fake("Mac", net, File(dir, "tailnet"))
+            val first = AppModel(p).apply { start(); ready.first { it } }
+            first.change { it.copy(tailscale = true) }
+            first.restartNeeded.first { it }
+            draw("tailnet-restart", first, 400, 1700, tab = Tab.Settings)
+            first.change { it.copy(tailscale = false) }
+            first.restartNeeded.first { !it }
+            first.change { it.copy(tailscale = true, tailscaleServer = "https://headscale.example.com") }
+            first.restartNeeded.first { it }
+            while (AppModel.savedSettings(p.saved).tailscaleServer.isEmpty()) delay(5)
+            first.stop()
+
+            val again = AppModel(p).apply { start(); ready.first { it } }
+            assertTrue(!again.restartNeeded.value && again.settings.value.tailscale)
+            for ((name, status) in listOf("login" to TailnetStatus.NeedsLogin("https://login.example/a"), "failed" to TailnetStatus.Failed, "connected" to TailnetStatus.Connected)) {
+                p.tailnet.value = status
+                draw("tailnet-$name", again, 400, 1700, tab = Tab.Settings)
+            }
+            again.stop()
+        }
+    }
+
+    @Test
+    fun onlyWebAddressesAreOpened() {
+        for (good in listOf("https://login.tailscale.com/a/1", "http://10.0.0.2:8080")) assertTrue(isWebAddress(good), good)
+        for (bad in listOf("", "https://", "file:///etc/hosts", "javascript:alert(1)", "https://a b", "headscale.example.com")) assertTrue(!isWebAddress(bad), bad)
     }
 
     @Test

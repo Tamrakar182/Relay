@@ -3,7 +3,8 @@
 | Command | Covers |
 |---|---|
 | `./gradlew jvmTest` | The SDK on a simulated network, and end to end over the real engine on this computer |
-| `cd native/relaynet && go test -race ./...` | The engine, simulated NATs, and proof that a relay carries no data |
+| `cd native/relaynet && go test -race ./...` | The engine, simulated NATs, and proof that a relay carries no data. Add `-tags "$(../../scripts/tailscale-tags.sh)"` to test what the native library is built from |
+| `scripts/test-tailscale.sh [emulator serial]` | Embedded Tailscale against a fake control server on this computer. No account needed |
 | `scripts/test-android.sh <apk> <test package>` | A test APK on every connected device |
 | `scripts/test-cross-device.sh <serial> <lan\|tailcat\|any> [--handover] [MB]` | One Android device against this computer |
 | `RELAY_APP_DEVICE=<serial> ./gradlew :apps:relay:desktop:test` | The Android app through its own screens. Install it and clear its data first. Add `RELAY_APP_CAMERA=<png>` for an emulator started with `-camera-back imagefile:<png>` to pair by scanning |

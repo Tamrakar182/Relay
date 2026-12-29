@@ -53,9 +53,15 @@ or `clipboard` runs.
 Options:
   --lan-only        Don't use Tailcat to find devices on other networks
   --tailcat-only    Don't use the local network
+  --tailscale       Also find devices over your Tailscale network. The first time,
+                    this prints a link to log in with.
+  --tailscale-only  Find devices only there
+  --tailscale-server <url>
+                    Use your own control server, such as Headscale
   --trace <file>    Save a diagnostic trace, without names or contents, at the end
 
-RELAY_HOME sets where the identity is kept (default ~/.relay)."""
+RELAY_HOME sets where the identity is kept (default ~/.relay).
+RELAY_TAILSCALE_KEY can hold an auth key, to join without logging in."""
 
 private class UsageException(message: String) : Exception(message)
 
@@ -86,8 +92,12 @@ private suspend fun run(args: MutableList<String>) {
     val trace = args.option("--trace")
     val lanOnly = args.remove("--lan-only")
     val tailcatOnly = args.remove("--tailcat-only")
+    val tailscaleOnly = args.remove("--tailscale-only")
+    val server = args.option("--tailscale-server")
+    val tailnet = if (args.remove("--tailscale") || tailscaleOnly) Tailnet("relay-cli", server) else null
     val invite = args.remove("--invite")
-    if (lanOnly && tailcatOnly) throw UsageException("choose one of --lan-only and --tailcat-only")
+    if (listOf(lanOnly, tailcatOnly, tailscaleOnly).count { it } > 1) throw UsageException("choose one of --lan-only, --tailcat-only and --tailscale-only")
+    if (server != null && tailnet == null) throw UsageException("--tailscale-server needs --tailscale")
     val command = args.removeFirstOrNull() ?: throw UsageException("no command given")
     if (command in listOf("help", "--help", "-h")) return println(USAGE)
     val wanted = when (command) {
@@ -110,8 +120,9 @@ private suspend fun run(args: MutableList<String>) {
         defaultPermissions = setOf(Messaging.SEND, Transfers.SEND, Clipboard.SEND)
         approvePairing = { println("${it.name} is pairing. Code on both devices: ${it.verificationCode}"); true }
         direct {
-            if (!tailcatOnly) lan()
-            if (!lanOnly) tailcat()
+            if (!tailcatOnly && !tailscaleOnly) lan()
+            if (!lanOnly && !tailscaleOnly) tailcat()
+            tailnet?.join(this)
         }
     }
     fun finish() {
@@ -122,6 +133,7 @@ private suspend fun run(args: MutableList<String>) {
     Runtime.getRuntime().addShutdownHook(hook)
     relay.start()
     try {
+        if (command !in listOf("devices", "remove")) tailnet?.awaitConnected()
         kotlinx.coroutines.coroutineScope { execute(relay, command, args, invite) }
     } finally {
         Runtime.getRuntime().removeShutdownHook(hook)

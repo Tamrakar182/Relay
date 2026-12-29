@@ -22,12 +22,18 @@ private const val USAGE = """Lets an AI assistant see your paired devices and, i
 
   relay-mcp pair [code]    Pair a device, with a code from it or for it. Do this first.
   relay-mcp serve [options]    Speak MCP on standard input and output
+  relay-mcp login              Join your Tailscale network, before using --tailscale
 
 Options for serve. Without them the assistant can only look.
   --files <folder>   Allow sending files from this folder. Can be repeated.
   --text             Allow sending text
   --no-ask           Don't ask before each send. Without this, sending needs an
                      MCP client that can show you the question.
+
+Options for all three, to find devices over your Tailscale network too:
+  --tailscale                Join it as a device of its own. login implies this.
+  --tailscale-server <url>   Use your own control server, such as Headscale
+RELAY_TAILSCALE_KEY can hold an auth key, to join without logging in.
 
 The assistant can't read the clipboard, receive files or run anything.
 RELAY_MCP_HOME sets where the identity is kept (default ~/.relay-mcp)."""
@@ -36,9 +42,12 @@ fun main(args: Array<String>) {
     val out = System.out
     if (args.firstOrNull() == "serve") System.setOut(System.err)
     val code = try {
+        val rest = args.drop(1).toMutableList()
+        val tailnet = tailnet(rest, implied = args.firstOrNull() == "login")
         when (args.firstOrNull()) {
-            "pair" -> runBlocking { pair(args.getOrNull(1)) }
-            "serve" -> runBlocking { serve(args.drop(1), out) }
+            "pair" -> runBlocking { pair(rest, tailnet) }
+            "serve" -> runBlocking { serve(rest, tailnet, out) }
+            "login" -> runBlocking { login(rest, tailnet ?: Tailnet(TAILNET_NAME, null)) }
             else -> { println(USAGE); exitProcess(if (args.isEmpty() || args[0] in listOf("help", "--help")) 0 else 2) }
         }
         0
@@ -52,9 +61,22 @@ fun main(args: Array<String>) {
     exitProcess(code)
 }
 
+private const val TAILNET_NAME = "relay-mcp"
+
+private fun tailnet(args: MutableList<String>, implied: Boolean): Tailnet? {
+    val i = args.indexOf("--tailscale-server")
+    val server = if (i < 0) null else {
+        args.removeAt(i)
+        requireNotNull(args.getOrNull(i)) { "--tailscale-server needs an address" }.also { args.removeAt(i) }
+    }
+    val wanted = args.remove("--tailscale") || implied
+    require(wanted || server == null) { "--tailscale-server needs --tailscale" }
+    return if (wanted) Tailnet(TAILNET_NAME, server) else null
+}
+
 private var lock: FileLock? = null
 
-private fun relay(): Relay {
+private fun relay(tailnet: Tailnet?): Relay {
     val home = File(System.getenv("RELAY_MCP_HOME") ?: "${System.getProperty("user.home")}/.relay-mcp").apply { mkdirs() }
     lock = RandomAccessFile(File(home, ".lock"), "rw").channel.tryLock()
     require(lock != null) { "another relay-mcp is running. Stop it, or give this one its own RELAY_MCP_HOME." }
@@ -64,14 +86,28 @@ private fun relay(): Relay {
         store = FileStore(home)
         defaultPermissions = emptySet()
         approvePairing = { println("${it.name} is pairing. Code on both devices: ${it.verificationCode}"); true }
-        direct { lan(); tailcat() }
+        direct { lan(); tailcat(); tailnet?.join(this) }
     }
 }
 
-private suspend fun pair(code: String?) {
-    val relay = relay()
+private suspend fun login(args: List<String>, tailnet: Tailnet) {
+    require(args.isEmpty()) { "unknown option: ${args.first()}" }
+    val relay = relay(tailnet)
     relay.start()
     try {
+        require(tailnet.awaitConnected()) { "not joined" }
+    } finally {
+        relay.stop()
+    }
+}
+
+private suspend fun pair(args: List<String>, tailnet: Tailnet?) {
+    require(args.size <= 1) { "pair takes one code" }
+    val code = args.firstOrNull()
+    val relay = relay(tailnet)
+    relay.start()
+    try {
+        tailnet?.awaitConnected()
         if (code != null) {
             val r = relay.pairing.accept(code) { name, digits -> println("Waiting for $name. Code on both devices: $digits") }
             println("Paired with ${r.name}.")
@@ -87,7 +123,7 @@ private suspend fun pair(code: String?) {
     }
 }
 
-private suspend fun serve(args: List<String>, out: java.io.OutputStream) {
+private suspend fun serve(args: List<String>, tailnet: Tailnet?, out: java.io.OutputStream) {
     val roots = mutableListOf<File>()
     var text = false
     var ask = true
@@ -98,11 +134,11 @@ private suspend fun serve(args: List<String>, out: java.io.OutputStream) {
         "--no-ask" -> ask = false
         else -> throw IllegalArgumentException("unknown option: $a")
     }
-    val relay = relay()
+    val relay = relay(tailnet)
     Runtime.getRuntime().addShutdownHook(Thread { runBlocking { relay.stop() } })
     relay.start()
     val done = CompletableDeferred<Unit>()
-    val session = relayServer(relay, roots, text, ask).createSession(StdioServerTransport(System.`in`.asSource().buffered(), out.asSink().buffered()))
+    val session = relayServer(relay, roots, text, ask, tailnet?.status).createSession(StdioServerTransport(System.`in`.asSource().buffered(), out.asSink().buffered()))
     session.onClose { done.complete(Unit) }
     done.await()
 }

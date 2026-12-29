@@ -11,13 +11,18 @@ import np.com.manjultamrakar.relay.protocol.Wire
 import np.com.manjultamrakar.relay.testing.SimulatedNetwork
 import np.com.manjultamrakar.relay.testing.pair
 import np.com.manjultamrakar.relay.testing.testRelay
+import np.com.manjultamrakar.relay.transport.ActiveTransport
+import np.com.manjultamrakar.relay.transport.RelayTransport
+import np.com.manjultamrakar.relay.transport.TransportHost
 import np.com.manjultamrakar.relay.transport.use
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
@@ -71,6 +76,34 @@ class RelayTest {
 
     private suspend fun error(expected: RelayError, block: suspend () -> Unit) =
         assertEquals(expected, assertFailsWith<RelayException> { block() }.error)
+
+    @Test
+    fun newAddressesReachConnectedDevices() = test {
+        val address = MutableStateFlow("tcp:10.0.0.1:1")
+        val real = net.transport()
+        val a = testRelay("Desktop", net) {
+            transport = object : RelayTransport {
+                override suspend fun start(seed: ByteArray, host: TransportHost): ActiveTransport {
+                    val active = real.start(seed, host)
+                    return object : ActiveTransport by active {
+                        override suspend fun hints() = listOf(address.value)
+                        override val hintChanges = address.map { }
+                    }
+                }
+            }
+        }
+        val saved = InMemoryStore()
+        val b = testRelay("Phone", net) { store = saved }
+        a.start(); b.start()
+        pair(a, b)
+        suspend fun reaches(text: String) {
+            while (text !in saved.get("peers")!!.decodeToString()) delay(5)
+        }
+        reaches("tcp:10.0.0.1:1")
+        address.value = "tcp:100.64.0.1:7411"
+        reaches("tcp:100.64.0.1:7411")
+        a.stop(); b.stop()
+    }
 
     @Test
     fun pairsAndTalks() = test {

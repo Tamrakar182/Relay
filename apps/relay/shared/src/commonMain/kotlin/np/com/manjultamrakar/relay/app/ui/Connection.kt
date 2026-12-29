@@ -47,7 +47,7 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
                                 Fact("Network", p.networkInterface)
                                 Fact("Found through", when (p.coordination) {
                                     "lan" -> "The local network"
-                                    "system-tailscale" -> "Tailscale. The data doesn't go through it."
+                                    "system-tailscale", "tailscale" -> "Tailscale. The data doesn't go through it."
                                     "tailcat" -> "A public relay. The data doesn't go through it."
                                     null -> "Unknown"
                                     else -> p.coordination.orEmpty()

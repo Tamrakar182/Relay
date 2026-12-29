@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-25. "Verified" means a test or a run on the named system showed it. Everything else
+Updated 2026-12-29. "Verified" means a test or a run on the named system showed it. Everything else
 is under "Not verified" or "Not built".
 
 ## Phase 0 gate: passed
@@ -65,8 +65,22 @@ emulators with Android 10 and 17 (`AppOnDeviceTest`). The app inside the DMG sta
 built it. The Homebrew formulas and cask install v0.1.0 from its release; the command-line tool
 starts and the MCP server answers a client's first message.
 
+Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
+
+- Embedded Tailscale: two devices found each other over a fake control server and sent data directly.
+  In the engine's tests on the Mac, 50 MiB put nothing on the relay or the tailnet, an unpaired device
+  on the tailnet was refused, and a saved device rejoined without a key.
+- Embedded Tailscale in the apps, on the Mac with a fake control server: two copies of `relay` paired and
+  sent a file, also after a restart without a key. `relay-mcp` logged in and served.
+
+The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
+
 ## Not verified
 
+- Embedded Tailscale with a real Tailscale or Headscale network, on two separate machines, after a
+  change of network, and its battery use. No account was used.
+- Tailscale in the example app: opening the login page from the button, and the whole feature on Android,
+  where it was only compiled. Its screens were only rendered in tests.
 - A physical phone with Tailscale on, a real mobile network, a real NAT. The emulator's "mobile"
   interface reaches the Mac through the same computer.
 - Windows and Linux. The engine compiled for both early on, but has never run there.
@@ -97,7 +111,8 @@ starts and the MCP server answers a client's first message.
 
 ## Not built
 
-- Embedded Tailscale (tsnet). Connecting over USB was dropped from the plan.
+- Connecting over USB, which was dropped from the plan.
+- Turning Tailscale on or off in the example app without restarting it
 - Stream priorities and unreliable datagrams
 - In the example app: choosing the shortcut's keys, dragging items out of the shelf, selecting
   several. Android lets only the app in front read the clipboard, so in the background it is sent
@@ -109,6 +124,8 @@ starts and the MCP server answers a client's first message.
 
 ## Bugs found by running on real systems
 
+- Embedded Tailscale couldn't start on Android 17, because apps there may not list network
+  interfaces. It now gets them from Android, like the rest of the engine.
 - A call or stream the other device refused could fail with `ConnectionLost` instead of the reason,
   if the refusal came while the request was still being sent.
 - The Android app would have installed on 32-bit phones, which the engine isn't built for.

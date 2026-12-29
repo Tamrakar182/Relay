@@ -12,6 +12,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -28,6 +29,7 @@ import np.com.manjultamrakar.relay.RelayException
 import np.com.manjultamrakar.relay.TraceEvent
 import np.com.manjultamrakar.relay.clipboard.ClipContent
 import np.com.manjultamrakar.relay.clipboard.clipboard
+import np.com.manjultamrakar.relay.direct.TailscaleStatus
 import np.com.manjultamrakar.relay.transfer.Transfer
 import np.com.manjultamrakar.relay.transfer.asSources
 import np.com.manjultamrakar.relay.transfer.transfers
@@ -39,7 +41,7 @@ private class Refused(message: String) : Exception(message)
 
 private val json = Json { prettyPrint = true }
 
-internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, ask: Boolean): Server {
+internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, ask: Boolean, tailnet: StateFlow<TailscaleStatus?>? = null): Server {
     val server = Server(
         Implementation("relay", VERSION),
         ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
@@ -99,6 +101,7 @@ internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, as
             put("maySendFilesFrom", buildJsonArray { roots.forEach { add(JsonPrimitive(it.path)) } })
             put("maySendText", allowText)
             put("asksBeforeSending", ask)
+            if (tailnet != null) put("tailscale", describe(tailnet.value))
         }
     }
     tool("relay_get_capabilities", "Lists what a connected device offers.", which) { a ->
@@ -180,6 +183,14 @@ private fun Relay.find(text: String): Device {
 }
 
 private fun Relay.transfer(id: String): Transfer = transfers.all.value.firstOrNull { it.id == id && it.outgoing } ?: throw Refused("no such transfer")
+
+private fun describe(s: TailscaleStatus?): String = when (s) {
+    null -> "Connecting"
+    TailscaleStatus.Connected -> "Connected"
+    TailscaleStatus.NeedsApproval -> "The network's administrator has to approve this device."
+    is TailscaleStatus.NeedsLogin -> "Not logged in. The person has to stop this server and run: relay-mcp login"
+    TailscaleStatus.Failed -> "Failed to start"
+}
 
 private fun describe(d: Device): JsonObject = buildJsonObject {
     put("id", d.id.short)

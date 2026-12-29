@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Embedded Tailscale, off unless you ask for it: `direct { tailscale { … } }` joins a Tailscale or Headscale network from inside the app to find your devices. Data still goes over a direct path only.
+- Tailscale in the app, under Settings, Other networks. In `relay` and `relay-mcp` it is `--tailscale`, and `relay-mcp login` joins first. Each also takes the address of a Headscale server.
+- A device that gets a new address while connected, for example by joining a tailnet, now tells the others at once.
 - Double-clicking the title bar of the Mac app restores its size too, not only expands it.
 
 ## 0.3.0

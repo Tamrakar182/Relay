@@ -137,3 +137,25 @@ FN(jlong, streamWrite)(JNIEnv *env, jclass c, jlong h, jobject buf, jint off, ji
 }
 FN(jlong, streamFinish)(JNIEnv *e, jclass c, jlong h) { return rn_stream_finish(h); }
 FN(void, streamAbort)(JNIEnv *e, jclass c, jlong h) { rn_stream_abort(h); }
+
+FN(jlong, tailscaleStart)(JNIEnv *env, jclass c, jbyteArray a) {
+	bytes b;
+	if (!take(env, a, &b)) return INVALID;
+	jlong r = rn_tailscale_start(b.p, b.n);
+	volatile char *v = b.p;
+	for (jsize i = 0; i < b.n; i++) v[i] = 0;
+	free(b.p);
+	return r;
+}
+FN(jlong, tailscaleWait)(JNIEnv *e, jclass c, jlong ctx, jlong h, jlong seen) { return rn_tailscale_wait(ctx, h, seen); }
+FN(jbyteArray, tailscaleStatus)(JNIEnv *env, jclass c, jlong h) { return read_out(env, rn_tailscale_status, h); }
+FN(jbyteArray, tailscaleSave)(JNIEnv *env, jclass c, jlong h) { return read_out(env, rn_tailscale_save, h); }
+FN(jlong, tailscaleListen)(JNIEnv *e, jclass c, jlong h, jlong id) { return rn_tailscale_listen(h, id); }
+FN(jlong, tailscaleDial)(JNIEnv *env, jclass c, jlong ctx, jlong h, jlong id, jbyteArray addr, jbyteArray peer) {
+	bytes a, p = {0};
+	jlong r = INVALID;
+	if (take(env, addr, &a) && take(env, peer, &p)) r = rn_tailscale_dial(ctx, h, id, a.p, a.n, p.p, p.n);
+	free(a.p);
+	free(p.p);
+	return r;
+}

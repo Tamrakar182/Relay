@@ -7,5 +7,51 @@ public final class np/com/manjultamrakar/relay/direct/DirectBuilder {
 	public static synthetic fun lan$default (Lnp/com/manjultamrakar/relay/direct/DirectBuilder;ZILjava/lang/Object;)V
 	public final fun stunServers ([Ljava/lang/String;)V
 	public final fun tailcat ()V
+	public final fun tailscale (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class np/com/manjultamrakar/relay/direct/TailscaleBuilder {
+	public final fun getAuthKey ()Ljava/lang/String;
+	public final fun getControlUrl ()Ljava/lang/String;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun onStatus (Lkotlin/jvm/functions/Function2;)V
+	public final fun setAuthKey (Ljava/lang/String;)V
+	public final fun setControlUrl (Ljava/lang/String;)V
+	public final fun setHostname (Ljava/lang/String;)V
+}
+
+public abstract interface class np/com/manjultamrakar/relay/direct/TailscaleStatus {
+}
+
+public final class np/com/manjultamrakar/relay/direct/TailscaleStatus$Connected : np/com/manjultamrakar/relay/direct/TailscaleStatus {
+	public static final field INSTANCE Lnp/com/manjultamrakar/relay/direct/TailscaleStatus$Connected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class np/com/manjultamrakar/relay/direct/TailscaleStatus$Failed : np/com/manjultamrakar/relay/direct/TailscaleStatus {
+	public static final field INSTANCE Lnp/com/manjultamrakar/relay/direct/TailscaleStatus$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class np/com/manjultamrakar/relay/direct/TailscaleStatus$NeedsApproval : np/com/manjultamrakar/relay/direct/TailscaleStatus {
+	public static final field INSTANCE Lnp/com/manjultamrakar/relay/direct/TailscaleStatus$NeedsApproval;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class np/com/manjultamrakar/relay/direct/TailscaleStatus$NeedsLogin : np/com/manjultamrakar/relay/direct/TailscaleStatus {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lnp/com/manjultamrakar/relay/direct/TailscaleStatus$NeedsLogin;
+	public static synthetic fun copy$default (Lnp/com/manjultamrakar/relay/direct/TailscaleStatus$NeedsLogin;Ljava/lang/String;ILjava/lang/Object;)Lnp/com/manjultamrakar/relay/direct/TailscaleStatus$NeedsLogin;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 

@@ -13,6 +13,8 @@ internal actual fun RelayConfig.Builder.directForTest(block: DirectBuilder.() ->
 
 internal actual fun liveTests() = InstrumentationRegistry.getArguments().getString("live") != null
 
+internal actual fun tailscaleControl(): String? = InstrumentationRegistry.getArguments().getString("tailscale")
+
 @Suppress("DEPRECATION")
 private fun physical(m: ConnectivityManager) =
     m.allNetworks.filter { m.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true }

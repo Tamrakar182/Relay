@@ -33,3 +33,7 @@
 **16. Nearby devices are asked for their name.** Announcing names over mDNS would show them to everyone all the time. Asking works only while the device is visible.
 
 **17. The shelf isn't merged.** Each device holds its own items and shows them to the others. One shared list would need rules for conflicts and copies of every file everywhere.
+
+**21. Embedded Tailscale is one more way to find devices, not a path for data.** Tailscale may relay through DERP without saying so. Its node therefore carries only signaling, over the same mutual TLS as on the LAN, and ICE still needs a physical interface. The cost is that a tailnet can't rescue a pair of networks that block direct connections.
+
+**22. Embedded Tailscale is in the same library.** Tailcat already links most of it, so leaving out its unused features (`scripts/tailscale-tags.sh`) made the library smaller than before, and a second library isn't needed. Its log upload is left out of the build as well. Keys in environment variables such as `TS_AUTHKEY` are refused, so a device joins only the network the application chose.

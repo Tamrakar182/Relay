@@ -3,7 +3,7 @@ package np.com.manjultamrakar.relay.nativenet
 import java.nio.ByteBuffer
 
 internal object Native {
-    const val ABI = 1L
+    const val ABI = 2L
 
     init {
         loadNativeLibrary()
@@ -40,6 +40,12 @@ internal object Native {
     @JvmStatic external fun streamWrite(stream: Long, buffer: ByteBuffer, offset: Int, length: Int): Long
     @JvmStatic external fun streamFinish(stream: Long): Long
     @JvmStatic external fun streamAbort(stream: Long)
+    @JvmStatic external fun tailscaleStart(configJson: ByteArray): Long
+    @JvmStatic external fun tailscaleWait(context: Long, node: Long, seen: Long): Long
+    @JvmStatic external fun tailscaleStatus(node: Long): ByteArray?
+    @JvmStatic external fun tailscaleSave(node: Long): ByteArray?
+    @JvmStatic external fun tailscaleListen(node: Long, identity: Long): Long
+    @JvmStatic external fun tailscaleDial(context: Long, node: Long, identity: Long, address: ByteArray, peer: ByteArray): Long
 }
 
 internal expect fun loadNativeLibrary()

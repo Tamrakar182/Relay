@@ -3,6 +3,7 @@ package np.com.manjultamrakar.relay.transport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.DeviceId
@@ -33,6 +34,9 @@ public interface ActiveTransport {
 
     /** Opaque strings that help others reach this device. Treat them as secrets. */
     public suspend fun hints(): List<String>
+
+    /** Emits when [hints] may have changed. */
+    public val hintChanges: Flow<Unit> get() = emptyFlow()
 
     public val nearby: Flow<Set<DeviceId>> get() = flowOf(emptySet())
 

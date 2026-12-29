@@ -22,6 +22,10 @@ Then tell your MCP client to run:
 
 In Claude Code, that is `claude mcp add relay -- relay-mcp serve --files ~/Shared --text`.
 
+To reach devices on other networks over your Tailscale network, run `relay-mcp login` once and open the
+link it prints. Then add `--tailscale` to `serve`. For Headscale, add `--tailscale-server <url>` to
+both. An auth key in `RELAY_TAILSCALE_KEY` replaces the link.
+
 Only one copy runs per identity. Another needs its own `RELAY_MCP_HOME`, and pairing.
 
 ## What it may do

@@ -26,7 +26,7 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/session"
 )
 
-const abiVersion = 1
+const abiVersion = 2
 
 func main() {}
 
@@ -167,9 +167,20 @@ func rn_set_interfaces(p unsafe.Pointer, n C.int64_t) C.int64_t {
 	}
 	mu.Lock()
 	interfaces, haveIfs = list, true
+	var watching []networkWatcher
+	for _, o := range objects {
+		if w, ok := o.(networkWatcher); ok {
+			watching = append(watching, w)
+		}
+	}
 	mu.Unlock()
+	for _, w := range watching {
+		w.NetworkChanged()
+	}
 	return 0
 }
+
+type networkWatcher interface{ NetworkChanged() }
 
 func provider() route.Provider {
 	mu.Lock()

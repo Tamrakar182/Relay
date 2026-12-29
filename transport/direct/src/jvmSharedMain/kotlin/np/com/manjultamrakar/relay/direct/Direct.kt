@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -56,6 +57,7 @@ public class DirectBuilder internal constructor() {
     internal var lan = false
     internal var advertise = true
     internal var tailcat = false
+    internal var tailscale: TailscaleBuilder? = null
     internal var stun: List<String>? = null
 
     /** Finds devices on the local network or at known addresses. [discovery] announces this device over mDNS. */
@@ -71,6 +73,17 @@ public class DirectBuilder internal constructor() {
         tailcat = true
     }
 
+    /**
+     * Finds devices through a Tailscale network that this application joins by itself, without the Tailscale app.
+     * Only connection setup goes over it, possibly through its relays.
+     */
+    public fun tailscale(block: TailscaleBuilder.() -> Unit) {
+        val b = TailscaleBuilder().apply(block)
+        require(b.authKey != null || b.listener != null) { "set authKey or onStatus, or nobody can log in" }
+        require(b.hostname.length in 1..63 && b.hostname.all { it.isLetterOrDigit() || it == '-' }) { "invalid hostname" }
+        tailscale = b
+    }
+
     /** STUN servers, such as `stun:example.org:3478`; an empty list means none. */
     public fun stunServers(vararg uris: String) {
         stun = uris.toList()
@@ -79,7 +92,7 @@ public class DirectBuilder internal constructor() {
 
 internal class DirectTransport(private val options: DirectBuilder, private val platform: PlatformNetwork) : RelayTransport {
     init {
-        require(options.lan || options.tailcat) { "enable lan() or tailcat()" }
+        require(options.lan || options.tailcat || options.tailscale != null) { "enable lan(), tailcat() or tailscale { }" }
     }
 
     override suspend fun start(seed: ByteArray, host: TransportHost): ActiveTransport {
@@ -112,6 +125,7 @@ private class Active(
     private var tcp: TcpSignalingListener? = null
     private val tailcat = MutableStateFlow<TailcatSignalingListener?>(null)
     private val tailcatStart = Mutex()
+    private val tailscale = options.tailscale?.let { EmbeddedTailscale(it, identity, host.store) }
     private val discovered = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     private val answering = Semaphore(8)
     override val nearby = discovered.map { m -> m.keys.mapTo(mutableSetOf(), ::DeviceId) }
@@ -120,15 +134,7 @@ private class Active(
         if (options.lan) {
             val l = TcpSignalingListener(identity).also(closing::addFirst)
             tcp = l
-            host.scope.launch {
-                combine(host.trusted, host.pairing) { ids, open -> ids to open }.collect { (ids, open) ->
-                    try {
-                        l.allow(ids.map { it.value }, anyone = open)
-                    } catch (e: NativeException) {
-                        if (e.error != NativeError.Closed) throw e
-                    }
-                }
-            }
+            keepAllowed(l::allow)
             serve(l)
             if (options.advertise) {
                 host.scope.launch(Dispatchers.IO) {
@@ -143,6 +149,7 @@ private class Active(
                 }
             }
         }
+        tailscale?.let { t -> host.scope.launch { joinTailnet(t) } }
         if (options.tailcat) host.scope.launch {
             var wait = 1.seconds
             while (tailcat() == null) {
@@ -150,6 +157,25 @@ private class Active(
                 wait = (wait * 2).coerceAtMost(60.seconds)
             }
         }
+    }
+
+    private fun keepAllowed(allow: (Collection<String>, Boolean) -> Unit) {
+        host.scope.launch {
+            combine(host.trusted, host.pairing) { ids, open -> ids to open }.collect { (ids, open) ->
+                try {
+                    allow(ids.map { it.value }, open)
+                } catch (e: NativeException) {
+                    if (e.error != NativeError.Closed) throw e
+                }
+            }
+        }
+    }
+
+    private suspend fun joinTailnet(t: EmbeddedTailscale) = t.run { node ->
+        closing.addFirst(node)
+        val l = node.listen(identity).also(closing::addFirst)
+        keepAllowed(l::allow)
+        serve(l)
     }
 
     private suspend fun tailcat(): TailcatSignalingListener? = tailcatStart.withLock {
@@ -190,14 +216,17 @@ private class Active(
         }
     }
 
+    override val hintChanges get() = tailscale?.addressChanges ?: emptyFlow()
+
     override suspend fun hints(): List<String> = buildList {
         tcp?.let { l -> localAddresses().forEach { add("tcp:$it:${l.port}") } }
+        tailscale?.addresses()?.forEach { add("tcp:$it") }
         if (options.tailcat) tailcat()?.let { add("tailcat:${it.address}") }
     }
 
     override suspend fun dial(peer: DeviceId, hints: List<String>): Link {
         var last: RelayException? = null
-        if (options.lan) {
+        if (options.lan || tailscale != null) {
             val known = hints.filter { it.startsWith("tcp:") }.map { it.removePrefix("tcp:") }
             val addresses = (discovered.value[peer.value].orEmpty() + known).take(16)
             firstAnswer(addresses, peer)?.let { return negotiate(it, peer) }
@@ -219,19 +248,20 @@ private class Active(
     }
 
     private suspend fun firstAnswer(addresses: Collection<String>, peer: DeviceId): SignalingChannel? {
-        if (addresses.isEmpty()) return null
-        val results = Channel<SignalingChannel?>(addresses.size, onUndeliveredElement = { it?.close() })
-        return coroutineScope {
-            val tries = addresses.map { a ->
-                launch {
-                    val c = try {
-                        RelayNet.dialTcp(identity, a, peer.value, 3.seconds)
-                    } catch (_: NativeException) {
-                        null
-                    }
-                    results.send(c)
+        val ways = buildList<suspend () -> SignalingChannel?> {
+            if (options.lan) for (a in addresses) add {
+                try {
+                    RelayNet.dialTcp(identity, a, peer.value, 3.seconds)
+                } catch (_: NativeException) {
+                    null
                 }
             }
+            if (tailscale != null) for (a in addresses.filter(EmbeddedTailscale::reaches)) add { tailscale.dial(a, peer.value) }
+        }
+        if (ways.isEmpty()) return null
+        val results = Channel<SignalingChannel?>(ways.size, onUndeliveredElement = { it?.close() })
+        return coroutineScope {
+            val tries = ways.map { way -> launch { results.send(way()) } }
             var winner: SignalingChannel? = null
             for (i in tries.indices) {
                 winner = results.receive()

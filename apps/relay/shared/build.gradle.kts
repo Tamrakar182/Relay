@@ -19,7 +19,10 @@ kotlin {
             implementation(libs.compose.resources)
             implementation(libs.material.kolor)
         }
-        named("jvmSharedMain") { dependencies { implementation(libs.zxing) } }
+        named("jvmSharedMain") { dependencies {
+            implementation(libs.zxing)
+            implementation(project(":transport:direct"))
+        } }
         jvmTest.dependencies {
             implementation(project(":relay:testing"))
             implementation(libs.compose.ui)

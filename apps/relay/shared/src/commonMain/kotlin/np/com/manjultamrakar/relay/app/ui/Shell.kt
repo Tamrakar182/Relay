@@ -21,4 +21,5 @@ class Shell(
     val background: String = "",
     val shortcut: String? = null,
     val autostart: String? = null,
+    val quit: (() -> Unit)? = null,
 )

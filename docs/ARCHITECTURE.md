@@ -17,7 +17,7 @@
 
 **Connecting** happens in this order:
 
-1. Find the peer: all known local addresses and mDNS results at once, then Tailcat.
+1. Find the peer: all known local addresses and mDNS results at once, over embedded Tailscale if it's on, then Tailcat.
 2. Exchange ICE candidates over that channel, which can carry nothing else.
 3. ICE picks a direct path. The engine checks that it uses an approved interface.
 4. QUIC runs on it, with both devices' keys verified.

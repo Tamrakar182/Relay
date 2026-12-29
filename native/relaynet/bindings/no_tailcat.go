@@ -32,3 +32,33 @@ func rn_tailcat_address(C.int64_t, unsafe.Pointer, C.int64_t) C.int64_t {
 func rn_tailcat_dial(C.int64_t, unsafe.Pointer, C.int64_t) C.int64_t {
 	return -C.int64_t(fail.CoordinationFailed)
 }
+
+//export rn_tailscale_start
+func rn_tailscale_start(unsafe.Pointer, C.int64_t) C.int64_t {
+	return -C.int64_t(fail.CoordinationFailed)
+}
+
+//export rn_tailscale_wait
+func rn_tailscale_wait(C.int64_t, C.int64_t, C.int64_t) C.int64_t {
+	return -C.int64_t(fail.CoordinationFailed)
+}
+
+//export rn_tailscale_status
+func rn_tailscale_status(C.int64_t, unsafe.Pointer, C.int64_t) C.int64_t {
+	return -C.int64_t(fail.CoordinationFailed)
+}
+
+//export rn_tailscale_save
+func rn_tailscale_save(C.int64_t, unsafe.Pointer, C.int64_t) C.int64_t {
+	return -C.int64_t(fail.CoordinationFailed)
+}
+
+//export rn_tailscale_listen
+func rn_tailscale_listen(C.int64_t, C.int64_t) C.int64_t {
+	return -C.int64_t(fail.CoordinationFailed)
+}
+
+//export rn_tailscale_dial
+func rn_tailscale_dial(C.int64_t, C.int64_t, C.int64_t, unsafe.Pointer, C.int64_t, unsafe.Pointer, C.int64_t) C.int64_t {
+	return -C.int64_t(fail.CoordinationFailed)
+}

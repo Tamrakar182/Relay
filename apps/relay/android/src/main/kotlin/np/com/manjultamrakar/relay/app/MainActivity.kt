@@ -71,9 +71,13 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
 
     override val shelf = FolderShelf(File(context.noBackupFilesDir, "shelf"))
 
+    private val store = AndroidStore(context)
+    private val embedded = EmbeddedTailnet(store)
+    override val tailnet get() = embedded.status
+
     override fun configure(builder: RelayConfig.Builder) {
-        builder.store = AndroidStore(context)
-        builder.direct(context) { lan(); tailcat() }
+        builder.store = store
+        builder.direct(context) { lan(); tailcat(); embedded.joinIfWanted(this) }
     }
 
     override fun open(location: String) = context.startActivity(viewer(location))
@@ -144,6 +148,7 @@ class MainActivity : ComponentActivity() {
                     back = { on, action -> BackHandler(on, action) },
                     background = "Receives files and clips while the app is closed. Android shows a notification for as long as it runs.",
                     autostart = "Starts after the phone restarts. Needs running in the background.",
+                    quit = { RelayService.quit(applicationContext) },
                 )
             }
             RelayTheme(s, if (Build.VERSION.SDK_INT >= 31) ({ systemColors(it) }) else null) {

@@ -40,8 +40,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
@@ -600,8 +602,9 @@ public class Relay private constructor(internal val config: RelayConfig) {
                     }
                 }
                 launch {
-                    val hints = Hints(r.active.hints())
-                    writing.withLock { control.send(FrameType.HINTS, hints) }
+                    merge(flowOf(Unit), r.active.hintChanges).map { r.active.hints() }.distinctUntilChanged().collect { hints ->
+                        writing.withLock { control.send(FrameType.HINTS, Hints(hints)) }
+                    }
                 }
                 while (true) {
                     val f = control.readFrame(MAX_HELLO) ?: break

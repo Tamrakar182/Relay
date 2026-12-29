@@ -41,6 +41,7 @@ verified and what hasn't.
 - Share the clipboard. What password managers mark as secret is left out.
 - Put things on the shelf for your other devices to fetch when they want.
 - Runs in the background, from the menu bar or a notification.
+- Find your devices on other networks over your Tailscale or Headscale network, if you turn it on.
 
 There are also a command-line tool, `relay`, and an [MCP server](docs/MCP.md) that lets an AI
 assistant send things to your devices, asking you each time.
