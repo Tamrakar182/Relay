@@ -92,7 +92,7 @@ class RelayService : Service() {
         for (t in getSystemService(ActivityManager::class.java).appTasks) t.finishAndRemoveTask()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
-        scope.launch(Dispatchers.Default) {
+        CoroutineScope(Dispatchers.Default).launch {
             withTimeoutOrNull(3.seconds) { model.stop() }
             Process.killProcess(Process.myPid())
         }
