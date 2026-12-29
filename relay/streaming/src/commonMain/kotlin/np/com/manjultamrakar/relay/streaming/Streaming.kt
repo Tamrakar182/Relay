@@ -32,6 +32,7 @@ import np.com.manjultamrakar.relay.protocol.readFrame
 import np.com.manjultamrakar.relay.protocol.send
 import np.com.manjultamrakar.relay.protocol.writeFrame
 import np.com.manjultamrakar.relay.transport.RelayStream
+import np.com.manjultamrakar.relay.transport.StreamPriority
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -44,6 +45,8 @@ public class StreamOptions(
     public val buffer: Int = 16,
     /** Limit for what this side sends. Null for none. */
     public val bytesPerSecond: Long? = null,
+    /** Ranks what this side sends against its other streams and transfers to the same device. */
+    public val priority: StreamPriority = StreamPriority.Normal,
 ) {
     init {
         require(buffer in 1..1024) { "invalid buffer" }
@@ -167,6 +170,7 @@ internal fun <In, Out> Relay.onStreamWith(
     val removed = CompletableDeferred<Unit>()
     val registration = serve(serviceName(name), permission) { incoming ->
         val raw = incoming.stream
+        raw.setPriority(options.priority)
         val stream = DataStream(incoming.device, incoming.trace, raw, options, decode, encode)
         coroutineScope {
             var error: RelayError? = null
@@ -257,6 +261,7 @@ internal suspend fun <In, Out, T> Relay.streamWith(
         attrs["stream"] = name
         val raw = openStream(device, serviceName(name), trace)
         try {
+            raw.setPriority(options.priority)
             raw.read(ByteArray(0))
             val stream = DataStream(device, trace, raw, options, decode, encode)
             coroutineScope {

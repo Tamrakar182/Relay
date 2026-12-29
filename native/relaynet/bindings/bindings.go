@@ -472,6 +472,7 @@ type stream struct {
 	w interface {
 		io.WriteCloser
 		CancelWrite(quic.StreamErrorCode)
+		SetPriority(urgency int8, incremental bool)
 	}
 	finished atomic.Bool
 }
@@ -612,5 +613,55 @@ func rn_stream_finish(h C.int64_t) C.int64_t {
 func rn_stream_abort(h C.int64_t) {
 	if s, err := get[*stream](h); err == nil {
 		s.abort()
+	}
+}
+
+//export rn_stream_priority
+func rn_stream_priority(h, urgency C.int64_t) C.int64_t {
+	s, err := get[*stream](h)
+	if err != nil {
+		return code(err)
+	}
+	if s.w == nil || urgency < 0 || urgency > 7 {
+		return -C.int64_t(fail.InvalidArgument)
+	}
+	s.w.SetPriority(int8(urgency), true)
+	return 0
+}
+
+//export rn_datagram_send
+func rn_datagram_send(h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
+	s, err := get[*sessionObj](h)
+	if err != nil {
+		return code(err)
+	}
+	sent, err := s.SendDatagram(view(p, n))
+	if err != nil {
+		return code(err)
+	}
+	if sent {
+		return 1
+	}
+	return 0
+}
+
+//export rn_datagram_receive
+func rn_datagram_receive(ctx, h C.int64_t, p unsafe.Pointer, n C.int64_t) C.int64_t {
+	c, err := get[*ctxObj](ctx)
+	if err != nil {
+		return code(err)
+	}
+	s, err := get[*sessionObj](h)
+	if err != nil {
+		return code(err)
+	}
+	for {
+		b, err := s.ReceiveDatagram(c)
+		if err != nil {
+			return streamCode(err)
+		}
+		if len(b) <= int(n) {
+			return fill(p, n, b)
+		}
 	}
 }

@@ -179,6 +179,24 @@ public class NativeSession internal constructor(raw: Long) : NativeHandle(raw) {
 
     public suspend fun acceptStream(unidirectional: Boolean = false, timeout: Duration = Duration.INFINITE): NativeStream =
         NativeStream(withContextHandle(timeout, returnsHandle = true) { Native.streamAccept(it, raw, unidirectional) })
+
+    /** Never waits. Returns false if the datagram was dropped because the path is busy or paused. */
+    public fun sendDatagram(data: ByteArray): Boolean = Native.datagramSend(raw, data).checked() == 1L
+
+    /** Waits for a datagram, puts it into [buffer] and returns its size. */
+    public suspend fun receiveDatagram(buffer: ByteBuffer): Int {
+        require(buffer.isDirect && buffer.hasRemaining()) { "needs a direct buffer with space" }
+        val start = buffer.position()
+        val n = withContextHandle(Duration.INFINITE, returnsHandle = false) {
+            Native.datagramReceive(it, raw, buffer, start, buffer.remaining())
+        }.toInt()
+        buffer.position(start + n)
+        return n
+    }
+
+    public companion object {
+        public const val MAX_DATAGRAM: Int = 1150
+    }
 }
 
 public class NativeStream internal constructor(raw: Long) : NativeHandle(raw) {
@@ -199,6 +217,11 @@ public class NativeStream internal constructor(raw: Long) : NativeHandle(raw) {
         val h = raw
         blocking({ Native.streamAbort(h) }) { Native.streamWrite(h, buffer, buffer.position(), buffer.remaining()) }
         buffer.position(buffer.limit())
+    }
+
+    /** Streams with a lower [urgency], from 0 to 7, are sent first. */
+    public fun setPriority(urgency: Int) {
+        Native.streamPriority(raw, urgency).checked()
     }
 
     /** Ends the sending side. Closing without this aborts it. */

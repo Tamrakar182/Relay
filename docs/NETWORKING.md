@@ -27,3 +27,4 @@ Sockets are bound to their interface. Android refuses that while a VPN that apps
 - Two symmetric NATs, common with some mobile carriers, can't connect without IPv6.
 - On IPv6-only mobile networks, only IPv6 candidates are offered.
 - One session on loopback moves about 200 MB/s, and 75 MB/s at a simulated 40 ms round trip. Packets stay at 1200 bytes, because the path's real limit isn't probed.
+- A datagram holds at most 1,100 bytes. Nothing splits or resends it.

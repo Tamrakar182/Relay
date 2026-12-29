@@ -119,6 +119,8 @@ public final class np/com/manjultamrakar/relay/transfer/Transfers {
 	public final fun clearFinished ()V
 	public final fun getAll ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun receiveInto (Lnp/com/manjultamrakar/relay/transfer/FileDestination;Lkotlin/jvm/functions/Function2;)V
+	public final fun send-IsgShcA (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lnp/com/manjultamrakar/relay/transport/StreamPriority;)Lnp/com/manjultamrakar/relay/transfer/Transfer;
+	public static synthetic fun send-IsgShcA$default (Lnp/com/manjultamrakar/relay/transfer/Transfers;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lnp/com/manjultamrakar/relay/transport/StreamPriority;ILjava/lang/Object;)Lnp/com/manjultamrakar/relay/transfer/Transfer;
 	public final fun send-tH-3_2Y (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Lnp/com/manjultamrakar/relay/transfer/Transfer;
 	public static synthetic fun send-tH-3_2Y$default (Lnp/com/manjultamrakar/relay/transfer/Transfers;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lnp/com/manjultamrakar/relay/transfer/Transfer;
 }

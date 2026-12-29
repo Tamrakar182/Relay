@@ -1,5 +1,6 @@
 package np.com.manjultamrakar.relay
 
+import np.com.manjultamrakar.relay.protocol.FEATURE_DATAGRAMS
 import np.com.manjultamrakar.relay.protocol.FrameType
 import np.com.manjultamrakar.relay.protocol.Empty
 import np.com.manjultamrakar.relay.protocol.Hello
@@ -20,6 +21,7 @@ import np.com.manjultamrakar.relay.transport.ActiveTransport
 import np.com.manjultamrakar.relay.transport.Link
 import np.com.manjultamrakar.relay.transport.LinkStatus
 import np.com.manjultamrakar.relay.transport.RelayStream
+import np.com.manjultamrakar.relay.transport.StreamPriority
 import np.com.manjultamrakar.relay.transport.TransportHost
 import np.com.manjultamrakar.relay.transport.use
 import kotlinx.coroutines.CancellationException
@@ -89,12 +91,15 @@ public class IncomingStream internal constructor(
     public val device: DeviceId,
     public val stream: RelayStream,
     public val trace: TraceContext,
+    /** Null unless the other device opened this with [Relay.openDatagrams]. */
+    public val datagrams: DatagramFlow? = null,
 )
 
 public class Relay private constructor(internal val config: RelayConfig) {
     public enum class State { Stopped, Starting, Running, Stopping }
 
-    private class ActiveLink(val link: Link, val initiator: DeviceId) {
+    private class ActiveLink(val link: Link, val initiator: DeviceId, datagrams: Boolean) {
+        val datagrams = if (datagrams) DatagramRouter(link) else null
         val since = TimeSource.Monotonic.markNow()
     }
 
@@ -242,11 +247,28 @@ public class Relay private constructor(internal val config: RelayConfig) {
     }
 
     /** Opens a stream to [service], connecting first if needed. */
-    public suspend fun openStream(device: DeviceId, service: String, trace: TraceContext = TraceContext.create()): RelayStream {
-        val link = linkTo(device)
+    public suspend fun openStream(device: DeviceId, service: String, trace: TraceContext = TraceContext.create()): RelayStream =
+        openOn(linkTo(device).link, StreamOpen(service, trace.traceId, trace.spanId))
+
+    /**
+     * Opens a stream to [service] that also carries datagrams, connecting first if needed.
+     * Fails with [RelayError.Unsupported] if the other device can't receive them.
+     */
+    public suspend fun openDatagrams(device: DeviceId, service: String, trace: TraceContext = TraceContext.create()): DatagramStream {
+        val active = linkTo(device)
+        val (id, flow) = (active.datagrams ?: throw RelayException(RelayError.Unsupported, "no datagrams")).open()
+        try {
+            return DatagramStream(openOn(active.link, StreamOpen(service, trace.traceId, trace.spanId, id)), flow)
+        } catch (e: Throwable) {
+            flow.close()
+            throw e
+        }
+    }
+
+    private suspend fun openOn(link: Link, open: StreamOpen): RelayStream {
         val raw = link.open()
         try {
-            raw.send(FrameType.STREAM_OPEN, StreamOpen(service, trace.traceId, trace.spanId))
+            raw.send(FrameType.STREAM_OPEN, open)
         } catch (e: Throwable) {
             raw.close()
             throw e
@@ -298,10 +320,10 @@ public class Relay private constructor(internal val config: RelayConfig) {
         peers.value[device]?.link?.link?.close()
     }
 
-    private suspend fun linkTo(id: DeviceId): Link {
+    private suspend fun linkTo(id: DeviceId): ActiveLink {
         val r = running()
         fun live() = (peers.value[id] ?: throw RelayException(RelayError.NotPaired)).link
-            ?.link?.takeIf { it.status.value != LinkStatus.Down }
+            ?.takeIf { it.link.status.value != LinkStatus.Down }
         live()?.let { return it }
         dialLocks.update { if (id in it) it else it + (id to Mutex()) }
         return dialLocks.value.getValue(id).withLock {
@@ -332,9 +354,10 @@ public class Relay private constructor(internal val config: RelayConfig) {
         }
     }
 
-    private fun hello(peer: DeviceId) = Hello(
+    private fun hello(link: Link) = Hello(
         PROTOCOL_VERSION, PROTOCOL_VERSION, config.deviceName, config.platform.name, config.namespace,
-        services.value.keys.toList(), paired = peer in peers.value, visible = pairing.isVisible,
+        services.value.keys.toList(), paired = link.peer in peers.value, visible = pairing.isVisible,
+        features = if (link.supportsDatagrams) listOf(FEATURE_DATAGRAMS) else emptyList(),
     )
 
     private fun check(h: Hello) {
@@ -342,13 +365,13 @@ public class Relay private constructor(internal val config: RelayConfig) {
             throw RelayException(RelayError.ProtocolIncompatible, "version ${h.minVersion} to ${h.maxVersion}")
         }
         if (h.namespace != config.namespace) throw RelayException(RelayError.ProtocolIncompatible, "different application")
-        if (h.name.length > RelayConfig.MAX_NAME || h.services.size > 1000) throw RelayException(RelayError.MalformedData)
+        if (h.name.length > RelayConfig.MAX_NAME || h.services.size > 1000 || h.features.size > 100) throw RelayException(RelayError.MalformedData)
     }
 
     private suspend fun greet(link: Link): Pair<RelayStream, Hello> = closingOnFailure(link) {
         withTimeoutAs(SETUP_TIMEOUT) {
             val control = link.open()
-            control.send(FrameType.HELLO, hello(link.peer))
+            control.send(FrameType.HELLO, hello(link))
             control to control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
         }
     }
@@ -364,7 +387,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
                         reject(control, link, e)
                         throw e
                     }
-                    control.send(FrameType.HELLO_ACK, hello(link.peer))
+                    control.send(FrameType.HELLO_ACK, hello(link))
                     if (!hello.paired) {
                         pairIncoming(link, control, hello)
                     } else if (link.peer !in peers.value) {
@@ -462,7 +485,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
                 val control = link.open()
                 val nonce = secureRandomBytes(NONCE)
                 val (hello, theirs) = withTimeoutAs(SETUP_TIMEOUT) {
-                    control.send(FrameType.HELLO, hello(id).copy(paired = false))
+                    control.send(FrameType.HELLO, hello(link).copy(paired = false))
                     val hello = control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
                     if (!hello.visible) throw RelayException(RelayError.PairingRejected)
                     control.send(FrameType.PAIR_REQUEST, PairRequest(commitment = Pairing.commitment(r.active.deviceId, id, nonce)))
@@ -490,7 +513,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
             closingOnFailure(link) {
                 val control = link.open()
                 val hello = withTimeoutAs(SETUP_TIMEOUT) {
-                    control.send(FrameType.HELLO, hello(id).copy(paired = false))
+                    control.send(FrameType.HELLO, hello(link).copy(paired = false))
                     control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
                 }
                 val digits = Pairing.verificationCode(r.active.deviceId, id, secret)
@@ -546,9 +569,9 @@ public class Relay private constructor(internal val config: RelayConfig) {
         savePeers()
     }
 
-    private fun adopt(r: Running, link: Link, control: RelayStream, hello: Hello, initiator: DeviceId): Link {
+    private fun adopt(r: Running, link: Link, control: RelayStream, hello: Hello, initiator: DeviceId): ActiveLink {
         val id = link.peer
-        val new = ActiveLink(link, initiator)
+        val new = ActiveLink(link, initiator, datagrams = link.supportsDatagrams && FEATURE_DATAGRAMS in hello.features)
         fun wins(old: ActiveLink?): Boolean = old == null || old.link.status.value == LinkStatus.Down ||
             old.initiator == initiator || old.since.elapsedNow() > SIMULTANEOUS ||
             initiator == minOf(r.active.deviceId, id, compareBy { it.value })
@@ -567,12 +590,14 @@ public class Relay private constructor(internal val config: RelayConfig) {
         val loser = if (won) old?.link else link
         if (loser != null) r.scope.launch { delay(LOSER_GRACE); loser.close() }
 
+        control.setPriority(StreamPriority.High)
         val job = r.scope.launch {
             launch { exchangeUpdates(r, new, control) }
+            new.datagrams?.let { launch { it.run() } }
             launch {
                 while (true) {
                     val s = link.accept() ?: break
-                    launch { serveStream(id, s) }
+                    launch { serveStream(new, s) }
                 }
             }
             link.status.takeWhile { it != LinkStatus.Down }.collect { st ->
@@ -588,7 +613,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
             coroutineContext.job.cancel()
         }
         job.invokeOnCompletion { control.close(); link.close() }
-        return if (won) link else peers.value[id]?.link?.link ?: link
+        return if (won) new else peers.value[id]?.link ?: new
     }
 
     private suspend fun exchangeUpdates(r: Running, active: ActiveLink, control: RelayStream) {
@@ -625,14 +650,17 @@ public class Relay private constructor(internal val config: RelayConfig) {
         }
     }
 
-    private suspend fun serveStream(id: DeviceId, stream: RelayStream): Unit = stream.use {
+    private fun granted(id: DeviceId, service: Service): Boolean =
+        service.permission == null || service.permission.name in peers.value[id]?.record?.permissions.orEmpty()
+
+    private suspend fun serveStream(active: ActiveLink, stream: RelayStream): Unit = stream.use {
+        val id = active.link.peer
         try {
             val open = withTimeoutAs(SETUP_TIMEOUT) { stream.expect<StreamOpen>(FrameType.STREAM_OPEN, 4096) }
             val service = services.value[open.service]
-            val granted = peers.value[id]?.record?.permissions.orEmpty()
             val refusal = when {
                 service == null -> RelayError.ServiceUnavailable
-                service.permission != null && service.permission.name !in granted -> RelayError.PermissionDenied
+                !granted(id, service) -> RelayError.PermissionDenied
                 else -> null
             }
             val trace = TraceContext(open.traceId.take(64), open.spanId.take(64)).child()
@@ -642,8 +670,13 @@ public class Relay private constructor(internal val config: RelayConfig) {
                 stream.finish()
                 return
             }
-            stream.send(FrameType.STREAM_ACCEPT, Empty())
-            service.handler(IncomingStream(id, stream, trace))
+            val datagrams = if (open.flow == 0) null else active.datagrams?.accept(open.flow) { granted(id, service) }
+            try {
+                stream.send(FrameType.STREAM_ACCEPT, Empty())
+                service.handler(IncomingStream(id, stream, trace, datagrams))
+            } finally {
+                datagrams?.close()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

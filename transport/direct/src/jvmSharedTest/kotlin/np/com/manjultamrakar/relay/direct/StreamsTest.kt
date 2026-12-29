@@ -1,5 +1,6 @@
 package np.com.manjultamrakar.relay.direct
 
+import np.com.manjultamrakar.relay.DatagramResult
 import np.com.manjultamrakar.relay.InMemoryStore
 import np.com.manjultamrakar.relay.Relay
 import np.com.manjultamrakar.relay.RelayError
@@ -7,28 +8,41 @@ import np.com.manjultamrakar.relay.RelayException
 import np.com.manjultamrakar.relay.messaging.Messaging
 import np.com.manjultamrakar.relay.messaging.messaging
 import np.com.manjultamrakar.relay.messaging.send
+import np.com.manjultamrakar.relay.protocol.MAX_DATAGRAM
 import np.com.manjultamrakar.relay.services.registerService
 import np.com.manjultamrakar.relay.services.service
 import np.com.manjultamrakar.relay.services.servicePermission
 import np.com.manjultamrakar.relay.services.serviceVersions
+import np.com.manjultamrakar.relay.streaming.StreamOptions
+import np.com.manjultamrakar.relay.streaming.byteStream
+import np.com.manjultamrakar.relay.streaming.onByteStream
+import np.com.manjultamrakar.relay.transport.StreamPriority
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class StreamsTest {
     @Before
@@ -101,5 +115,63 @@ class StreamsTest {
         println("message beside a bulk stream: median ${took[50]}, worst ${took.last()}, bulk moved ${moved / 1_000_000} MB meanwhile")
         assertTrue(moved > 0, "the bulk stream stood still")
         assertTrue(took[50] < 250.milliseconds, "median ${took[50]}")
+    }
+
+    @Test
+    fun datagramsGoBothWaysBesideABulkStream() = test { a, b ->
+        a.registerService(name) {
+            datagrams("echo") { incoming.collect { send(it) } }
+            stream<String, Unit>("bulk") { incoming.collect {} }
+        }
+        b.devices.first { b.serviceVersions(a.deviceId!!, name) == setOf(1) }
+        val s = b.service(a.deviceId!!, name)
+        val bulk = launch { s.stream<Unit, String, _>("bulk") { while (true) send("x".repeat(250_000)) } }
+        s.datagrams("echo") {
+            assertEquals(DatagramResult.TooLarge, send(ByteArray(MAX_DATAGRAM + 1)))
+            val replies = Channel<ByteArray>(Channel.UNLIMITED)
+            val reading = launch { incoming.collect { replies.send(it) } }
+            val took = mutableListOf<Duration>()
+            for (i in 1..300) {
+                val sent = ByteArray(MAX_DATAGRAM) { (it + i).toByte() }
+                sent[0] = (i shr 8).toByte()
+                sent[1] = i.toByte()
+                val start = TimeSource.Monotonic.markNow()
+                if (send(sent) != DatagramResult.Sent) continue
+                val back = withTimeoutOrNull(500.milliseconds) { replies.receiveAsFlow().first { it[0] == sent[0] && it[1] == sent[1] } } ?: continue
+                took += start.elapsedNow()
+                assertContentEquals(sent, back)
+            }
+            reading.cancel()
+            took.sort()
+            println("datagram there and back beside a bulk stream: ${took.size} of 300, median ${took[took.size / 2]}, worst ${took.last()}")
+            assertTrue(took.size > 250, "only ${took.size} came back")
+        }
+        bulk.cancel()
+    }
+
+    @Test
+    fun aHigherPriorityGoesFirst() = test { a, b ->
+        val got = List(2) { AtomicLong() }
+        for (i in got.indices) a.onByteStream("$i", servicePermission(name)) { incoming.collect { got[i].addAndGet(it.size.toLong()) } }
+        val chunk = ByteArray(500_000)
+        suspend fun besideAFastStream(slow: StreamPriority, fast: StreamPriority): Long = coroutineScope {
+            got.forEach { it.set(0) }
+            val bulk = launch { b.byteStream(a.deviceId!!, "0", StreamOptions(priority = slow)) { while (true) send(chunk) } }
+            while (got[0].get() < 20_000_000) delay(5)
+            val before = got[0].get()
+            b.byteStream(a.deviceId!!, "1", StreamOptions(priority = fast)) {
+                repeat(200) { send(chunk) }
+                finishAndWait()
+            }
+            val beside = got[0].get() - before
+            assertEquals(200L * chunk.size, got[1].get())
+            while (got[0].get() < before + beside + 20_000_000) delay(5)
+            bulk.cancel()
+            beside
+        }
+        val equal = besideAFastStream(StreamPriority.Normal, StreamPriority.Normal)
+        val lower = besideAFastStream(StreamPriority.Low, StreamPriority.High)
+        println("beside a 100 MB stream, another moved ${equal / 1_000_000} MB with equal priority and ${lower / 1_000_000} MB with a lower one")
+        assertTrue(lower < equal, "$lower bytes instead of $equal")
     }
 }

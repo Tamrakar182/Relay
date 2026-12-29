@@ -58,6 +58,8 @@ type Session struct {
 	state   State
 	onState func(State)
 
+	datagrams chan []byte
+
 	closeOnce sync.Once
 	ended     chan struct{}
 	cause     error
@@ -83,7 +85,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{agent: agent, onState: cfg.OnState, ended: make(chan struct{})}
+	s := &Session{agent: agent, onState: cfg.OnState, ended: make(chan struct{}), datagrams: make(chan []byte, datagramQueue)}
 	var id string
 	defer func() {
 		if err == nil {
@@ -293,6 +295,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 	s.timing.QUIC = time.Since(quicStart)
 	s.setState(Connected)
 	go s.watch()
+	go s.sendDatagrams()
 	return s, nil
 }
 

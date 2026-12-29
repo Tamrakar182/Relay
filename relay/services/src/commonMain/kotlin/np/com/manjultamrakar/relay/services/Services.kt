@@ -17,7 +17,10 @@ import np.com.manjultamrakar.relay.rpc.Call
 import np.com.manjultamrakar.relay.rpc.handle
 import np.com.manjultamrakar.relay.rpc.request
 import np.com.manjultamrakar.relay.streaming.DataStream
+import np.com.manjultamrakar.relay.streaming.DatagramChannel
 import np.com.manjultamrakar.relay.streaming.StreamOptions
+import np.com.manjultamrakar.relay.streaming.datagrams
+import np.com.manjultamrakar.relay.streaming.onDatagrams
 import np.com.manjultamrakar.relay.streaming.onStream
 import np.com.manjultamrakar.relay.streaming.stream
 
@@ -48,6 +51,10 @@ public class ServiceBuilder @PublishedApi internal constructor(
         noinline handler: suspend DataStream<In, Out>.() -> Unit,
     ) {
         registrations += relay.onStream(prefix + name, permission, options, handler)
+    }
+
+    public fun datagrams(name: String, handler: suspend DatagramChannel.() -> Unit) {
+        registrations += relay.onDatagrams(prefix + name, permission, handler)
     }
 }
 
@@ -99,6 +106,8 @@ public class RemoteService @PublishedApi internal constructor(
         options: StreamOptions = StreamOptions(),
         noinline block: suspend DataStream<In, Out>.() -> T,
     ): T = relay.stream(device, prefix + name, options, block)
+
+    public suspend fun <T> datagrams(name: String, block: suspend DatagramChannel.() -> T): T = relay.datagrams(device, prefix + name, block)
 }
 
 /** Versions of [namespace] that [device] offers. Empty if never connected. */

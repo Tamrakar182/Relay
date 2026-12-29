@@ -40,12 +40,15 @@ internal object Native {
     @JvmStatic external fun streamWrite(stream: Long, buffer: ByteBuffer, offset: Int, length: Int): Long
     @JvmStatic external fun streamFinish(stream: Long): Long
     @JvmStatic external fun streamAbort(stream: Long)
+    @JvmStatic external fun streamPriority(stream: Long, urgency: Int): Long
     @JvmStatic external fun tailscaleStart(configJson: ByteArray): Long
     @JvmStatic external fun tailscaleWait(context: Long, node: Long, seen: Long): Long
     @JvmStatic external fun tailscaleStatus(node: Long): ByteArray?
     @JvmStatic external fun tailscaleSave(node: Long): ByteArray?
     @JvmStatic external fun tailscaleListen(node: Long, identity: Long): Long
     @JvmStatic external fun tailscaleDial(context: Long, node: Long, identity: Long, address: ByteArray, peer: ByteArray): Long
+    @JvmStatic external fun datagramSend(session: Long, data: ByteArray): Long
+    @JvmStatic external fun datagramReceive(context: Long, session: Long, buffer: ByteBuffer, offset: Int, length: Int): Long
 }
 
 internal expect fun loadNativeLibrary()

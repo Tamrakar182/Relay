@@ -65,13 +65,24 @@ emulators with Android 10 and 17 (`AppOnDeviceTest`). The app inside the DMG sta
 built it. The Homebrew formulas and cask install v0.1.0 from its release; the command-line tool
 starts and the MCP server answers a client's first message.
 
+On GitHub, `ci.yml` passes on `main`: the engine's Go tests on Linux, the simulated-network tests, and
+the real engine on an Android 10 emulator. `release.yml` published 0.1.0, 0.2.0 and 0.3.0. Their Mac
+files and Homebrew were updated by hand from a Mac. The SDK 0.2.0 is on Maven Central; 0.3.0 isn't.
+
 Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
 
+- Stream priorities: beside a 100 MB stream over the real engine, a second one moved 95 to 103 MB with
+  equal priority and 32 to 71 MB with a lower one. Loopback is limited by the processor, so the gap is
+  smaller than on a slow network. On the simulated slow network the higher one goes first.
+- Datagrams beside a bulk stream: 299 or 300 of 300 came back, in 1.4 to 2.5 ms (median). A flood of
+  them no longer stops transfers.
 - Embedded Tailscale: two devices found each other over a fake control server and sent data directly.
   In the engine's tests on the Mac, 50 MiB put nothing on the relay or the tailnet, an unpaired device
   on the tailnet was refused, and a saved device rejoined without a key.
 - Embedded Tailscale in the apps, on the Mac with a fake control server: two copies of `relay` paired and
   sent a file, also after a restart without a key. `relay-mcp` logged in and served.
+- The published SDK 0.2.0 and this version, as separate processes on the Mac, in both directions:
+  pairing, message, call, stream and file. Datagrams fail there with `Unsupported`.
 
 The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
 
@@ -81,6 +92,13 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
   change of network, and its battery use. No account was used.
 - Tailscale in the example app: opening the login page from the button, and the whole feature on Android,
   where it was only compiled. Its screens were only rendered in tests.
+- Priorities and datagrams on a real network. Their numbers come from one computer.
+- On the Android 10 emulator, the slowest message beside a bulk stream took 96 ms in both runs, more
+  than the 11 ms measured earlier. The median was 5 to 6 ms. The old version wasn't measured again
+  there. On the Mac, old and new are equal.
+- On an Android 17 emulator that had just started and still used `eth0`, finding devices over mDNS
+  timed out, also with the engine from 0.3.0. On its Wi-Fi it passed.
+
 - A physical phone with Tailscale on, a real mobile network, a real NAT. The emulator's "mobile"
   interface reaches the Mac through the same computer.
 - Windows and Linux. The engine compiled for both early on, but has never run there.
@@ -95,10 +113,9 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 - `AndroidStore`, `Uri.asSource`, files above 4 GB, battery use, and how phone makers' own battery
   savers treat the background service.
 - The Mac's own folder picker, opened from "Send a folder".
-- `ci.yml`, `release.yml` and `mac-app.yml` have never run on GitHub in their present form. An
-  earlier one did: the engine passed on a Mac there, and the Linux emulator job passed. Here, the
-  simulated-network tests passed in a clean copy without native libraries, and the Mac commands
-  passed. The engine's Go tests have never run on Linux, and publishing a release is untested.
+- `mac-app.yml` on GitHub. It was started once, for 0.1.0, and cancelled before it got a Mac. In an
+  earlier workflow the engine passed on a Mac there. The Mac commands passed on the owner's Mac.
+- Which of the runs above were repeated after the example app's redesign in 0.3.0. It isn't recorded.
 - `discoveryFindsAMovedDevice` timed out once on GitHub's emulator. It never failed here in 38 runs,
   some with the emulator's processors kept busy. A restarted device now announces a new name, which
   removes the likeliest cause, but that isn't proven. CI keeps the device's log if a test fails.
@@ -112,20 +129,21 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 ## Not built
 
 - Connecting over USB, which was dropped from the plan.
+- Settings for priorities or datagrams in the example app, the command-line tool and the MCP server.
+  Only the SDK has them.
 - Turning Tailscale on or off in the example app without restarting it
-- Stream priorities and unreliable datagrams
 - In the example app: choosing the shortcut's keys, dragging items out of the shelf, selecting
   several. Android lets only the app in front read the clipboard, so in the background it is sent
   with the notification's button.
 - Automatic clipboard capture on Windows and Linux, which can't tell secrets apart yet
 - An Android sample
-- Publishing to Maven Central: see docs/RELEASING.md. Releases carry the packages as a zip.
 - Notarizing the Mac app
 
 ## Bugs found by running on real systems
 
 - Embedded Tailscale couldn't start on Android 17, because apps there may not list network
   interfaces. It now gets them from Android, like the rest of the engine.
+- A flood of datagrams slowed streams almost to a stop, because QUIC sends datagrams first.
 - A call or stream the other device refused could fail with `ConnectionLost` instead of the reason,
   if the refusal came while the request was still being sent.
 - The Android app would have installed on 32-bit phones, which the engine isn't built for.

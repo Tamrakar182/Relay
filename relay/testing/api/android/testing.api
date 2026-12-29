@@ -2,15 +2,18 @@ public final class np/com/manjultamrakar/relay/testing/SimulatedNetwork {
 	public fun <init> ()V
 	public final fun dropLinks ()V
 	public final fun getBandwidth ()Ljava/lang/Long;
+	public final fun getDatagramLoss ()D
 	public final fun getDeliveredBytes ()J
 	public final fun getDialError ()Lnp/com/manjultamrakar/relay/RelayError;
 	public final fun getLatency-UwyO8pc ()J
 	public final fun pause ()V
 	public final fun resume ()V
 	public final fun setBandwidth (Ljava/lang/Long;)V
+	public final fun setDatagramLoss (D)V
 	public final fun setDialError (Lnp/com/manjultamrakar/relay/RelayError;)V
 	public final fun setLatency-LRDsOJo (J)V
 	public final fun transport ()Lnp/com/manjultamrakar/relay/transport/RelayTransport;
+	public final fun transport (Z)Lnp/com/manjultamrakar/relay/transport/RelayTransport;
 }
 
 public final class np/com/manjultamrakar/relay/testing/SimulatedNetworkKt {

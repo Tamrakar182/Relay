@@ -37,6 +37,7 @@ import np.com.manjultamrakar.relay.protocol.writeFrame
 import np.com.manjultamrakar.relay.secureRandomBytes
 import np.com.manjultamrakar.relay.sha256
 import np.com.manjultamrakar.relay.transport.RelayStream
+import np.com.manjultamrakar.relay.transport.StreamPriority
 import np.com.manjultamrakar.relay.transport.use
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -264,7 +265,11 @@ public class Transfers internal constructor(private val relay: Relay) {
     }
 
     /** Starts sending and returns at once. Waits while the device is unreachable. */
-    public fun send(device: DeviceId, files: List<FileSource>, transferId: String? = null): Transfer {
+    public fun send(device: DeviceId, files: List<FileSource>, transferId: String? = null): Transfer =
+        send(device, files, transferId, StreamPriority.Normal)
+
+    /** With [StreamPriority.Low], the files only use what other streams to the device leave free. */
+    public fun send(device: DeviceId, files: List<FileSource>, transferId: String? = null, priority: StreamPriority): Transfer {
         require(files.isNotEmpty()) { "nothing to send" }
         require(files.size <= MAX_FILES) { "at most $MAX_FILES files per transfer" }
         val id = transferId ?: secureRandomBytes(16).toHex()
@@ -274,7 +279,7 @@ public class Transfers internal constructor(private val relay: Relay) {
         )
         check(manifest)
         val t = Transfer(id, device, true, manifest.offered())
-        val job = relay.scope.launch { deliver(t, manifest, files) }
+        val job = relay.scope.launch { deliver(t, manifest, files, priority) }
         t.job = job
         val scope = relay.scope
         t.onCancel = {
@@ -288,7 +293,7 @@ public class Transfers internal constructor(private val relay: Relay) {
         return t
     }
 
-    private suspend fun deliver(t: Transfer, manifest: Manifest, sources: List<FileSource>) {
+    private suspend fun deliver(t: Transfer, manifest: Manifest, sources: List<FileSource>, priority: StreamPriority) {
         val trace = TraceContext.create()
         var failures = 0
         while (true) {
@@ -299,7 +304,7 @@ public class Transfers internal constructor(private val relay: Relay) {
                 val done = relay.diagnostics.span("transfer.send", t.device, trace.child()) { attrs ->
                     attrs["files"] = manifest.files.size.toString()
                     attrs["bytes"] = t.status.value.bytesTotal.toString()
-                    untilPaused(t) { relay.openStream(t.device, SERVICE, trace).use { sendOver(it, t, manifest, sources) } }
+                    untilPaused(t) { relay.openStream(t.device, SERVICE, trace).use { it.setPriority(priority); sendOver(it, t, manifest, sources) } }
                 }
                 if (done) {
                     t.mutable.update { it.copy(phase = TransferStatus.Phase.Completed, bytesDone = it.bytesTotal, filesDone = sources.size, bytesPerSecond = 0, error = null) }

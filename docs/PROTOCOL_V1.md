@@ -36,6 +36,8 @@ One type byte, a four-byte big-endian length, then a body of at most 1 MiB. Bodi
 
 The dialer opens a control stream with HELLO, which stays open for HINTS and SERVICES. SERVICES replaces the list from HELLO and is sent whenever it changes. Every other stream starts with STREAM_OPEN naming a service, answered by STREAM_ACCEPT or ERROR. Errors are the names in `RelayError`; unknown ones read as `Internal`.
 
+HELLO field 9 lists optional features. The only one so far is `datagrams`. An older version skips the field and doesn't send it.
+
 ## Pairing
 
 With an invitation: PAIR_REQUEST carries its secret, and the other side answers PAIR_RESPONSE.
@@ -60,9 +62,15 @@ One stream per call: REQUEST, then RESPONSE or ERROR. The caller cancels by clos
 
 STREAM_DATA frames in both directions, one item each. STREAM_CLOSE says that a side has nothing more to send; it still receives. When the handler ends, its side sends STREAM_CLOSE or ERROR and finishes the QUIC stream. A QUIC stream that ends without STREAM_CLOSE was abandoned.
 
+## Datagrams: `datagram:<name>`
+
+Only if both sides announced `datagrams`. STREAM_OPEN field 4 is a number above 0, chosen by the opener, that is in use for no other exchange it opened on this connection. Without it, the answer is the error `Unsupported`.
+
+Each QUIC datagram is a varint, then at most 1,100 bytes. The varint is twice the number when the opener sends, and one more than that when the other side does. Unknown numbers are dropped, and so are datagrams from a device that has lost the permission. The stream carries nothing after STREAM_ACCEPT except a final ERROR. When it ends, so does the exchange.
+
 ## Services
 
-Version `v` of service `ns` is advertised as `service:ns/v`. Its messages, calls and streams are named `ns/v/<name>`. All need the service's permission.
+Version `v` of service `ns` is advertised as `service:ns/v`. Its messages, calls, streams and datagrams are named `ns/v/<name>`. All need the service's permission.
 
 ## Clipboard: `stream:relay.clipboard`
 

@@ -52,6 +52,15 @@ public interface Link {
 
     /** The next stream the peer opened, or null once the link ended. */
     public suspend fun accept(): RelayStream?
+
+    /** Whether [sendDatagram] works, for at least `MAX_DATAGRAM` bytes and a header of 5. */
+    public val supportsDatagrams: Boolean get() = false
+
+    /** Never waits. Returns false if the datagram was dropped. */
+    public fun sendDatagram(data: ByteArray): Boolean = false
+
+    /** The next datagram, or null once the link ended. */
+    public suspend fun receiveDatagram(): ByteArray? = null
     public fun close()
 }
 
@@ -61,12 +70,18 @@ public sealed interface LinkStatus {
     public data object Down : LinkStatus
 }
 
+/** Data waiting on a higher priority is always sent first; equal ones share. */
+public enum class StreamPriority { High, Normal, Low }
+
 public interface RelayStream {
     /** Returns the number of bytes read, or -1 after the peer finished. */
     public suspend fun read(into: ByteArray, offset: Int = 0, length: Int = into.size - offset): Int
 
     /** Writes everything, waiting while the peer is slower. */
     public suspend fun write(from: ByteArray, offset: Int = 0, length: Int = from.size - offset)
+
+    /** Sets how what this side sends ranks against its other streams. */
+    public fun setPriority(priority: StreamPriority) {}
 
     /** Ends the sending side. */
     public suspend fun finish()

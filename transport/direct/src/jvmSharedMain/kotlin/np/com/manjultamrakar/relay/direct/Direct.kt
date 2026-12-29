@@ -45,6 +45,7 @@ import np.com.manjultamrakar.relay.transport.Link
 import np.com.manjultamrakar.relay.transport.LinkStatus
 import np.com.manjultamrakar.relay.transport.RelayStream
 import np.com.manjultamrakar.relay.transport.RelayTransport
+import np.com.manjultamrakar.relay.transport.StreamPriority
 import np.com.manjultamrakar.relay.transport.TransportHost
 import java.net.Inet6Address
 import java.net.NetworkInterface
@@ -346,9 +347,33 @@ private class NativeLink(
         null
     }
 
+    override val supportsDatagrams get() = true
+    private val datagram = lazy(LazyThreadSafetyMode.NONE) { ByteBuffer.allocateDirect(MAX_RECEIVED_DATAGRAM) }
+
+    override fun sendDatagram(data: ByteArray): Boolean = try {
+        session.sendDatagram(data)
+    } catch (_: NativeException) {
+        false
+    }
+
+    override suspend fun receiveDatagram(): ByteArray? = try {
+        val b = datagram.value
+        b.clear()
+        val n = session.receiveDatagram(b)
+        b.flip()
+        ByteArray(n).also(b::get)
+    } catch (e: NativeException) {
+        currentCoroutineContext().ensureActive()
+        null
+    }
+
     override fun close() {
         status.value = LinkStatus.Down
         session.close()
+    }
+
+    private companion object {
+        const val MAX_RECEIVED_DATAGRAM = 2048
     }
 }
 
@@ -380,6 +405,19 @@ private class DirectStream(private val s: NativeStream) : RelayStream {
             b.flip()
             s.write(b)
             at += n
+        }
+    }
+
+    override fun setPriority(priority: StreamPriority) {
+        try {
+            s.setPriority(
+                when (priority) {
+                    StreamPriority.High -> 1
+                    StreamPriority.Normal -> 3
+                    StreamPriority.Low -> 5
+                },
+            )
+        } catch (_: NativeException) {
         }
     }
 

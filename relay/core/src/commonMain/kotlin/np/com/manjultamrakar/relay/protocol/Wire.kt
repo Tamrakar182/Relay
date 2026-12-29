@@ -15,6 +15,11 @@ public const val PROTOCOL_VERSION: Int = 1
 
 public const val MAX_FRAME: Int = 1 shl 20
 
+/** The most bytes an application can put into one datagram. */
+public const val MAX_DATAGRAM: Int = 1100
+
+internal const val FEATURE_DATAGRAMS = "datagrams"
+
 public object FrameType {
     public const val HELLO: Int = 1
     public const val HELLO_ACK: Int = 2
@@ -56,6 +61,7 @@ public data class Hello(
     @ProtoNumber(6) val services: List<String> = emptyList(),
     @ProtoNumber(7) val paired: Boolean = false,
     @ProtoNumber(8) val visible: Boolean = false,
+    @ProtoNumber(9) val features: List<String> = emptyList(),
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -87,6 +93,7 @@ public data class StreamOpen(
     @ProtoNumber(1) val service: String = "",
     @ProtoNumber(2) val traceId: String = "",
     @ProtoNumber(3) val spanId: String = "",
+    @ProtoNumber(4) val flow: Int = 0,
 )
 
 @Serializable

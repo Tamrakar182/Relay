@@ -48,13 +48,20 @@ public final class np/com/manjultamrakar/relay/nativenet/NativeIdentity$Companio
 }
 
 public final class np/com/manjultamrakar/relay/nativenet/NativeSession : np/com/manjultamrakar/relay/nativenet/NativeHandle {
+	public static final field Companion Lnp/com/manjultamrakar/relay/nativenet/NativeSession$Companion;
+	public static final field MAX_DATAGRAM I
 	public final fun acceptStream-8Mi8wO0 (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun acceptStream-8Mi8wO0$default (Lnp/com/manjultamrakar/relay/nativenet/NativeSession;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getPeer ()Ljava/lang/String;
 	public final fun info ()Ljava/lang/String;
 	public final fun openStream-8Mi8wO0 (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun openStream-8Mi8wO0$default (Lnp/com/manjultamrakar/relay/nativenet/NativeSession;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun receiveDatagram (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun sendDatagram ([B)Z
 	public final fun states ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class np/com/manjultamrakar/relay/nativenet/NativeSession$Companion {
 }
 
 public final class np/com/manjultamrakar/relay/nativenet/NativeSessionState : java/lang/Enum {
@@ -74,6 +81,7 @@ public final class np/com/manjultamrakar/relay/nativenet/NativeSessionState : ja
 public final class np/com/manjultamrakar/relay/nativenet/NativeStream : np/com/manjultamrakar/relay/nativenet/NativeHandle {
 	public final fun finish ()V
 	public final fun read (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setPriority (I)V
 	public final fun write (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

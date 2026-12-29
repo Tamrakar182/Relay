@@ -34,6 +34,12 @@
 
 **17. The shelf isn't merged.** Each device holds its own items and shows them to the others. One shared list would need rules for conflicts and copies of every file everywhere.
 
+**18. Priorities are strict, and only control messages use one by default.** A higher level always goes first, so a busy `High` stream can starve a `Low` one. That is QUIC's own scheme and needs nothing from the other device, because each side orders only what it sends. Transfers stay `Normal`, so their speed beside other streams didn't change without anyone asking.
+
+**19. Datagrams belong to a stream.** The stream carries the permission check, the version and the ending, so datagrams get the same rules as everything else. Support is announced in HELLO, because older versions would drop datagrams silently.
+
+**20. Datagrams leave room for streams.** quic-go sends datagrams before any stream, so a flood of them slowed a 4 MiB transfer on loopback to half a minute. The engine sends them in small batches and pauses after each. A flood therefore loses datagrams, and `send` reports `Dropped`.
+
 **21. Embedded Tailscale is one more way to find devices, not a path for data.** Tailscale may relay through DERP without saying so. Its node therefore carries only signaling, over the same mutual TLS as on the LAN, and ICE still needs a physical interface. The cost is that a tailnet can't rescue a pair of networks that block direct connections.
 
 **22. Embedded Tailscale is in the same library.** Tailcat already links most of it, so leaving out its unused features (`scripts/tailscale-tags.sh`) made the library smaller than before, and a second library isn't needed. Its log upload is left out of the build as well. Keys in environment variables such as `TS_AUTHKEY` are refused, so a device joins only the network the application chose.

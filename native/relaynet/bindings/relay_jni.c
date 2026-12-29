@@ -138,6 +138,13 @@ FN(jlong, streamWrite)(JNIEnv *env, jclass c, jlong h, jobject buf, jint off, ji
 FN(jlong, streamFinish)(JNIEnv *e, jclass c, jlong h) { return rn_stream_finish(h); }
 FN(void, streamAbort)(JNIEnv *e, jclass c, jlong h) { rn_stream_abort(h); }
 
+FN(jlong, streamPriority)(JNIEnv *e, jclass c, jlong h, jint urgency) { return rn_stream_priority(h, urgency); }
+ONE_ARG(datagramSend, rn_datagram_send)
+FN(jlong, datagramReceive)(JNIEnv *env, jclass c, jlong ctx, jlong h, jobject buf, jint off, jint len) {
+	void *p = slice(env, buf, off, len);
+	return p ? rn_datagram_receive(ctx, h, p, len) : INVALID;
+}
+
 FN(jlong, tailscaleStart)(JNIEnv *env, jclass c, jbyteArray a) {
 	bytes b;
 	if (!take(env, a, &b)) return INVALID;

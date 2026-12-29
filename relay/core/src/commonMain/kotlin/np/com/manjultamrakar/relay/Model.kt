@@ -92,6 +92,7 @@ public enum class RelayError(public val message: String) {
     InsufficientStorage("There isn't enough free space on the receiving device."),
     IntegrityFailure("The received data didn't match what was sent."),
     Internal("Something went wrong inside Relay."),
+    Unsupported("The other device's version of Relay doesn't support this."),
 }
 
 public class RelayException(

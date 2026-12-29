@@ -1,5 +1,6 @@
 public final class np/com/manjultamrakar/relay/services/RemoteService {
 	public synthetic fun <init> (Lnp/com/manjultamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun datagrams (Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getDevice-4jbgv5g ()Ljava/lang/String;
 	public final fun getNamespace ()Ljava/lang/String;
 	public final fun getPrefix ()Ljava/lang/String;
@@ -9,6 +10,7 @@ public final class np/com/manjultamrakar/relay/services/RemoteService {
 
 public final class np/com/manjultamrakar/relay/services/ServiceBuilder {
 	public synthetic fun <init> (Lnp/com/manjultamrakar/relay/Relay;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun datagrams (Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
 	public final fun getPermission-fGjP-Mk ()Ljava/lang/String;
 	public final fun getPrefix ()Ljava/lang/String;
 	public final fun getRegistrations ()Ljava/util/List;

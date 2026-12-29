@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.InMemoryStore
@@ -22,8 +23,12 @@ import np.com.manjultamrakar.relay.transport.Link
 import np.com.manjultamrakar.relay.transport.LinkStatus
 import np.com.manjultamrakar.relay.transport.RelayStream
 import np.com.manjultamrakar.relay.transport.RelayTransport
+import np.com.manjultamrakar.relay.transport.StreamPriority
 import np.com.manjultamrakar.relay.transport.TransportHost
+import kotlin.concurrent.Volatile
+import kotlin.random.Random
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** Connects Relay instances in memory. Give each its own [transport]. */
@@ -31,8 +36,11 @@ public class SimulatedNetwork {
     /** Added before every write is delivered. */
     public var latency: Duration = Duration.ZERO
 
-    /** Bytes per second for each stream, or null for no limit. */
+    /** Bytes per second for each stream, or null for no limit. Streams wait while one with a higher priority sends. */
     public var bandwidth: Long? = null
+
+    /** The share of datagrams that get lost, from 0 to 1. */
+    public var datagramLoss: Double = 0.0
 
     /** Makes every connection attempt fail this way. */
     public var dialError: RelayError? = null
@@ -45,10 +53,13 @@ public class SimulatedNetwork {
     /** Bytes delivered over all links. */
     public val deliveredBytes: Long get() = _delivered.value
 
-    public fun transport(): RelayTransport = object : RelayTransport {
+    public fun transport(): RelayTransport = transport(datagrams = true)
+
+    /** Without [datagrams], the device behaves like one running Relay 0.3.0 or older. */
+    public fun transport(datagrams: Boolean): RelayTransport = object : RelayTransport {
         override suspend fun start(seed: ByteArray, host: TransportHost): ActiveTransport {
             val id = DeviceId("sim-" + sha256(seed).take(12).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') })
-            return Node(id, host).also { n -> nodes.update { it + (id to n) } }
+            return Node(id, host, datagrams).also { n -> nodes.update { it + (id to n) } }
         }
     }
 
@@ -68,7 +79,7 @@ public class SimulatedNetwork {
         paused.value = false
     }
 
-    private inner class Node(override val deviceId: DeviceId, val host: TransportHost) : ActiveTransport {
+    private inner class Node(override val deviceId: DeviceId, val host: TransportHost, val datagrams: Boolean) : ActiveTransport {
         override suspend fun hints(): List<String> = listOf("sim:${deviceId.value}")
         override val nearby = nodes.map { it.keys - deviceId }
 
@@ -77,8 +88,8 @@ public class SimulatedNetwork {
             dialError?.let { throw RelayException(it, "simulated") }
             val other = nodes.value[peer] ?: throw RelayException(RelayError.DeviceOffline)
             if (deviceId !in other.host.trusted.value && !other.host.pairing.value) throw RelayException(RelayError.NotPaired)
-            val mine = SimulatedLink(peer)
-            val theirs = SimulatedLink(deviceId)
+            val mine = SimulatedLink(peer, this)
+            val theirs = SimulatedLink(deviceId, other)
             mine.other = theirs
             theirs.other = mine
             links.update { it + mine + theirs }
@@ -92,23 +103,38 @@ public class SimulatedNetwork {
         }
     }
 
-    private inner class SimulatedLink(override val peer: DeviceId) : Link {
+    private inner class SimulatedLink(override val peer: DeviceId, private val owner: Node) : Link {
         lateinit var other: SimulatedLink
         private val up = LinkStatus.Up(DataPath("sim0", DataPath.Kind.Simulated, latency * 2, "simulated"))
         override val status = MutableStateFlow<LinkStatus>(up)
         private val incoming = Channel<RelayStream>(Channel.UNLIMITED)
         private val streams = MutableStateFlow<Set<Pipe>>(emptySet())
+        private val sending = MutableStateFlow<List<StreamPriority>>(emptyList())
 
         override suspend fun open(): RelayStream {
             if (status.value == LinkStatus.Down) throw RelayException(RelayError.ConnectionLost)
-            val a = Pipe()
-            val b = Pipe()
+            val a = Pipe(sending)
+            val b = Pipe(other.sending)
             streams.update { it + a + b }
             if (other.incoming.trySend(End(read = a, write = b)).isFailure) throw RelayException(RelayError.ConnectionLost)
             return End(read = b, write = a)
         }
 
         override suspend fun accept(): RelayStream? = incoming.receiveCatching().getOrNull()
+
+        private val datagrams = Channel<ByteArray>(128)
+        override val supportsDatagrams get() = owner.datagrams
+
+        override fun sendDatagram(data: ByteArray): Boolean {
+            if (!supportsDatagrams || status.value !is LinkStatus.Up) return false
+            if (Random.nextDouble() < datagramLoss) return true
+            val copy = data.copyOf()
+            val deliver = { if (other.datagrams.trySend(copy).isSuccess) _delivered.update { it + copy.size } }
+            if (latency == Duration.ZERO) deliver() else owner.host.scope.launch { delay(latency); deliver() }
+            return true
+        }
+
+        override suspend fun receiveDatagram(): ByteArray? = datagrams.receiveCatching().getOrNull()
 
         fun setPaused(value: Boolean) {
             status.update { if (it == LinkStatus.Down) it else if (value) LinkStatus.Paused else up }
@@ -117,6 +143,7 @@ public class SimulatedNetwork {
         private fun down() {
             status.value = LinkStatus.Down
             incoming.close()
+            datagrams.close()
             streams.value.forEach { it.fail() }
             links.update { it - this }
         }
@@ -127,7 +154,9 @@ public class SimulatedNetwork {
         }
     }
 
-    private inner class Pipe {
+    private inner class Pipe(private val sending: MutableStateFlow<List<StreamPriority>>) {
+        @Volatile
+        var priority = StreamPriority.Normal
         private val data = Channel<ByteArray>(8)
         private var rest = ByteArray(0)
         private var at = 0
@@ -135,7 +164,7 @@ public class SimulatedNetwork {
         suspend fun write(b: ByteArray) {
             paused.first { !it }
             if (latency > Duration.ZERO) delay(latency)
-            bandwidth?.let { delay((b.size.toDouble() / it).seconds) }
+            bandwidth?.let { takeTurn((b.size.toDouble() / it).seconds) }
             try {
                 data.send(b)
             } catch (_: Exception) {
@@ -143,6 +172,20 @@ public class SimulatedNetwork {
                 throw RelayException(RelayError.ConnectionLost)
             }
             _delivered.update { it + b.size }
+        }
+
+        private suspend fun takeTurn(time: Duration) {
+            val mine = priority
+            while (sending.value.any { it < mine }) {
+                sending.first { others -> others.none { it < mine } }
+                delay(BETWEEN_WRITES)
+            }
+            sending.update { it + mine }
+            try {
+                delay(time)
+            } finally {
+                sending.update { it - mine }
+            }
         }
 
         suspend fun read(into: ByteArray, offset: Int, length: Int): Int {
@@ -187,6 +230,10 @@ public class SimulatedNetwork {
             }
         }
 
+        override fun setPriority(priority: StreamPriority) {
+            write.priority = priority
+        }
+
         override suspend fun finish(): Unit = write.finish()
 
         override fun close() {
@@ -197,6 +244,7 @@ public class SimulatedNetwork {
 
     private companion object {
         const val CHUNK = 64 * 1024
+        val BETWEEN_WRITES = 2.milliseconds
     }
 }
 

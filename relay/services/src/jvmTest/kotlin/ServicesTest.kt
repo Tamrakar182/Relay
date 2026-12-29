@@ -51,6 +51,7 @@ class ServicesTest {
             event<String>("build.completed") { built.complete(it.payload) }
             request<Unit, Int>("battery") { 80 }
             stream<Unit, Int>("count") { for (i in 1..3) send(i) }
+            datagrams("echo") { incoming.collect { send(it) } }
         }
         b.sees(a, setOf(1))
         val glyph = b.service(to, GLYPH)
@@ -58,6 +59,7 @@ class ServicesTest {
         assertEquals("Collector", built.await())
         assertEquals(80, glyph.request<Int>("battery"))
         assertEquals(listOf(1, 2, 3), glyph.stream<Int, Unit, _>("count") { incoming.toList() })
+        assertEquals(7, glyph.datagrams("echo") { send(byteArrayOf(7)); incoming.first().single() })
 
         r.cancel()
         b.sees(a, emptySet())
@@ -82,6 +84,7 @@ class ServicesTest {
             event<Int>("e") {}
             request<Int, Int>("r") { it }
             stream<Int, Int>("s") {}
+            datagrams("d") {}
         }
         b.sees(a, setOf(1))
         a.setPermissions(b.deviceId!!, setOf(Messaging.SEND))
@@ -89,6 +92,7 @@ class ServicesTest {
         error(RelayError.PermissionDenied) { s.send("e", 1) }
         error(RelayError.PermissionDenied) { s.request<Int, Int>("r", 1) }
         error(RelayError.PermissionDenied) { s.stream<Int, Int, _>("s") {} }
+        error(RelayError.PermissionDenied) { s.datagrams("d") {} }
     }
 
     @Test
