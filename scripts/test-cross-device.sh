@@ -10,10 +10,11 @@ name=phone-$RANDOM
 tmp=$(mktemp -d); pid=
 cleanup() { [[ -n $pid ]] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
 trap cleanup EXIT
-flag=(); [[ $via != any ]] && flag=("--$via-only")
+flag=(); case $via in any) ;; tailscale) flag=(--lan-only) ;; *) flag=("--$via-only") ;; esac
 RELAY_HOME=$tmp/home apps/cli/build/install/relay/bin/relay ${flag[@]+"${flag[@]}"} --trace "$tmp/trace" receive "$tmp/in" --invite >"$tmp/mac" 2>&1 & pid=$!
 for _ in $(seq 120); do grep -q '^Receiving' "$tmp/mac" && break; sleep 0.5; done
 code=$(grep '^relay://' "$tmp/mac") || { cat "$tmp/mac"; exit 1; }
+[[ $via != tailscale ]] || code=$(scripts/tailnet-invitation.py "$code") || exit 1
 "$adb" -s "$serial" install -r -t transport/direct/build/outputs/apk/androidTest/direct-androidTest.apk >/dev/null || exit 1
 if [[ ${#extra[@]} -gt 0 ]]; then
   for _ in $(seq 30); do "$adb" -s "$serial" shell ip -4 addr show wlan0 | grep -q inet && break; sleep 1; done

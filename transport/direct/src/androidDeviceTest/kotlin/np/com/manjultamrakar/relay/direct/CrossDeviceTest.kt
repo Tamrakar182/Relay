@@ -19,6 +19,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.Random
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,8 +39,9 @@ class CrossDeviceTest {
             device { this.name = name }
             store = InMemoryStore()
             directForTest {
-                if (args.getString("via") != "tailcat") lan()
-                if (args.getString("via") != "lan") tailcat()
+                val via = args.getString("via")
+                if (via != "tailcat") lan(discovery = via != "tailscale")
+                if (via == "tailcat" || via == "any") tailcat()
             }
         }
         val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "$name.bin")
@@ -72,6 +74,7 @@ class CrossDeviceTest {
                     t.await()
                     println("relay-test: transfer ${t.status.value}")
                     watcher.cancel()
+                    if (args.getString("via") == "tailscale") assertEquals("system-tailscale", relay.devices.value.single().path?.coordination)
                 }
             }
             val trace = relay.diagnostics.export()
