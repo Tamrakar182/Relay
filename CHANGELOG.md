@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Double-clicking the title bar of the Mac app restores its size too, not only expands it.
+
 ## 0.3.0
 
 - The app has a new look on Android and Mac: seven color themes, larger type, grouped lists, and buttons that change shape when pressed.

@@ -180,6 +180,7 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
                 if (mac) {
                     for (p in listOf("fullWindowContent", "transparentTitleBar")) this@Window.window.rootPane.putClientProperty("apple.awt.$p", true)
                     this@Window.window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+                    MacTitleBar.handleDoubleClicks(this@Window.window)
                 }
             }
             val shell = remember {
