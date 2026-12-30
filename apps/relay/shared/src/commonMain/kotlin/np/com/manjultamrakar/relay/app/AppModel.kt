@@ -72,6 +72,7 @@ data class Settings(
     val shortcut: Boolean = false,
     val tailscale: Boolean = false,
     val tailscaleServer: String = "",
+    val deviceName: String = "",
 )
 
 enum class Outcome { Done, Failed, Cancelled }

@@ -58,6 +58,7 @@ import np.com.manjultamrakar.relay.transfer.asSource
 import np.com.manjultamrakar.relay.transfer.asSources
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 
 private class AndroidPlatform(private val context: Context) : AppPlatform {
@@ -72,12 +73,14 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
     override val shelf = FolderShelf(File(context.noBackupFilesDir, "shelf"))
 
     private val store = AndroidStore(context)
-    private val embedded = EmbeddedTailnet(store)
+    private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store
-        builder.direct(context) { lan(); tailcat(); embedded.joinIfWanted(this) }
+        val settings = runBlocking { AppModel.savedSettings(store) }
+        val name = builder.applyName(settings)
+        builder.direct(context) { lan(); tailcat(); embedded.joinIfWanted(this, settings, name) }
     }
 
     override fun open(location: String) = context.startActivity(viewer(location))

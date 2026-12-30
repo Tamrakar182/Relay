@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
+import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.TraceEvent
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.explain
@@ -46,7 +47,7 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
                             d.path?.let { p ->
                                 Fact("Network", p.networkInterface)
                                 Fact("Found through", when (p.coordination) {
-                                    "lan" -> "The local network"
+                                    "lan" -> if (p.kind == DataPath.Kind.DirectInternet) "Its last known internet address" else "The local network"
                                     "system-tailscale", "tailscale" -> "Tailscale. The data doesn't go through it."
                                     "tailcat" -> "A public relay. The data doesn't go through it."
                                     null -> "Unknown"

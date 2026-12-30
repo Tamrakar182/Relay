@@ -67,6 +67,7 @@ private class Fake(val name: String, val net: SimulatedNetwork, val folder: File
     override val shelf = FolderShelf(File(folder.path + "-shelf"))
     override fun configure(builder: RelayConfig.Builder) {
         builder.device { name = this@Fake.name }
+        builder.applyName(runBlocking { AppModel.savedSettings(saved) })
         builder.store = saved
         builder.transport = net.transport()
     }
@@ -159,6 +160,28 @@ class AppTest {
             }
             again.stop()
         }
+    }
+
+    @Test
+    fun aNewNameReachesPairedDevicesAfterARestart() = test { mac, phone ->
+        phone.model.change { it.copy(deviceName = "Kitchen Phone") }
+        while (AppModel.savedSettings(phone.platform.saved).deviceName.isEmpty()) delay(5)
+        assertEquals("Pocket Phone", phone.model.relay.deviceName)
+        draw("rename-restart", phone.model, 400, 2300, tab = Tab.Settings)
+        phone.model.stop()
+        val again = AppModel(phone.platform).apply { start(); ready.first { it } }
+        assertEquals("Kitchen Phone", again.relay.deviceName)
+        mac.model.devices.first { it.single().name == "Kitchen Phone" }
+        while ("Kitchen Phone" !in mac.platform.saved.get("peers")!!.decodeToString()) delay(5)
+        again.stop()
+    }
+
+    @Test
+    fun namesBecomeValidHostnames() {
+        for ((name, host) in listOf(
+            "Manjul's Phone" to "manjuls-phone", "Manjul\u2019s Phone" to "manjuls-phone", "CPH2487" to "cph2487",
+            "  Caf\u00e9 (Mac)! " to "cafe-mac", "\u0928\u092e\u0938\u094d\u0924\u0947" to "relay", "a".repeat(62) + " b" to "a".repeat(62),
+        )) assertEquals(host, hostnameFor(name))
     }
 
     @Test

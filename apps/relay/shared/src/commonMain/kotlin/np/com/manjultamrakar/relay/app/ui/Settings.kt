@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -51,6 +54,9 @@ import np.com.manjultamrakar.relay.app.Theme
 internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit, modifier: Modifier) {
     val s by model.settings.collectAsState()
     val private by model.privateMode.collectAsState()
+    val name = s.deviceName.ifEmpty { model.relay.deviceName }
+    var naming by remember { mutableStateOf(false) }
+    if (naming) NameDialog(name, { naming = false }) { n -> model.change { it.copy(deviceName = n) } }
     TabPage("Settings", modifier) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
             Look(s, shell, model::change)
@@ -69,10 +75,11 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit,
             model.tailnet?.let { OtherNetworks(model, s, it, shell) }
             Section("About")
             Group {
-                Tile {
+                Tile({ naming = true }) {
                     Text("This device", Modifier.weight(1f).padding(end = 16.dp), style = MaterialTheme.typography.titleMedium)
-                    Text(model.relay.deviceName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (name != model.relay.deviceName) RestartTile(shell)
                 Tile(licenses) {
                     Text("Licenses", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Glyph(Icon.Forward)
@@ -80,6 +87,25 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit,
             }
         }
     }
+}
+
+@Composable
+private fun NameDialog(current: String, close: () -> Unit, save: (String) -> Unit) {
+    var typed by remember { mutableStateOf(current) }
+    val name = typed.trim()
+    AlertDialog(
+        close,
+        { MorphButton({ close(); save(name) }, enabled = name.isNotEmpty()) { Text("Save") } },
+        dismissButton = { MorphTextButton(close) { Text("Cancel") } },
+        title = { Text("This device") },
+        text = {
+            OutlinedTextField(
+                typed, { typed = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") },
+                supportingText = { Text("Your other devices see this name. So does your Tailscale network, if Relay joins it.") },
+                singleLine = true, shape = RoundedCornerShape(24.dp),
+            )
+        },
+    )
 }
 
 @Composable

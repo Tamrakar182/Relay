@@ -42,12 +42,15 @@ internal fun OtherNetworks(model: AppModel, s: Settings, status: StateFlow<Tailn
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (restart) Tile {
-            Detail("Quit Relay and open it again to apply this.", Modifier.weight(1f).padding(end = 16.dp))
-            shell.quit?.let { quit -> MorphTonalButton(quit) { Text("Quit") } }
-        } else if (s.tailscale) JoinState(now, model::say)
+        if (restart) RestartTile(shell) else if (s.tailscale) JoinState(now, model::say)
     }
     if (editing) ServerDialog(s.tailscaleServer, { editing = false }) { url -> model.change { it.copy(tailscaleServer = url) } }
+}
+
+@Composable
+internal fun RestartTile(shell: Shell) = Tile {
+    Detail("Quit Relay and open it again to apply this.", Modifier.weight(1f).padding(end = 16.dp))
+    shell.quit?.let { quit -> MorphTonalButton(quit) { Text("Quit") } }
 }
 
 @Composable

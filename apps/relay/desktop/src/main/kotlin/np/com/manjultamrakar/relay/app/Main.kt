@@ -59,12 +59,14 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
     override val shelf = FolderShelf(File(home, "shelf"))
 
     private val store = FileStore(home)
-    private val embedded = EmbeddedTailnet(store)
+    private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store
-        builder.direct { lan(); tailcat(); embedded.joinIfWanted(this) }
+        val settings = runBlocking { AppModel.savedSettings(store) }
+        val name = builder.applyName(settings)
+        builder.direct { lan(); tailcat(); embedded.joinIfWanted(this, settings, name) }
     }
 
     override fun open(location: String) {

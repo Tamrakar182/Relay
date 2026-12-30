@@ -578,13 +578,15 @@ public class Relay private constructor(internal val config: RelayConfig) {
         val before = peers.getAndUpdate { m ->
             val p = m[id] ?: return@getAndUpdate m
             if (!wins(p.link)) return@getAndUpdate m
-            m + (id to p.copy(link = new, state = ConnectionState.Connected, services = hello.services.toSet(), error = null))
+            val record = p.record.copy(name = hello.name.ifBlank { p.record.name })
+            m + (id to p.copy(record = record, link = new, state = ConnectionState.Connected, services = hello.services.toSet(), error = null))
         }
         if (id !in before) {
             link.close()
             throw RelayException(RelayError.NotPaired)
         }
         publish()
+        if (peers.value[id]?.record?.name != before.getValue(id).record.name) r.scope.launch { savePeers() }
         val old = before.getValue(id).link
         val won = peers.value[id]?.link === new
         val loser = if (won) old?.link else link

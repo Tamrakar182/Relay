@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-29. "Verified" means a test or a run on the named system showed it. Everything else
+Updated 2026-12-30. "Verified" means a test or a run on the named system showed it. Everything else
 is under "Not verified" or "Not built".
 
 ## Phase 0 gate: passed
@@ -62,8 +62,9 @@ On the same two networks, the test app on the phone paired with the Mac and sent
 only, over a direct internet path. The example app could not be reached that way after pressing Quit on
 the phone: the process stayed alive with no connections. Quit now ends it, checked twice on the phone, and
 the reopened app answered over Tailcat. The example app itself then connected over public IPv6, and took
-about a minute for 20 MB, which is not explained yet. A public IPv6 address is shown as "The local
-network" under Found through.
+about a minute for 20 MB, which is not explained yet. On a simulated 14 ms link the engine moves 82 MB/s
+without loss, 2.1 MB/s with 0.5% of packets lost and 0.4 MB/s with 6%, so lost packets could explain it.
+Loss on the phone hasn't been measured.
 
 On a simulated network, on the JVM only: saved messages that outlast a restart, stay in order and
 arrive once while links flap, clipboard sync without echoes, simultaneous copies settling on one
@@ -107,6 +108,10 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 ## Not verified
 
 - Embedded Tailscale with Headscale, and its battery use.
+- The example app's own device name on real devices and in a real tailnet. In a test on a simulated
+  network, a new name reached a paired device after a restart.
+- `endingOnEitherSideReachesTheOther` fails now and then on the Mac (1 in 15 runs before the device
+  name change). It expects a datagram sent just before the end to arrive, and it sometimes doesn't.
 - Priorities and datagrams on a real network. Their numbers come from one computer.
 - On the Android 10 emulator, the slowest message beside a bulk stream took 96 ms in both runs, more
   than the 11 ms measured earlier. The median was 5 to 6 ms. The old version wasn't measured again
@@ -147,8 +152,7 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 - Settings for priorities or datagrams in the example app, the command-line tool and the MCP server.
   Only the SDK has them.
 - Turning Tailscale on or off in the example app without restarting it
-- Embedded Tailscale under the device's own name. Every device now shows up in the tailnet as `relay`.
-- Changing this device's name in the example app. Settings only shows it.
+- Applying a new device name in the example app without restarting it
 - In the example app: choosing the shortcut's keys, dragging items out of the shelf, selecting
   several. Android lets only the app in front read the clipboard, so in the background it is sent
   with the notification's button.
@@ -158,6 +162,7 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Bugs found by running on real systems
 
+- A paired device kept showing the name the other one had when they paired.
 - Embedded Tailscale couldn't start on Android 17, because apps there may not list network
   interfaces. It now gets them from Android, like the rest of the engine.
 - A flood of datagrams slowed streams almost to a stop, because QUIC sends datagrams first.
