@@ -19,6 +19,7 @@ import np.com.manjultamrakar.relay.clipboard.Clipboard
 import np.com.manjultamrakar.relay.clipboard.SystemClipboard
 import np.com.manjultamrakar.relay.clipboard.clipboard
 import np.com.manjultamrakar.relay.currentPlatform
+import np.com.manjultamrakar.relay.secureRandomBytes
 import np.com.manjultamrakar.relay.messaging.Messaging
 import np.com.manjultamrakar.relay.transfer.FileDestination
 import np.com.manjultamrakar.relay.transfer.FileSource
@@ -50,6 +51,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -104,7 +107,15 @@ data class Past(
     val outcome: Outcome,
     val atMillis: Long,
     val location: String? = null,
+    val startedAtMillis: Long? = null,
+    val bytesPerSecond: Long? = null,
+    val problem: String? = null,
+    val savedIn: List<String> = emptyList(),
+    val listKey: String? = null,
 )
+
+@Serializable
+data class PastFile(val path: String, val size: Long)
 
 sealed interface TailnetStatus {
     data object Off : TailnetStatus
@@ -126,6 +137,7 @@ interface AppPlatform {
     fun configure(builder: RelayConfig.Builder)
 
     fun open(location: String)
+    suspend fun folderOf(location: String): String? = null
 }
 
 class Received(val from: String, val count: Int, val name: String, val location: String) {
@@ -163,6 +175,7 @@ class AppModel(private val platform: AppPlatform) {
     private var join: Job? = null
     private val _ready = MutableStateFlow(false)
     private val _received = MutableSharedFlow<Received>(extraBufferCapacity = 16)
+    private val _started = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val _history = MutableStateFlow<List<Past>>(emptyList())
     private val saving = Mutex()
     private val notes = Channel<String>(Channel.BUFFERED)
@@ -205,6 +218,8 @@ class AppModel(private val platform: AppPlatform) {
     val selected: StateFlow<Int> = _selected.asStateFlow()
 
     val finding: StateFlow<Boolean> = _finding.asStateFlow()
+
+    val started: StateFlow<Map<String, Long>> = _started.asStateFlow()
 
     val history: StateFlow<List<Past>> = _history.asStateFlow()
 
@@ -341,24 +356,66 @@ class AppModel(private val platform: AppPlatform) {
         val seen = HashSet<Parcel>()
         transfers.collect { all ->
             seen.retainAll(all.toSet())
-            for (t in all) if (seen.add(t)) scope.launch {
-                val end = t.status.first { it.phase.isFinal }
-                val name = t.files.first().path.substringAfterLast('/')
-                val at = if (!t.outgoing && end.phase == TransferStatus.Phase.Completed) t.savedTo.first { it.isNotEmpty() } else emptyList()
-                val outcome = when (end.phase) {
-                    TransferStatus.Phase.Completed -> Outcome.Done
-                    TransferStatus.Phase.Cancelled -> Outcome.Cancelled
-                    else -> Outcome.Failed
-                }
-                remember { listOf(Past(t.id, t.device, t.outgoing, name, t.files.size, end.bytesTotal, outcome, Clock.System.now().toEpochMilliseconds(), at.singleOrNull())) + it }
-                if (at.isNotEmpty()) _received.emit(Received(t.device, t.files.size, name, at.first()))
-            }
+            for (t in all) if (seen.add(t)) scope.launch { record(t) }
         }
     }
 
+    private suspend fun record(t: Parcel) {
+        var startedAt: Long? = null
+        var already = 0L
+        var moving = Duration.ZERO
+        var since: TimeSource.Monotonic.ValueTimeMark? = null
+        val end = t.status.onEach { s ->
+            val mark = since
+            if (s.phase == TransferStatus.Phase.Active && mark == null) {
+                since = TimeSource.Monotonic.markNow()
+                if (startedAt == null) {
+                    val now = Clock.System.now().toEpochMilliseconds()
+                    startedAt = now
+                    already = s.bytesDone
+                    _started.update { it + (t.id to now) }
+                }
+            } else if (s.phase != TransferStatus.Phase.Active && mark != null) {
+                moving += mark.elapsedNow()
+                since = null
+            }
+        }.first { it.phase.isFinal }
+        val now = Clock.System.now().toEpochMilliseconds()
+        val done = end.phase == TransferStatus.Phase.Completed
+        val name = t.files.first().path.substringAfterLast('/')
+        val at = if (!t.outgoing && done) t.savedTo.first { it.isNotEmpty() } else t.savedTo.value
+        val key = KEY_FILES + secureRandomBytes(16).toHexString()
+        val past = Past(
+            t.id, t.device, t.outgoing, name, t.files.size, end.bytesTotal,
+            when (end.phase) {
+                TransferStatus.Phase.Completed -> Outcome.Done
+                TransferStatus.Phase.Cancelled -> Outcome.Cancelled
+                else -> Outcome.Failed
+            },
+            now, at.singleOrNull().takeIf { done },
+            startedAtMillis = startedAt ?: now.takeIf { done },
+            bytesPerSecond = if (moving < 50.milliseconds) null else ((end.bytesDone - already) * 1000 / moving.inWholeMilliseconds).takeIf { it > 0 },
+            problem = end.error?.takeIf { end.phase == TransferStatus.Phase.Failed }?.let { problemOf(t, it) },
+            savedIn = at.take(MAX_PLACES).mapNotNull { platform.folderOf(it) }.distinct(),
+            listKey = key,
+        )
+        relay.store.put(key, json.encodeToString(t.files.map { PastFile(it.path, it.size) }).encodeToByteArray())
+        remember { listOf(past) + it }
+        _started.update { it - t.id }
+        if (done && at.isNotEmpty()) _received.emit(Received(t.device, t.files.size, name, at.first()))
+    }
+
+    suspend fun filesOf(p: Past): List<PastFile>? {
+        if (p.listKey == null) return if (p.count == 1) listOf(PastFile(p.name, p.bytes)) else null
+        return relay.store.get(p.listKey)?.let { b -> runCatching { json.decodeFromString<List<PastFile>>(b.decodeToString()) }.getOrNull() }
+    }
+
     private suspend fun remember(edit: (List<Past>) -> List<Past>) = saving.withLock {
-        _history.update { edit(it).take(MAX_HISTORY) }
+        val before = _history.value
+        _history.value = edit(before).take(MAX_HISTORY)
         relay.store.put(KEY_HISTORY, json.encodeToString(_history.value).encodeToByteArray())
+        val kept = _history.value.mapNotNull { it.listKey }.toSet()
+        for (p in before) if (p.listKey != null && p.listKey !in kept) relay.store.remove(p.listKey)
     }
 
     private fun greet(id: DeviceId) = run {
@@ -708,6 +765,8 @@ class AppModel(private val platform: AppPlatform) {
     companion object {
         private const val KEY_SETTINGS = "app-settings"
         private const val KEY_HISTORY = "app-history"
+        private const val KEY_FILES = "app-history-files-"
+        private const val MAX_PLACES = 50
         private const val KEY_SHELF_OFFERED = "app-shelf-offered"
         private const val MAX_HISTORY = 200
         private const val MAX_STRANGERS = 4
@@ -727,6 +786,8 @@ fun summary(ask: Ask): String = when (ask) {
     is Ask.Pair -> "${ask.request.name} wants to be a favorite"
     is Ask.Pin -> "${ask.device} asks for a PIN"
 }
+
+internal fun problemOf(t: Parcel, e: RelayError) = if (!t.outgoing && e == RelayError.TransferRejected) "Declined" else explain(e)
 
 fun explain(e: RelayError): String = when (e) {
     RelayError.DirectPathUnavailable, RelayError.IceNegotiationFailed ->

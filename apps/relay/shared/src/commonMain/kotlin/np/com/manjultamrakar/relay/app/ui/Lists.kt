@@ -32,18 +32,19 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import np.com.manjultamrakar.relay.RelayError
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.Outcome
 import np.com.manjultamrakar.relay.app.Parcel
 import np.com.manjultamrakar.relay.app.Past
+import np.com.manjultamrakar.relay.app.dateAndTime
 import np.com.manjultamrakar.relay.app.explain
+import np.com.manjultamrakar.relay.app.problemOf
 import np.com.manjultamrakar.relay.clipboard.Clip
+import np.com.manjultamrakar.relay.transfer.TransferStatus
 import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
 
-internal fun LazyListScope.transfers(model: AppModel, now: List<Parcel>, earlier: List<Past>, outgoing: Boolean) {
+internal fun LazyListScope.transfers(model: AppModel, now: List<Parcel>, earlier: List<Past>, outgoing: Boolean, details: (String) -> Unit) {
     if (now.isEmpty() && earlier.isEmpty()) return
     item(key = "transfers/$outgoing") {
         Row(Modifier.padding(end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -51,9 +52,9 @@ internal fun LazyListScope.transfers(model: AppModel, now: List<Parcel>, earlier
             MorphTextButton({ model.clearFinished(outgoing) }) { Text("Clear finished") }
         }
     }
-    segments(now.asReversed(), { "now/${it.id}" }) { TransferRow(model, it) }
+    segments(now.asReversed(), { "now/${it.id}" }, { details(it.id) }) { TransferRow(model, it) }
     if (earlier.isNotEmpty()) item(key = "earlier/$outgoing") { Section("Earlier") }
-    segments(earlier, { "past/${it.id}/${it.atMillis}" }) { PastRow(model, it) }
+    segments(earlier, { "past/${it.id}/${it.atMillis}" }, { details(it.id) }) { PastRow(model, it) }
 }
 
 @Composable
@@ -70,28 +71,20 @@ internal fun transfersOf(model: AppModel, outgoing: Boolean): Pair<List<Parcel>,
 private fun TransferRow(model: AppModel, t: Parcel) {
     val s by t.status.collectAsState()
     val saved by t.savedTo.collectAsState()
+    val history by model.history.collectAsState()
+    val started by model.started.collectAsState()
+    val at = if (s.phase.isFinal) history.firstOrNull { it.id == t.id }?.atMillis else started[t.id]
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val first = t.files.firstOrNull()?.path.orEmpty()
         Text(if (t.files.size > 1) "$first and ${t.files.size - 1} more" else first, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text((if (t.outgoing) "To " else "From ") + t.device, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text((if (t.outgoing) "To " else "From ") + t.device + at?.let { " · ${shortTime(it)}" }.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!s.phase.isFinal) {
             val part = if (s.bytesTotal > 0) s.bytesDone.toFloat() / s.bytesTotal else 0f
             LinearWavyProgressIndicator({ part }, Modifier.fillMaxWidth(), amplitude = { if (s.phase == Phase.Active) 1f else 0f })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                when (s.phase) {
-                    Phase.Waiting -> s.error?.let(::explain) ?: "Waiting for the other device"
-                    Phase.Active -> listOfNotNull(
-                        "${size(s.bytesDone)} of ${size(s.bytesTotal)}",
-                        s.bytesPerSecond.takeIf { it > 0 }?.let { "${size(it)}/s" },
-                        s.remaining?.let { "${it.inWholeSeconds} s left" },
-                    ).joinToString(" · ")
-                    Phase.Paused -> "Paused at ${size(s.bytesDone)} of ${size(s.bytesTotal)}"
-                    Phase.Completed -> "Done · ${size(s.bytesTotal)}"
-                    Phase.Failed -> if (!t.outgoing && s.error == RelayError.TransferRejected) "Declined" else s.error?.let(::explain) ?: "Failed"
-                    Phase.Cancelled -> "Cancelled"
-                },
+                progressOf(t, s),
                 Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
             )
             if (t.canPause && s.phase == Phase.Paused) MorphTextButton(t::resume) { Text("Resume") }
@@ -101,6 +94,21 @@ private fun TransferRow(model: AppModel, t: Parcel) {
         }
     }
 }
+
+internal fun progressOf(t: Parcel, s: TransferStatus): String = when (s.phase) {
+    Phase.Waiting -> s.error?.let(::explain) ?: "Waiting for the other device"
+    Phase.Active -> listOfNotNull(
+        "${size(s.bytesDone)} of ${size(s.bytesTotal)}",
+        s.bytesPerSecond.takeIf { it > 0 }?.let { "${size(it)}/s" },
+        s.remaining?.let { "${it.inWholeSeconds} s left" },
+    ).joinToString(" · ")
+    Phase.Paused -> "Paused at ${size(s.bytesDone)} of ${size(s.bytesTotal)}"
+    Phase.Completed -> "Done · ${size(s.bytesTotal)}"
+    Phase.Failed -> s.error?.let { problemOf(t, it) } ?: "Failed"
+    Phase.Cancelled -> "Cancelled"
+}
+
+internal fun shortTime(millis: Long) = dateAndTime(millis, Clock.System.now().toEpochMilliseconds())
 
 @Composable
 private fun PastRow(model: AppModel, p: Past) {
@@ -114,7 +122,7 @@ private fun PastRow(model: AppModel, p: Past) {
                 Outcome.Failed -> "Failed"
                 Outcome.Cancelled -> "Cancelled"
             }
-            Text("$what · ${ago((Clock.System.now().toEpochMilliseconds() - p.atMillis).milliseconds)}", style = MaterialTheme.typography.bodyMedium, color = quiet)
+            Text("$what · ${shortTime(p.atMillis)}", style = MaterialTheme.typography.bodyMedium, color = quiet)
         }
         p.location?.let { MorphTextButton({ model.open(it) }) { Text("Open") } }
     }

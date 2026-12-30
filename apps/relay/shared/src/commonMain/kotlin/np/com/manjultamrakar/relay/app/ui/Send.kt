@@ -38,7 +38,7 @@ import np.com.manjultamrakar.relay.app.Recipient
 import np.com.manjultamrakar.relay.app.Selection
 
 @Composable
-internal fun SendScreen(model: AppModel, shell: Shell, pair: () -> Unit, details: (Device) -> Unit, modifier: Modifier) {
+internal fun SendScreen(model: AppModel, shell: Shell, pair: () -> Unit, details: (Device) -> Unit, about: (String) -> Unit, modifier: Modifier) {
     val selection by model.selection.collectAsState()
     val devices by model.devices.collectAsState()
     val people by model.people.collectAsState()
@@ -83,7 +83,7 @@ internal fun SendScreen(model: AppModel, shell: Shell, pair: () -> Unit, details
                     if (relay != null) MorphIconButton(Icon.Star, "Add ${p.name} to favorites", { model.pairNearby(relay) })
                 }
             }
-            transfers(model, now, earlier, outgoing = true)
+            transfers(model, now, earlier, outgoing = true, about)
         }
     }
     if (writing) TextDialog("Send text", "", "Next", { writing = false }, model::selectText)

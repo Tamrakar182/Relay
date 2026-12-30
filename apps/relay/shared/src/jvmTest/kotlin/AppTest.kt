@@ -46,7 +46,10 @@ import java.awt.image.ConvolveOp
 import java.awt.image.DataBufferByte
 import java.awt.image.Kernel
 import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Base64
+import kotlinx.serialization.json.Json
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -72,6 +75,7 @@ private class Fake(val name: String, val net: SimulatedNetwork, val folder: File
         builder.store = saved
         builder.transport = net.transport()
     }
+    override suspend fun folderOf(location: String): String? = File(location).parent
     override fun open(location: String) = Unit
 }
 
@@ -334,10 +338,36 @@ class AppTest {
         val p = again.history.value.single()
         assertEquals(listOf("note.txt", "Pocket Phone", false, Outcome.Done), listOf(p.name, p.device, p.outgoing, p.outcome))
         assertEquals("hi", File(p.location!!).readText())
+        assertTrue(p.startedAtMillis!! in 1..p.atMillis)
+        assertEquals(listOf(PastFile("note.txt", 2)), again.filesOf(p))
+        assertEquals(listOf(File(p.location).parent), p.savedIn)
         draw("history", again, 400, 820, tab = Tab.Receive)
+        draw("details", again, 400, 820, tab = Tab.Receive) { click(Offset(300f, 890f)) }
+        val folder = File(dir, "Trip").apply { mkdirs(); for (i in 1..3) File(this, "photo $i.jpg").writeBytes(ByteArray(40_000 * i)) }
+        phone.model.send(again.relay.deviceId!!) { folder.asSources() }
+        val sent = phone.model.history.first { it.size == 2 }.first()
+        assertEquals(3, phone.model.filesOf(sent)!!.size)
+        draw("details-sent", phone.model, 400, 820) { click(Offset(300f, 1000f)) }
         again.clearFinished(outgoing = false)
         again.history.first { it.isEmpty() }
+        while (mac.platform.saved.get(p.listKey!!) != null) delay(5)
         again.stop()
+    }
+
+    @Test
+    fun timesReadNaturally() {
+        fun at(text: String) = LocalDateTime.parse(text).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val now = at("2027-01-01T08:00:00")
+        assertEquals("Today 07:05", dateAndTime(at("2027-01-01T07:05:09"), now))
+        assertEquals("Yesterday 23:59:58", dateAndTime(at("2026-12-31T23:59:58"), now, seconds = true))
+        assertEquals("28 Dec 2026 14:05", dateAndTime(at("2026-12-28T14:05:00"), now))
+        assertEquals("3 min 5 s", lasting(185.seconds))
+    }
+
+    @Test
+    fun oldHistoryStillLoads() {
+        val old = """[{"id":"a","device":"Mac","outgoing":true,"name":"x","count":3,"bytes":5,"outcome":"Done","atMillis":7}]"""
+        assertEquals(null, Json.decodeFromString<List<Past>>(old).single().startedAtMillis)
     }
 
     @Test

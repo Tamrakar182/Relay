@@ -25,7 +25,7 @@ import np.com.manjultamrakar.relay.app.QuickSave
 import np.com.manjultamrakar.relay.app.isPhone
 
 @Composable
-internal fun ReceiveScreen(model: AppModel, modifier: Modifier) {
+internal fun ReceiveScreen(model: AppModel, about: (String) -> Unit, modifier: Modifier) {
     val s by model.settings.collectAsState()
     val (now, earlier) = transfersOf(model, outgoing = false)
     var naming by remember { mutableStateOf(false) }
@@ -53,7 +53,7 @@ internal fun ReceiveScreen(model: AppModel, modifier: Modifier) {
                     if (s.saves == QuickSave.Everyone && s.visible) Detail("Anyone on this network can put files on this device. Turn this off on networks you don't trust.")
                 }
             }
-            transfers(model, now, earlier, outgoing = false)
+            transfers(model, now, earlier, outgoing = false, about)
         }
     }
 }

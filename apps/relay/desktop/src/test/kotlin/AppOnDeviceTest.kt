@@ -104,7 +104,9 @@ class AppOnDeviceTest : PhoneTest() {
                 t.await()
                 assertReceived(file)
                 tap("Receive")
-                waitFor(file.name)
+                while (find("Started") == null) tap(file.name)
+                waitFor("Download/Relay")
+                adb("shell", "input keyevent BACK")
 
                 tap("Shelf")
                 waitFor(shelved.name)

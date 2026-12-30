@@ -70,6 +70,8 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
         builder.direct { lan(); tailcat(); embedded.joinIfWanted(this, settings, name) }
     }
 
+    override suspend fun folderOf(location: String): String? = File(location).parent
+
     override fun open(location: String) {
         val f = File(location)
         val d = Desktop.getDesktop()

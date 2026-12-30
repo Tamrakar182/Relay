@@ -1,5 +1,6 @@
 package np.com.manjultamrakar.relay.app
 
+import android.provider.MediaStore
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -57,6 +58,8 @@ import np.com.manjultamrakar.relay.transfer.FolderDestination
 import np.com.manjultamrakar.relay.transfer.SharedStorage
 import np.com.manjultamrakar.relay.transfer.asSource
 import np.com.manjultamrakar.relay.transfer.asSources
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -87,6 +90,13 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
         val settings = runBlocking { AppModel.savedSettings(store) }
         val name = builder.applyName(settings)
         builder.direct(context) { lan(); tailcat(); embedded.joinIfWanted(this, settings, name) }
+    }
+
+    override suspend fun folderOf(location: String): String? = withContext(Dispatchers.IO) {
+        if (!location.startsWith("content:")) return@withContext File(location).parent
+        runCatching {
+            context.contentResolver.query(Uri.parse(location), arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.trimEnd('/') else null }
+        }.getOrNull()
     }
 
     override fun open(location: String) = context.startActivity(viewer(location))

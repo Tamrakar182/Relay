@@ -39,6 +39,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,7 @@ import np.com.manjultamrakar.relay.app.summary
 
 enum class Tab(val icon: Icon) { Send(Icon.Send), Receive(Icon.Receive), Clipboard(Icon.Clipboard), Shelf(Icon.Shelf), Settings(Icon.Settings) }
 
-private enum class Page { Pair, Licenses, Connection }
+private enum class Page { Pair, Licenses, Connection, Transfer }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -80,6 +81,11 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
         if (pairing) model.stopPairing()
         page = null
     }
+    fun showTransfer(id: String) {
+        about = id
+        page = Page.Transfer
+    }
+    val tabs = rememberSaveableStateHolder()
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxSize().takesFiles(shell, RoundedCornerShape(12.dp), colors.primary) { files ->
@@ -94,7 +100,8 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
                 Page.Pair -> PairScreen(model, shell, ::close)
                 Page.Licenses -> LicensesScreen(shell, ::close)
                 Page.Connection -> ConnectionScreen(model, about, shell, ::close)
-                null -> Row {
+                Page.Transfer -> TransferScreen(model, about, shell, ::close)
+                null -> tabs.SaveableStateProvider(tab) { Row {
                     if (wide) WideNavigationRail(
                         colors = WideNavigationRailDefaults.colors(containerColor = colors.surfaceContainerLow),
                         header = { Spacer(Modifier.height(shell.titleBar)) },
@@ -105,8 +112,8 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             val m = Modifier.widthIn(max = 880.dp).fillMaxSize()
                             when (tab) {
-                                Tab.Send -> SendScreen(model, shell, { page = Page.Pair }, { about = it.id.value; page = Page.Connection }, m)
-                                Tab.Receive -> ReceiveScreen(model, m)
+                                Tab.Send -> SendScreen(model, shell, { page = Page.Pair }, { about = it.id.value; page = Page.Connection }, ::showTransfer, m)
+                                Tab.Receive -> ReceiveScreen(model, ::showTransfer, m)
                                 Tab.Clipboard -> ClipboardScreen(model, m)
                                 Tab.Shelf -> ShelfScreen(model, shell, m)
                                 Tab.Settings -> SettingsScreen(model, shell, { page = Page.Licenses }, m)
@@ -116,7 +123,7 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
                             for (t in Tab.entries) ShortNavigationBarItem(tab == t, { tab = t }, { Glyph(t.icon) }, { Text(t.name) })
                         }
                     }
-                }
+                } }
             }
             SnackbarHost(snacks, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide || shown != null) 0.dp else 80.dp))
         }

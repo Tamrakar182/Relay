@@ -110,7 +110,7 @@ private fun setupTime(s: ConnectionStatistics): String? {
 }
 
 @Composable
-private fun Fact(name: String, value: String) = Tile {
+internal fun Fact(name: String, value: String) = Tile {
     Detail(name, Modifier.weight(0.4f))
     Text(value, Modifier.weight(0.6f), style = MaterialTheme.typography.titleMedium)
 }
