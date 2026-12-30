@@ -1,6 +1,11 @@
 package np.com.manjultamrakar.relay.direct
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Handler
@@ -8,6 +13,14 @@ import android.os.Looper
 import java.net.Inet6Address
 import java.util.ArrayDeque
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
 import np.com.manjultamrakar.relay.RelayConfig
 import np.com.manjultamrakar.relay.nativenet.AndroidNetworks
 
@@ -19,6 +32,24 @@ public fun RelayConfig.Builder.direct(context: Context, block: DirectBuilder.() 
 private const val MAX_RESOLVES = 10
 
 private class AndroidNetwork(private val context: Context) : PlatformNetwork {
+    override val addressCheck = 30.seconds
+
+    @OptIn(FlowPreview::class)
+    override val changes: Flow<Unit> = callbackFlow {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(network: Network, links: LinkProperties) {
+                trySend(Unit)
+            }
+
+            override fun onLost(network: Network) {
+                trySend(Unit)
+            }
+        }
+        manager.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), callback)
+        awaitClose { manager.unregisterNetworkCallback(callback) }
+    }.conflate().debounce(300.milliseconds)
+
     override fun acquire(): AutoCloseable = AndroidNetworks(context)
 
     @Suppress("DEPRECATION")

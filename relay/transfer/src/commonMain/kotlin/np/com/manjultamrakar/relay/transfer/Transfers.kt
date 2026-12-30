@@ -17,9 +17,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
+import np.com.manjultamrakar.relay.ConnectionState
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.IncomingStream
 import np.com.manjultamrakar.relay.Permission
@@ -157,6 +159,8 @@ public class Transfer internal constructor(
         }
     }
 
+    internal val sent = SentChunks()
+
     private val started = TimeSource.Monotonic
     private var windowStart = started.markNow()
     private var windowBytes = 0L
@@ -188,6 +192,32 @@ public class Transfer internal constructor(
         windowBytes = 0
         windowStart = started.markNow()
         mutable.update { if (it.phase.isFinal) it else it.copy(phase = TransferStatus.Phase.Active, bytesDone = bytes, filesDone = files, bytesPerSecond = 0, error = null) }
+    }
+}
+
+internal class SentChunks {
+    private var file = -1
+    private val chains = ArrayList<ByteArray>()
+
+    fun chainAfter(file: Int, chunks: Long): ByteArray? = if (file == this.file) chains.getOrNull(chunks.toInt()) else null
+
+    fun startAt(file: Int, chunks: Long) {
+        if (file == this.file && chunks < chains.size) {
+            chains.subList(chunks.toInt() + 1, chains.size).clear()
+        } else {
+            check(chunks == 0L) { "unknown start" }
+            this.file = file
+            chains.clear()
+            chains += ByteArray(HASH_BYTES)
+        }
+    }
+
+    fun add(chain: ByteArray) {
+        chains += chain
+    }
+
+    private companion object {
+        const val HASH_BYTES = 32
     }
 }
 
@@ -322,9 +352,12 @@ public class Transfers internal constructor(private val relay: Relay) {
                 t.mutable.update { it.copy(phase = TransferStatus.Phase.Waiting, bytesPerSecond = 0, error = error) }
             }
             if (t.status.value.bytesDone > before) failures = 0
-            delay((200.milliseconds * (1 shl minOf(failures++, 7))).coerceAtMost(15.seconds))
+            val wait = (200.milliseconds * (1 shl minOf(failures++, 7))).coerceAtMost(15.seconds)
+            if (isConnected(t.device)) delay(wait) else withTimeoutOrNull(wait) { relay.devices.first { isConnected(t.device) } }
         }
     }
+
+    private fun isConnected(id: DeviceId) = relay.devices.value.any { it.id == id && it.state == ConnectionState.Connected }
 
     private suspend fun untilPaused(t: Transfer, block: suspend () -> Unit): Boolean = coroutineScope {
         var finished = false
@@ -346,10 +379,17 @@ public class Transfers internal constructor(private val relay: Relay) {
             var first = if (i == got.filesDone) got.chunksDone else 0
             if (first !in 0..chunks) throw RelayException(RelayError.MalformedData)
             var chain = ByteArray(HASH)
-            var reader = sources[i].open(0)
+            val unchanged = manifest.files[i].modifiedMillis != 0L && sources[i].modifiedMillis == manifest.files[i].modifiedMillis
+            val remembered = if (first > 0 && unchanged) t.sent.chainAfter(i, first) else null
+            var reader = sources[i].open(if (remembered != null) minOf(first * manifest.chunkSize, manifest.files[i].size) else 0)
             try {
                 if (first > 0) {
-                    for (c in 0 until first) chain = sha256(chain, readChunk(reader, manifest, i, c, body))
+                    if (remembered != null) {
+                        chain = remembered
+                    } else {
+                        t.sent.startAt(i, 0)
+                        for (c in 0 until first) chain = sha256(chain, readChunk(reader, manifest, i, c, body)).also(t.sent::add)
+                    }
                     s.send(FrameType.TRANSFER_FILE, FileStart(i, first, chain))
                     val answer = s.expect<Resume>(FrameType.TRANSFER_RESUME).firstChunk
                     if (answer != first) {
@@ -362,9 +402,11 @@ public class Transfers internal constructor(private val relay: Relay) {
                 } else {
                     s.send(FrameType.TRANSFER_FILE, FileStart(i))
                 }
+                t.sent.startAt(i, first)
                 for (c in first until chunks) {
                     val hash = readChunk(reader, manifest, i, c, body)
                     chain = sha256(chain, hash)
+                    t.sent.add(chain)
                     val n = manifest.chunkLength(i, c)
                     hash.copyInto(body)
                     s.writeFrame(FrameType.TRANSFER_CHUNK, if (n == manifest.chunkSize) body else body.copyOf(HASH + n))

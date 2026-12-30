@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -32,6 +33,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class RelayTest {
@@ -102,6 +104,32 @@ class RelayTest {
         reaches("tcp:10.0.0.1:1")
         address.value = "tcp:100.64.0.1:7411"
         reaches("tcp:100.64.0.1:7411")
+        a.stop(); b.stop()
+    }
+
+    @Test
+    fun aNetworkChangeEndsTheWaitBetweenAttempts() = test {
+        val changes = MutableSharedFlow<Unit>()
+        val real = net.transport()
+        val a = testRelay("Desktop", net) {
+            transport = object : RelayTransport {
+                override suspend fun start(seed: ByteArray, host: TransportHost): ActiveTransport {
+                    val active = real.start(seed, host)
+                    return object : ActiveTransport by active {
+                        override val hintChanges = changes
+                    }
+                }
+            }
+        }
+        val b = testRelay("Phone", net) { autoConnect = false }
+        a.start(); b.start()
+        pair(a, b)
+        net.dialError = RelayError.DirectPathUnavailable
+        net.dropLinks()
+        delay(6.seconds)
+        net.dialError = null
+        changes.emit(Unit)
+        withTimeout(1500.milliseconds) { a.devices.first { it.single().state == ConnectionState.Connected } }
         a.stop(); b.stop()
     }
 

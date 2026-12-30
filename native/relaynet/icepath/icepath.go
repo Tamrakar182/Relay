@@ -14,7 +14,7 @@ import (
 	"github.com/tamrakar/relay/native/relaynet/route"
 )
 
-const DefaultSTUN = "stun:stun.cloudflare.com:3478"
+var DefaultSTUN = []string{"stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"}
 
 type Config struct {
 	STUN         []string
@@ -40,7 +40,7 @@ type Agent struct {
 func New(cfg Config) (*Agent, error) {
 	urls := cfg.STUN
 	if urls == nil {
-		urls = []string{DefaultSTUN}
+		urls = DefaultSTUN
 	}
 	var uris []*stun.URI
 	for _, u := range urls {
@@ -111,6 +111,8 @@ func (a *Agent) AddRemote(raw string) error {
 func (a *Agent) Denied() bool { return a.net != nil && a.net.Denied() }
 
 func (a *Agent) Rerouted() bool { return a.net != nil && a.net.Rerouted() }
+
+func (a *Agent) Lost(p Path) bool { return a.net != nil && a.net.Lost(p.Interface) }
 
 func (a *Agent) Verify(local, remote ice.Candidate) (Path, error) {
 	p := Path{LocalType: local.Type().String(), RemoteType: remote.Type().String(),

@@ -8,6 +8,7 @@ import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceInfo
 import javax.jmdns.ServiceListener
 import np.com.manjultamrakar.relay.RelayConfig
+import kotlin.time.Duration.Companion.seconds
 
 /** Uses direct connections. */
 public fun RelayConfig.Builder.direct(block: DirectBuilder.() -> Unit) {
@@ -15,6 +16,8 @@ public fun RelayConfig.Builder.direct(block: DirectBuilder.() -> Unit) {
 }
 
 private object DesktopNetwork : PlatformNetwork {
+    override val addressCheck = 5.seconds
+
     override fun acquire(): AutoCloseable? = null
 
     override fun discover(id: String, port: Int, found: (String, String) -> Unit): AutoCloseable {

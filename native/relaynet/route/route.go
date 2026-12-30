@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -221,6 +222,14 @@ func (n *Net) OnLink(ip netip.Addr) bool {
 		}
 	}
 	return false
+}
+
+func (n *Net) Lost(name string) bool {
+	el, err := n.policy.Eligible()
+	if err != nil {
+		return false
+	}
+	return !slices.ContainsFunc(el, func(i Interface) bool { return i.Name == name })
 }
 
 func (n *Net) refuse(msg string) error {

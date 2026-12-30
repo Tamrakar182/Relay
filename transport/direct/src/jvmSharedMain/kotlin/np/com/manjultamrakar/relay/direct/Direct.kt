@@ -1,5 +1,11 @@
 package np.com.manjultamrakar.relay.direct
 
+import kotlin.time.Duration
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -115,6 +121,9 @@ internal class DirectTransport(private val options: DirectBuilder, private val p
 }
 
 internal interface PlatformNetwork {
+    val addressCheck: Duration
+    val changes: Flow<Unit> get() = emptyFlow()
+
     fun acquire(): AutoCloseable?
 
     fun discover(id: String, port: Int, found: (id: String, address: String) -> Unit): AutoCloseable
@@ -133,6 +142,7 @@ private class Active(
     private val tailcatStart = Mutex()
     private val tailscale = options.tailscale?.let { EmbeddedTailscale(it, identity, host.store) }
     private val discovered = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    private val moved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val answering = Semaphore(8)
     override val nearby = discovered.map { m -> m.keys.mapTo(mutableSetOf(), ::DeviceId) }
 
@@ -145,7 +155,10 @@ private class Active(
             if (options.advertise) {
                 host.scope.launch(Dispatchers.IO) {
                     val d = platform.discover(identity.deviceId, l.port) { id, address ->
-                        if (id != identity.deviceId) discovered.update { m -> m + (id to (listOf(address) + m[id].orEmpty()).distinct().take(MAX_ADDRESSES)) }
+                        if (id != identity.deviceId) {
+                            val before = discovered.getAndUpdate { m -> m + (id to (listOf(address) + m[id].orEmpty()).distinct().take(MAX_ADDRESSES)) }
+                            if (address !in before[id].orEmpty() && DeviceId(id) in host.trusted.value) moved.tryEmit(Unit)
+                        }
                     }
                     try {
                         kotlinx.coroutines.awaitCancellation()
@@ -232,8 +245,10 @@ private class Active(
     }
 
     override val hintChanges = merge(
-        if (options.lan) flow { while (true) { emit(localAddresses()); delay(ADDRESS_CHECK) } }.distinctUntilChanged().map { }.flowOn(Dispatchers.IO) else emptyFlow(),
+        if (options.lan) flow { while (true) { emit(localAddresses()); delay(platform.addressCheck) } }.distinctUntilChanged().map { }.flowOn(Dispatchers.IO) else emptyFlow(),
         tailscale?.addressChanges ?: emptyFlow(),
+        platform.changes,
+        moved,
     )
 
     override suspend fun hints(): List<String> = buildList {
@@ -245,39 +260,47 @@ private class Active(
     }
 
     override suspend fun dial(peer: DeviceId, hints: List<String>): Link {
-        var last: RelayException? = null
-        if (options.lan || tailscale != null) {
-            val known = hints.filter { it.startsWith("tcp:") }.map { it.removePrefix("tcp:") }
-            val addresses = (discovered.value[peer.value].orEmpty() + known).take(16)
-            firstAnswer(addresses, peer)?.let { return negotiate(it, peer) }
-            if (addresses.isNotEmpty()) last = RelayException(RelayError.DeviceOffline)
+        val known = hints.filter { it.startsWith("tcp:") }.map { it.removePrefix("tcp:") }
+        val near = nearWays((discovered.value[peer.value].orEmpty() + known).distinct().take(16), peer)
+        val farError = MutableStateFlow<RelayException?>(null)
+        val far = if (options.tailcat) hints.filter { it.startsWith("tailcat:") }.take(2).map { tailcatWay(it.removePrefix("tailcat:"), farError) } else emptyList()
+        fun unreachable() = farError.value ?: RelayException(if (near.isEmpty()) RelayError.CoordinationUnavailable else RelayError.DeviceOffline)
+
+        val channel = firstAnswer(near, far) ?: throw unreachable()
+        val usedTailcat = channel.method == "tailcat"
+        return try {
+            negotiate(channel, peer)
+        } catch (e: RelayException) {
+            if (usedTailcat || far.isEmpty() || e.error !in SIGNALING_FAILURES) throw e
+            negotiate(firstAnswer(emptyList(), far) ?: throw unreachable(), peer)
         }
-        if (options.tailcat) {
-            for (h in hints.filter { it.startsWith("tailcat:") }.take(2)) {
-                val channel = try {
-                    RelayNet.dialTailcat(h.removePrefix("tailcat:"), 20.seconds)
-                } catch (e: NativeException) {
-                    currentCoroutineContext().ensureActive()
-                    last = if (e.error == NativeError.Timeout) RelayException(RelayError.DeviceOffline) else e.toRelay()
-                    continue
-                }
-                return negotiate(channel, peer)
-            }
-        }
-        throw last ?: RelayException(RelayError.CoordinationUnavailable)
     }
 
-    private suspend fun firstAnswer(addresses: Collection<String>, peer: DeviceId): SignalingChannel? {
-        val ways = buildList<suspend () -> SignalingChannel?> {
-            if (options.lan) for (a in addresses) add {
-                try {
-                    RelayNet.dialTcp(identity, a, peer.value, 3.seconds)
-                } catch (_: NativeException) {
-                    null
-                }
+    private fun nearWays(addresses: List<String>, peer: DeviceId) = buildList<suspend () -> SignalingChannel?> {
+        if (options.lan) for (a in addresses) add {
+            try {
+                RelayNet.dialTcp(identity, a, peer.value, 3.seconds)
+            } catch (_: NativeException) {
+                null
             }
-            if (tailscale != null) for (a in addresses.filter(EmbeddedTailscale::reaches)) add { tailscale.dial(a, peer.value) }
         }
+        if (tailscale != null) for (a in addresses.filter(EmbeddedTailscale::reaches)) add { tailscale.dial(a, peer.value) }
+    }
+
+    private fun tailcatWay(address: String, error: MutableStateFlow<RelayException?>): suspend () -> SignalingChannel? = {
+        try {
+            RelayNet.dialTailcat(address, 20.seconds)
+        } catch (e: NativeException) {
+            currentCoroutineContext().ensureActive()
+            error.value = if (e.error == NativeError.Timeout) RelayException(RelayError.DeviceOffline) else e.toRelay()
+            null
+        }
+    }
+
+    private suspend fun firstAnswer(near: List<suspend () -> SignalingChannel?>, far: List<suspend () -> SignalingChannel?>): SignalingChannel? {
+        val nearLeft = MutableStateFlow(near.size)
+        val ways = near.map<_, suspend () -> SignalingChannel?> { way -> { way().also { if (it == null) nearLeft.update { n -> n - 1 } } } } +
+            far.map<_, suspend () -> SignalingChannel?> { way -> { withTimeoutOrNull(HEAD_START) { nearLeft.first { it == 0 } }; way() } }
         if (ways.isEmpty()) return null
         val results = Channel<SignalingChannel?>(ways.size, onUndeliveredElement = { it?.close() })
         return coroutineScope {
@@ -310,7 +333,8 @@ private class Active(
         const val KEY_TAILCAT = "tailcat"
         const val KEY_PORT = "lan-port"
         const val MAX_ADDRESSES = 8
-        val ADDRESS_CHECK = 30.seconds
+        val HEAD_START = 1.seconds
+        val SIGNALING_FAILURES = setOf(RelayError.CoordinationUnavailable, RelayError.ConnectionLost)
     }
 }
 

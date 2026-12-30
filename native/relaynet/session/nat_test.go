@@ -108,6 +108,21 @@ func TestHolePunching(t *testing.T) {
 	}
 }
 
+func TestOneDeadSTUNServerDoesNotMatter(t *testing.T) {
+	t.Parallel()
+	sim := simulate(t, coneNAT, coneNAT)
+	ca, cb := pipe(t)
+	c1, c2 := sim.configs(t)
+	for _, c := range []*Config{&c1, &c2} {
+		c.ICE.STUN = []string{"stun:1.2.3.99:3478", "stun:1.2.3.4:3478"}
+	}
+	a, b := connected(t, ca, cb, c1, c2)
+	if d := a.Timing().ICE; d > 3*time.Second {
+		t.Errorf("ICE took %v", d)
+	}
+	transfer(t, a, b, 1<<20)
+}
+
 func TestSymmetricNATFailsClosed(t *testing.T) {
 	t.Parallel()
 	sim := simulate(t, symNAT, symNAT)

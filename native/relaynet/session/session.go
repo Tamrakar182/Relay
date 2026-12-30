@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"runtime"
 	"sync"
 	"time"
 
@@ -295,6 +296,7 @@ func Connect(ctx context.Context, cfg Config, ch coordination.Channel) (_ *Sessi
 	s.timing.QUIC = time.Since(quicStart)
 	s.setState(Connected)
 	go s.watch()
+	go s.watchInterface()
 	go s.sendDatagrams()
 	return s, nil
 }
@@ -409,6 +411,38 @@ func (s *Session) pairChanged(local, remote ice.Candidate) {
 func (s *Session) watch() {
 	<-s.Conn.Context().Done()
 	s.end(fail.Wrap(fail.Closed, "connection ended", context.Cause(s.Conn.Context())))
+}
+
+var (
+	interfaceCheck = 500 * time.Millisecond
+	interfaceGrace = func() time.Duration {
+		if runtime.GOOS == "android" {
+			return time.Second
+		}
+		return 4 * time.Second
+	}()
+)
+
+func (s *Session) watchInterface() {
+	tick := time.NewTicker(interfaceCheck)
+	defer tick.Stop()
+	var since time.Time
+	for {
+		select {
+		case <-s.ended:
+			return
+		case now := <-tick.C:
+			switch {
+			case !s.agent.Lost(s.Path()):
+				since = time.Time{}
+			case since.IsZero():
+				since = now
+			case now.Sub(since) >= interfaceGrace:
+				s.end(fail.New(fail.DirectPathUnavailable, "the network interface is gone"))
+				return
+			}
+		}
+	}
 }
 
 func (s *Session) end(cause error) {

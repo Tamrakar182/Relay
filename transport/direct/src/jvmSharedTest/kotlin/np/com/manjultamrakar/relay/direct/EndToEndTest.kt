@@ -150,6 +150,38 @@ class EndToEndTest {
     }
 
     @Test
+    fun tailcatTakesOverFromADeadAddress(): Unit = runBlocking(Dispatchers.Default) {
+        if (!liveTests()) return@runBlocking
+        val store = InMemoryStore()
+        val a = device("A") { lan(discovery = false); tailcat(); stunServers() }
+        fun b() = Relay.create {
+            namespace = "np.com.manjultamrakar.relay.e2e"
+            this.store = store
+            autoConnect = false
+            directForTest { lan(discovery = false); tailcat(); stunServers() }
+        }
+        val first = b()
+        try {
+            withTimeout(50.seconds) {
+                a.start(); first.start()
+                a.pairing.accept(first.pairing.createInvite())
+                assertEquals("lan", a.devices.first { it.singleOrNull()?.path != null }.single().path!!.coordination)
+                first.stop()
+                store.remove("lan-port")
+                val second = b()
+                second.start()
+                try {
+                    assertEquals("tailcat", a.devices.first { it.single().path != null }.single().path!!.coordination)
+                } finally {
+                    second.stop()
+                }
+            }
+        } finally {
+            a.stop(); first.stop()
+        }
+    }
+
+    @Test
     fun discoveryFindsAMovedDevice(): Unit = runBlocking(Dispatchers.Default) {
         val store = InMemoryStore()
         val a = device("A") { lan(); stunServers() }

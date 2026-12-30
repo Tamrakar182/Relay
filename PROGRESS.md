@@ -103,10 +103,17 @@ Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
 - The published SDK 0.2.0 and this version, as separate processes on the Mac, in both directions:
   pairing, message, call, stream and file. Datagrams fail there with `Unsupported`.
 
+- Reconnecting, on the Mac and an Android 11 emulator: with Wi-Fi turned off during a 60 MB transfer, the
+  emulator was connected over its other interface 1 second later and the file arrived intact. A device whose
+  saved address was dead was found over Tailcat's public relays. One dead STUN server out of two doesn't
+  slow down hole punching on a simulated NAT. Resuming a file no longer reads the sent part again, if the
+  source has a modification time; files picked on Android have none.
+
 The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
 
 ## Not verified
 
+- Faster reconnecting on a real phone, and what the added network checks cost in battery.
 - Embedded Tailscale with Headscale, and its battery use.
 - The example app's own device name on real devices and in a real tailnet. In a test on a simulated
   network, a new name reached a paired device after a restart.
@@ -162,6 +169,8 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Bugs found by running on real systems
 
+- A file edited while it was being sent could arrive as a mix of both versions. It now fails with
+  `SourceChanged`. Files picked on Android still can't be checked.
 - A paired device kept showing the name the other one had when they paired.
 - Embedded Tailscale couldn't start on Android 17, because apps there may not list network
   interfaces. It now gets them from Android, like the rest of the engine.

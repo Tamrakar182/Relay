@@ -1,5 +1,7 @@
 package np.com.manjultamrakar.relay
 
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharedFlow
 import np.com.manjultamrakar.relay.protocol.FEATURE_DATAGRAMS
 import np.com.manjultamrakar.relay.protocol.FrameType
 import np.com.manjultamrakar.relay.protocol.Empty
@@ -112,7 +114,9 @@ public class Relay private constructor(internal val config: RelayConfig) {
         val error: RelayError? = null,
     )
 
-    internal class Running(val scope: CoroutineScope, val active: ActiveTransport, val trusted: StateFlow<Set<DeviceId>>)
+    internal class Running(val scope: CoroutineScope, val active: ActiveTransport, val trusted: StateFlow<Set<DeviceId>>) {
+        val networkChanges: SharedFlow<Unit> = active.hintChanges.shareIn(scope, SharingStarted.Eagerly)
+    }
 
     private class Service(val name: String, val permission: Permission?, val handler: suspend (IncomingStream) -> Unit)
 
@@ -696,7 +700,9 @@ public class Relay private constructor(internal val config: RelayConfig) {
                 if (id !in peers.value) return@launch
                 val base = if (failures == 0) Duration.ZERO else (500.milliseconds * (1 shl minOf(failures, 7))).coerceAtMost(1.minutes)
                 val turn = if (r.active.deviceId.value < id.value) Duration.ZERO else 1.seconds
-                delay(turn + base * Random.nextDouble(0.5, 1.5))
+                val changed = withTimeoutOrNull(base * Random.nextDouble(0.5, 1.5)) { r.networkChanges.first() } != null
+                if (changed) failures = 0
+                delay(turn)
                 if (peers.value[id]?.link != null) continue
                 try {
                     linkTo(id)

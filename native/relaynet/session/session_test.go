@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"net"
 	"net/netip"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -193,6 +196,48 @@ func TestPhysicalInterface(t *testing.T) {
 	a, b := connected(t, ca, cb, c1, c2)
 	t.Logf("path %+v timing %+v", a.Path(), a.Timing())
 	transfer(t, a, b, 5<<20)
+}
+
+func TestLostInterfaceEndsTheSession(t *testing.T) {
+	for _, back := range []bool{false, true} {
+		t.Run(fmt.Sprintf("comes back %v", back), func(t *testing.T) {
+			t.Parallel()
+			var gone atomic.Bool
+			ic := loopback()
+			system := func() []route.Interface {
+				l, err := loopback().Policy.Eligible()
+				if err != nil {
+					t.Error(err)
+				}
+				return slices.DeleteFunc(l, func(i route.Interface) bool { return !i.Addrs[0].Addr().IsLoopback() })
+			}()
+			ic.Policy.Provider = func() ([]route.Interface, error) {
+				if gone.Load() {
+					return nil, nil
+				}
+				return system, nil
+			}
+			ca, cb := pipe(t)
+			c1, c2 := configs(t, loopback())
+			c1.ICE = ic
+			a, _ := connected(t, ca, cb, c1, c2)
+			gone.Store(true)
+			start := time.Now()
+			if back {
+				time.AfterFunc(interfaceGrace/2, func() { gone.Store(false) })
+			}
+			select {
+			case <-a.Done():
+				if back || fail.CodeOf(a.Err()) != fail.DirectPathUnavailable {
+					t.Fatalf("ended after %v: %v", time.Since(start), a.Err())
+				}
+			case <-time.After(interfaceGrace + 2*time.Second):
+				if !back {
+					t.Fatal("session outlived its interface")
+				}
+			}
+		})
+	}
 }
 
 func TestWrongIdentity(t *testing.T) {

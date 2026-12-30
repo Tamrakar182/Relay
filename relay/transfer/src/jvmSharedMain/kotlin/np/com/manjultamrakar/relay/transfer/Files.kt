@@ -23,7 +23,7 @@ private class DiskFile(private val file: File, override val path: String) : File
     override val mimeType: String? = URLConnection.guessContentTypeFromName(file.name)
 
     override suspend fun open(offset: Long): FileSource.Reader = withContext(Dispatchers.IO) {
-        if (file.length() != size || file.lastModified() != modifiedMillis) throw RelayException(RelayError.SourceChanged)
+        requireUnchanged()
         val f = try {
             RandomAccessFile(file, "r")
         } catch (e: IOException) {
@@ -32,10 +32,14 @@ private class DiskFile(private val file: File, override val path: String) : File
         f.seek(offset)
         object : FileSource.Reader {
             override suspend fun read(into: ByteArray, offset: Int, length: Int) =
-                withContext(Dispatchers.IO) { f.read(into, offset, length) }
+                withContext(Dispatchers.IO) { f.read(into, offset, length).also { if (it < 0) requireUnchanged() } }
 
             override fun close() = f.close()
         }
+    }
+
+    private fun requireUnchanged() {
+        if (file.length() != size || file.lastModified() != modifiedMillis) throw RelayException(RelayError.SourceChanged)
     }
 }
 

@@ -11,9 +11,15 @@
 
 Paired devices exchange current addresses each time they connect.
 
+Nearby addresses are tried first. Tailcat joins in once they have all failed, or after a second. If the
+network changes or a paired device shows up at a new address, the wait before the next attempt ends.
+A session whose interface is gone ends after one second on Android and four elsewhere.
+
 ## Direct path
 
-STUN defaults to `stun:stun.cloudflare.com:3478`; change it with `stunServers(…)`. There is no TURN.
+STUN defaults to Cloudflare's and Google's public servers (`stun:stun.cloudflare.com:3478` and
+`stun:stun.l.google.com:19302`), asked together, so one may be down. Each sees this device's public
+address. Change them with `stunServers(…)`. There is no TURN.
 
 Interfaces that may carry data: `en*` on macOS; `en*`, `eth*`, `wl*` on Linux; on Android, networks
 the system reports as Wi-Fi, mobile or Ethernet and not VPN. Unknown desktop interfaces are refused.

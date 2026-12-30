@@ -17,6 +17,7 @@ import np.com.manjultamrakar.relay.testing.testRelay
 import java.io.File
 import java.nio.file.Files
 import java.util.Random
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -95,6 +96,29 @@ class TransferTest {
     }
 
     @Test
+    fun resumingDoesNotReadTheSentPartAgain() = test { a, b ->
+        val f = file("again.bin", 24_000_000)
+        val read = AtomicLong()
+        val source = object : FileSource by f.asSources().single() {
+            override suspend fun open(offset: Long): FileSource.Reader {
+                val r = f.asSources().single().open(offset)
+                return object : FileSource.Reader by r {
+                    override suspend fun read(into: ByteArray, offset: Int, length: Int) = r.read(into, offset, length).also { read.addAndGet(it.toLong()) }
+                }
+            }
+        }
+        net.bandwidth = 60_000_000
+        val t = a.transfers.send(b.deviceId!!, listOf(source))
+        repeat(3) { i ->
+            t.status.first { it.bytesDone > (i + 1) * 5_000_000L }
+            net.dropLinks()
+        }
+        t.await()
+        assertContentEquals(f.readBytes(), File(inbox, "again.bin").readBytes())
+        assertTrue(read.get() < 34_000_000, "read ${read.get()} bytes of a 24 MB file")
+    }
+
+    @Test
     fun resumesAfterBothAppsRestart() = test { a, b ->
         val f = file("big.bin", 40_000_000)
         net.bandwidth = 80_000_000
@@ -143,6 +167,17 @@ class TransferTest {
         assertEquals(RelayError.SourceChanged, failure(t))
         a.transfers.send(b.deviceId!!, f.asSources(), t.id).await()
         assertContentEquals(f.readBytes(), File(inbox, "doc.bin").readBytes())
+    }
+
+    @Test
+    fun aFileEditedWhileItIsSentIsRefused() = test { a, b ->
+        val f = file("live.bin", 10_000_000)
+        net.bandwidth = 20_000_000
+        val t = a.transfers.send(b.deviceId!!, f.asSources())
+        t.status.first { it.bytesDone > 3_000_000 }
+        file("live.bin", 10_000_000, seed = 2).setLastModified(1_000_000)
+        assertEquals(RelayError.SourceChanged, failure(t))
+        assertFalse(File(inbox, "live.bin").exists())
     }
 
     @Test
