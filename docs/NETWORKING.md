@@ -9,6 +9,10 @@
 | Embedded Tailscale, off by default | A Tailscale node inside the app, on port 7411 of its tailnet address                                                   | Signaling only. Needs an auth key, or a person to open a login link. Tested against a fake control server only                                      |
 | Tailcat                            | Public relays run by Tailscale                                                                                         | Rate-limited, no uptime promise. The address is secret and stable across restarts                                                                   |
 
+The example app also finds LocalSend devices: multicast to `224.0.0.167`, port 53317, and HTTPS on the
+same port. IPv4 only, and only on the interface's own subnet. If another
+program holds the TCP port, it announces another one.
+
 Paired devices exchange current addresses each time they connect.
 
 Nearby addresses are tried first. Tailcat joins in once they have all failed, or after a second. If the

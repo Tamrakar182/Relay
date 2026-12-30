@@ -45,12 +45,12 @@ internal fun ShelfScreen(model: AppModel, shell: Shell, modifier: Modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
                 Row(Modifier.padding(24.dp, 0.dp, 24.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
-                    MorphTonalButton({ shell.pickFiles(null) }) { Text("Add files") }
+                    MorphTonalButton({ shell.pickFiles(AppModel.TO_SHELF) }) { Text("Add files") }
                     MorphTonalButton({ text = true }) { Text("Add text") }
                 }
             }
             if (mine.isEmpty() && others.values.all { it.isEmpty() }) item {
-                Nothing(Icon.Shelf, "Nothing here", "Put files and text here to reach them from your other devices. They stay on the device you add them on until another asks for them.")
+                Nothing(Icon.Shelf, "Nothing here", "Put files and text here to reach them from your favorites. They stay on the device you add them on until another asks for them.")
             } else {
                 if (mine.size + others.values.sumOf { it.size } > 4) item {
                     OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(margin, 0.dp, margin, 4.dp), label = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(24.dp))
@@ -99,7 +99,7 @@ private fun Mine(model: AppModel, i: ShelfItem) = Column {
             MorphTextButton({ menu = true }) { Text("Send") }
             DropdownMenu(menu, { menu = false }) {
                 val devices by model.devices.collectAsState()
-                if (devices.isEmpty()) DropdownMenuItem({ Text("No paired devices") }, {}, enabled = false)
+                if (devices.isEmpty()) DropdownMenuItem({ Text("No favorites yet") }, {}, enabled = false)
                 for (d in devices) DropdownMenuItem({ Text(d.name) }, { menu = false; model.send(d.id, i) })
             }
         }

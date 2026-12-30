@@ -62,6 +62,7 @@ public data class Hello(
     @ProtoNumber(7) val paired: Boolean = false,
     @ProtoNumber(8) val visible: Boolean = false,
     @ProtoNumber(9) val features: List<String> = emptyList(),
+    @ProtoNumber(10) val guest: Boolean = false,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

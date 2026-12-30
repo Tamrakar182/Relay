@@ -36,10 +36,13 @@ verified and what hasn't.
 
 ## The app
 
-- Pair by scanning a code, or tap a device nearby and compare six digits.
-- Send files and folders. Transfers pause, resume, and survive a lost connection or a restart.
-- Share the clipboard. What password managers mark as secret is left out.
-- Put things on the shelf for your other devices to fetch when they want.
+- Send files, folders and text to devices on the same network, without pairing. The receiver is asked first.
+- Works with [LocalSend](https://localsend.org): each sees the other and can send to it.
+- Add your own devices as favorites, by scanning a code or comparing six digits. They reach each other
+  from other networks too, and can send without asking.
+- Between Relay devices, transfers pause, resume, and survive a lost connection or a restart.
+- Share the clipboard with favorites. What password managers mark as secret is left out.
+- Put things on the shelf for your favorites to fetch when they want.
 - Runs in the background, from the menu bar or a notification.
 - Find your devices on other networks over your Tailscale or Headscale network, if you turn it on.
 

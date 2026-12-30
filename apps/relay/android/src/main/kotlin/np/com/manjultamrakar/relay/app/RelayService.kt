@@ -68,7 +68,7 @@ class RelayService : Service() {
         val connected = model.devices.value.filter { it.state == ConnectionState.Connected }
         val t = active()
         val title = when {
-            t != null -> (if (t.outgoing) "Sending to " else "Receiving from ") + model.nameOf(t.device)
+            t != null -> (if (t.outgoing) "Sending to " else "Receiving from ") + t.device
             connected.isEmpty() -> "Ready"
             else -> "Connected to ${connected.joinToString { it.name }}"
         }
@@ -105,20 +105,37 @@ class RelayService : Service() {
         private const val ONGOING = 1
         private const val CHANNEL_RUNNING = "running"
         private const val CHANNEL_RECEIVED = "received"
+        private const val CHANNEL_REQUESTS = "requests"
+        private const val REQUEST = 2
         private var next = 100
 
         fun createChannels(c: Context) {
             val m = c.getSystemService(NotificationManager::class.java)
             m.createNotificationChannel(NotificationChannel(CHANNEL_RUNNING, "Running in the background", NotificationManager.IMPORTANCE_LOW))
             m.createNotificationChannel(NotificationChannel(CHANNEL_RECEIVED, "Received files", NotificationManager.IMPORTANCE_DEFAULT))
+            m.createNotificationChannel(NotificationChannel(CHANNEL_REQUESTS, "Requests from other devices", NotificationManager.IMPORTANCE_HIGH))
         }
 
         fun quit(c: Context) {
             c.startService(Intent(c, RelayService::class.java).setAction(QUIT))
         }
 
+        private fun mayNotify(c: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+        fun ask(c: Context, questions: List<AppModel.Question>) {
+            val m = c.getSystemService(NotificationManager::class.java)
+            val q = questions.firstOrNull() ?: return m.cancel(REQUEST)
+            if (!mayNotify(c)) return
+            m.notify(
+                REQUEST,
+                NotificationCompat.Builder(c, CHANNEL_REQUESTS).setSmallIcon(R.drawable.ic_notify)
+                    .setContentTitle(summary(q.ask)).setContentText("Tap to answer").setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
+                    .setContentIntent(PendingIntent.getActivity(c, REQUEST, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build(),
+            )
+        }
+
         fun announce(c: Context, r: Received, open: Intent) {
-            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            if (!mayNotify(c)) return
             val id = next++
             c.getSystemService(NotificationManager::class.java).notify(
                 id,

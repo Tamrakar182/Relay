@@ -18,7 +18,13 @@ import androidx.compose.ui.unit.dp
 
 enum class Icon(private val path: String) {
     Devices("M4 5h12a1 1 0 0 1 1 1v3M3 16h9M4 16V6M15 11h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1"),
-    Transfers("M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"),
+    Receive("M12 3v11M7.5 9.5L12 14l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"),
+    Send("M21 3L10 14M21 3l-7 18-4-7-7-4z"),
+    File("M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4"),
+    Folder("M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"),
+    Photo("M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M3 16l5-5 5 5M12 15l3-3 6 6M15.5 8.5v.01"),
+    Text("M5 7V5h14v2M12 5v14M9 19h6"),
+    Star("M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"),
     Clipboard("M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 12h6M9 16h4"),
     Shelf("M3 10h18M3 19h18M6 10V5h5v5M14 10V7h4v3M8 19v-5h8v5"),
     Settings("M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"),

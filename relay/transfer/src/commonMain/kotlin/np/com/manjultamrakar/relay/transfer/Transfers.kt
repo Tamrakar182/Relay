@@ -654,7 +654,8 @@ internal expect fun isOutOfSpace(e: Throwable): Boolean
 
 private val reserved = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
 
-internal fun safePath(path: String): String {
+/** Turns a path from another device into one that stays inside the folder it's saved to, or throws. */
+public fun safePath(path: String): String {
     val parts = path.split('/', '\\').filter { it.isNotEmpty() && it != "." }.map { raw ->
         if (raw.trim() == "..") throw RelayException(RelayError.MalformedData, "unsafe path")
         val clean = raw.filterNot { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
@@ -675,5 +676,5 @@ private fun shorten(name: String): String {
     return stem + ext
 }
 
-/** First use lets paired devices offer files. */
+/** First use lets devices with [Transfers.SEND] offer files. */
 public val Relay.transfers: Transfers get() = Transfers.of(this)

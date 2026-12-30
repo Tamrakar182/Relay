@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import np.com.manjultamrakar.relay.ConnectionState
 import np.com.manjultamrakar.relay.DataPath
@@ -37,22 +38,9 @@ import np.com.manjultamrakar.relay.Platform
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.Shelf
 import np.com.manjultamrakar.relay.app.explain
+import np.com.manjultamrakar.relay.app.isPhone
 import np.com.manjultamrakar.relay.clipboard.Clipboard
 import np.com.manjultamrakar.relay.transfer.Transfers
-
-@Composable
-internal fun DevicesScreen(model: AppModel, shell: Shell, pair: () -> Unit, details: (Device) -> Unit, modifier: Modifier) {
-    val devices by model.devices.collectAsState()
-    TabPage("Devices", modifier, { MorphButton(pair) { Glyph(Icon.Add); Text("Pair", Modifier.padding(start = 8.dp)) } }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-            if (devices.isEmpty()) item {
-                Nothing(Icon.Devices, "Nothing paired yet", "Pair your phone or computer to pass files and clipboard straight between them, with no account.")
-            }
-            items(devices, { it.id.value }) { DeviceCard(model, it, shell) { details(it) } }
-            if (shell.dropped != null && devices.isNotEmpty()) item { Detail("Drop files on a device to send them.", Modifier.padding(margin + 4.dp, 8.dp)) }
-        }
-    }
-}
 
 internal fun describe(d: Device): String {
     val p = d.path
@@ -77,49 +65,39 @@ internal fun describe(d: Device): String {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceCard(model: AppModel, d: Device, shell: Shell, details: () -> Unit) {
+internal fun FavoriteRow(model: AppModel, d: Device, shell: Shell, details: () -> Unit) {
     val on = d.state == ConnectionState.Connected
-    var text by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    Surface(
-        Modifier.fillMaxWidth().padding(margin, 6.dp).takesFiles(shell, RoundedCornerShape(32.dp), MaterialTheme.colorScheme.primary) { model.send(d.id, it) }, RoundedCornerShape(32.dp),
-        MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Badge(if (d.platform in setOf(Platform.Android, Platform.Ios)) Icon.Phone else Icon.Laptop, on)
-                Column(Modifier.weight(1f)) {
-                    Text(d.name, style = MaterialTheme.typography.headlineSmall)
-                    Detail(describe(d), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Box {
-                    MorphIconButton(Icon.More, "More for ${d.name}", { menu = true })
-                    DropdownMenu(menu, { menu = false }) {
-                        @Composable
-                        fun entry(label: String, action: () -> Unit) = DropdownMenuItem({ Text(label) }, { menu = false; action() })
-                        shell.pickFolder?.let { pick -> entry("Send a folder") { pick(d.id) } }
-                        entry("Name and permissions") { edit = true }
-                        entry("Connection details", details)
-                        if (on) entry("Disconnect") { model.disconnect(d) } else entry("Connect now") { model.connect(d) }
-                        entry("Remove") { model.remove(d) }
-                    }
-                }
-            }
-            val e = d.lastError
-            if (d.state == ConnectionState.Failed && e != null) Detail(explain(e))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MorphButton({ shell.pickFiles(d.id) }) { Text("Send files") }
-                MorphTonalButton({ model.sendClipboard(d.id) }) { Text("Send clipboard") }
-                MorphTonalButton({ text = true }) { Text("Send text") }
-            }
+    val e = d.lastError
+    RecipientRow(if (d.platform.isPhone) Icon.Phone else Icon.Laptop, on, d.name, if (d.state == ConnectionState.Failed && e != null) explain(e) else describe(d)) {
+        MorphIconButton(Icon.More, "More for ${d.name}", { menu = true })
+        DropdownMenu(menu, { menu = false }) {
+            @Composable
+            fun entry(label: String, action: () -> Unit) = DropdownMenuItem({ Text(label) }, { menu = false; action() })
+            entry("Send files") { shell.pickFiles(d.id.value) }
+            shell.pickFolder?.let { pick -> entry("Send a folder") { pick(d.id.value) } }
+            entry("Send clipboard") { model.sendClipboard(d.id) }
+            entry("Name and permissions") { edit = true }
+            entry("Connection details", details)
+            if (on) entry("Disconnect") { model.disconnect(d) } else entry("Connect now") { model.connect(d) }
+            entry("Remove") { model.remove(d) }
         }
     }
-    if (text) TextDialog("Send text to ${d.name}", "", "Send", { text = false }) { model.sendText(d.id, it) }
     if (edit) EditDialog(model, d) { edit = false }
 }
+
+@Composable
+internal fun RecipientRow(icon: Icon, active: Boolean, name: String, detail: String, action: @Composable () -> Unit = {}) =
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Badge(icon, active, 52.dp)
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Detail(detail, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box { action() }
+    }
 
 @Composable
 internal fun TextDialog(title: String, value: String, action: String, close: () -> Unit, done: (String) -> Unit) {

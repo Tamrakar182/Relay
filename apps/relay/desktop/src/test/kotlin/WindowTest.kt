@@ -89,9 +89,11 @@ class WindowTest {
 
                 val dropped = File(dir, "dropped é.txt").apply { writeText("dropped") }
                 drop(window, dropped, Point(400, 160))
-                other.transfers.all.first { it.size == 1 }.last().await()
+                model.selection.first { (it as? Selection.Files)?.files?.size == 1 }
                 drop(window, dropped, Point(600, 600))
-                other.transfers.all.first { it.size == 2 }.last().await()
+                model.selection.first { (it as? Selection.Files)?.files?.size == 2 }
+                model.sendSelection(Recipient.Favorite(model.devices.value.single()))
+                other.transfers.all.first { it.size == 1 }.last().await()
                 assertEquals(2, File(dir, "other").listFiles()!!.count { it.readText() == "dropped" })
 
                 assertEquals(1, SystemTray.getSystemTray().trayIcons.size)

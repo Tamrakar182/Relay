@@ -55,7 +55,7 @@ internal fun PairScreen(model: AppModel, shell: Shell, close: () -> Unit) {
     LaunchedEffect(devices, joining) { if (joining == null && devices.any { it.id !in before }) close() }
     LaunchedEffect(model) { model.seekNearby() }
     Column(Modifier.fillMaxSize()) {
-        PageHeading("Pair a device", shell, close)
+        PageHeading("Add a favorite", shell, close)
         val j = joining
         when {
             question != null -> Approve(question, model)
@@ -125,12 +125,13 @@ private fun Codes(model: AppModel, shell: Shell) {
         }
         val words: @Composable () -> Unit = {
             Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Favorites can also reach each other from other networks, share the clipboard and shelf, and send without asking.")
                 Nearby(model)
                 if (scanner != null) Choice(listOf(false, true), show, { if (it) "Show my code" else "Scan a code" }, { show = it })
                 if (show) {
-                    Text("On the other device, press Pair and point its camera here. The code works once, for 5 minutes. Keep it private.")
+                    Text("On the other device, press Add and point its camera here. The code works once, for 5 minutes. Keep it private.")
                     MorphTonalButton(model::copyInvitation) { Text("Copy code") }
-                } else Text("On the other device, press Pair and show its code. Then point this camera at it.")
+                } else Text("On the other device, press Add and show its code. Then point this camera at it.")
                 Text("Or paste a code from the other device", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
                 var typed by remember { mutableStateOf("") }
                 OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text("Paste a code") }, singleLine = true, shape = RoundedCornerShape(24.dp))

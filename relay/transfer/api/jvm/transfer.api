@@ -131,5 +131,6 @@ public final class np/com/manjultamrakar/relay/transfer/Transfers$Companion {
 
 public final class np/com/manjultamrakar/relay/transfer/TransfersKt {
 	public static final fun getTransfers (Lnp/com/manjultamrakar/relay/Relay;)Lnp/com/manjultamrakar/relay/transfer/Transfers;
+	public static final fun safePath (Ljava/lang/String;)Ljava/lang/String;
 }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
@@ -45,7 +46,13 @@ public data class PairingRequest(
 )
 
 /** An unpaired device on this network. Its name is unverified. */
-public data class NearbyDevice(val id: DeviceId, val name: String, val platform: Platform)
+public data class NearbyDevice(
+    val id: DeviceId,
+    val name: String,
+    val platform: Platform,
+    /** Whether [Relay.connectNearby] works with it. */
+    val acceptsGuests: Boolean = false,
+)
 
 public class PairingResult(public val device: DeviceId, public val name: String, public val verificationCode: String)
 
@@ -146,14 +153,16 @@ public class Pairing internal constructor(private val relay: Relay) {
     /** Visible unpaired devices. Searches while collected. */
     public fun nearby(): Flow<List<NearbyDevice>> = channelFlow {
         val found = MutableStateFlow<Map<DeviceId, NearbyDevice>>(emptyMap())
-        launch { found.collect { m -> send(m.values.sortedWith(compareBy({ it.name.lowercase() }, { it.id.value }))) } }
+        launch { found.combine(relay.devices) { m, paired -> m - paired.map { it.id }.toSet() }.collect { m -> send(m.values.sortedWith(compareBy({ it.name.lowercase() }, { it.id.value }))) } }
         val asked = HashSet<DeviceId>()
         relay.running().active.nearby.collect { ids ->
             for (id in ids) if (asked.size < MAX_NEARBY && asked.add(id)) launch {
+                var wait = 3.seconds
                 while (true) {
                     val d = relay.look(id)
                     found.update { if (d == null) it - id else it + (id to d) }
-                    delay(if (d == null) 3.seconds else 8.seconds)
+                    wait = if (d == null) (wait * 1.5).coerceAtMost(20.seconds) else 3.seconds
+                    delay(if (d == null) wait else 15.seconds)
                 }
             }
         }

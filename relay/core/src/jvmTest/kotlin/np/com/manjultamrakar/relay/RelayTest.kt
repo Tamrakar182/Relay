@@ -297,6 +297,42 @@ class RelayTest {
     }
 
     @Test
+    fun guestsGetOnlyWhatIsOpenToThem() = test {
+        val a = testRelay("Desktop", net)
+        val b = testRelay("Phone", net) { guestPermissions = setOf(echo) }
+        val quiet = testRelay("Tablet", net)
+        for (r in listOf(a, b, quiet)) r.start()
+        b.serveEcho()
+        b.serve("private", Permission("private")) { it.stream.finish() }
+        b.serve("open", null) { it.stream.finish() }
+        error(RelayError.NotPaired) { a.echo(b, "x") }
+        error(RelayError.NotPaired) { a.connectNearby(b.deviceId!!) }
+        visible(quiet, { true }) { error(RelayError.PermissionDenied) { a.connectNearby(quiet.deviceId!!) } }
+
+        visible(b, { true }) {
+            assertTrue(a.pairing.nearby().first { it.isNotEmpty() }.single().acceptsGuests)
+            a.connectNearby(b.deviceId!!)
+            assertEquals("hi", a.echo(b, "hi"))
+            for (closed in listOf("private", "open")) error(RelayError.PermissionDenied) { a.openStream(b.deviceId!!, closed).use { it.read(ByteArray(1)) } }
+            assertEquals(listOf(a.deviceId to "Desktop"), b.guests.value.map { it.id to it.name })
+            assertTrue(a.devices.value.isEmpty() && b.devices.value.isEmpty())
+            error(RelayError.NotPaired) { b.openStream(a.deviceId!!, "echo") }
+
+            net.dropLinks()
+            b.guests.first { it.isEmpty() }
+            assertEquals("again", a.echo(b, "again"))
+            b.disconnect(a.deviceId!!)
+            b.guests.first { it.isEmpty() }
+            assertEquals("still", a.echo(b, "still"))
+        }
+        b.pairing.strangers.first { !it }
+        error(RelayError.PermissionDenied) { a.echo(b, "hidden") }
+        a.disconnect(b.deviceId!!)
+        error(RelayError.NotPaired) { a.echo(b, "x") }
+        for (r in listOf(a, b, quiet)) r.stop()
+    }
+
+    @Test
     fun permissionsAndServicesAreEnforced() = test {
         two(emptySet()) { a, b ->
             a.serveEcho()

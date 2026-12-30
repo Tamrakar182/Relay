@@ -60,11 +60,15 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit,
     TabPage("Settings", modifier) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 48.dp)) {
             Look(s, shell, model::change)
+            Section("Nearby")
+            Group {
+                Toggle("Visible to everyone nearby", "Any device on this network sees this device's name and can ask to send something. When off, only favorites can.", s.visible) { on -> model.change { it.copy(visible = on) } }
+                if (model.hasLocalSend && s.visible) Toggle("LocalSend devices", "Send to and receive from the LocalSend app too.", s.localSend) { on -> model.change { it.copy(localSend = on) } }
+            }
             Section("Sharing")
             Group {
-                Toggle("Share the clipboard", "What you copy goes to connected devices, and theirs comes here. Passwords marked as secret are left out." + (model.clipboardLimit?.let { " $it" } ?: ""), s.syncClipboard) { on -> model.change { it.copy(syncClipboard = on) } }
+                Toggle("Share the clipboard", "What you copy goes to connected favorites, and theirs comes here. Passwords marked as secret are left out." + (model.clipboardLimit?.let { " $it" } ?: ""), s.syncClipboard) { on -> model.change { it.copy(syncClipboard = on) } }
                 Toggle("Private mode", "Nothing you copy is recorded or sent until you turn this off or restart Relay.", private, model::setPrivate)
-                Toggle("Accept files without asking", "From paired devices that may send files.", s.acceptFiles) { on -> model.change { it.copy(acceptFiles = on) } }
                 shell.shortcut?.let { text -> Toggle("Clipboard shortcut", text, s.shortcut) { on -> model.change { it.copy(shortcut = on) } } }
             }
             Section("Background")
@@ -90,7 +94,7 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit,
 }
 
 @Composable
-private fun NameDialog(current: String, close: () -> Unit, save: (String) -> Unit) {
+internal fun NameDialog(current: String, close: () -> Unit, save: (String) -> Unit) {
     var typed by remember { mutableStateOf(current) }
     val name = typed.trim()
     AlertDialog(
@@ -101,7 +105,7 @@ private fun NameDialog(current: String, close: () -> Unit, save: (String) -> Uni
         text = {
             OutlinedTextField(
                 typed, { typed = it.take(100) }, Modifier.fillMaxWidth(), label = { Text("Name") },
-                supportingText = { Text("Your other devices see this name. So does your Tailscale network, if Relay joins it.") },
+                supportingText = { Text("Everyone nearby sees this name while this device is visible. So does your Tailscale network, if Relay joins it.") },
                 singleLine = true, shape = RoundedCornerShape(24.dp),
             )
         },

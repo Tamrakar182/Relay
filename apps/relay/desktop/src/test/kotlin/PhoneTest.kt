@@ -14,6 +14,7 @@ abstract class PhoneTest {
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
         val node = adb("shell", "cat", "/sdcard/ui.xml").split('>').lastOrNull { "text=\"$text\"" in it } ?: return null
         val (a, b, c, d) = Regex("bounds=\"\\[(\\d+),(\\d+)]\\[(\\d+),(\\d+)]").find(node)!!.destructured
+        if (a.toInt() >= c.toInt() || b.toInt() >= d.toInt()) return null
         return (a.toInt() + c.toInt()) / 2 to (b.toInt() + d.toInt()) / 2
     }
 

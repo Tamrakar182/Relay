@@ -83,6 +83,8 @@ class AppTest {
 
     private suspend fun device(name: String) = Fake(name, net, File(dir, name)).let { Device(AppModel(it).apply { start() }, it) }.also { d -> d.model.ready.first { it } }
 
+    private suspend fun Parcel.await() = assertEquals(Phase.Completed, status.first { it.phase.isFinal }.phase)
+
     private suspend fun AppModel.answerNext(yes: Boolean) = questions.first { it.isNotEmpty() }.first().also { answer(it, yes) }
 
     private fun test(block: suspend CoroutineScope.(Device, Device) -> Unit) = runBlocking(Dispatchers.Default) {
@@ -113,6 +115,57 @@ class AppTest {
         phone.model.transfers.first { it.size == 2 }.last().await()
         news.await().let { assertEquals("photo.jpg from Pocket Phone", "${it.what} from ${it.from}"); assertTrue(File(it.location).exists()) }
         assertContentEquals(file.readBytes(), File(mac.platform.folder, "photo.jpg").readBytes())
+    }
+
+    @Test
+    fun peopleNearbySendWithoutPairing(): Unit = runBlocking(Dispatchers.Default) {
+        withTimeout(50.seconds) {
+            val mac = device("Studio Mac")
+            val phone = device("Pocket Phone")
+            val searching = launch { phone.model.search() }
+            val found = phone.model.people.first { it.isNotEmpty() }.single()
+            assertEquals("Studio Mac", found.name)
+            val file = File(dir, "holiday.jpg").apply { writeBytes(Random(2).nextBytes(700_000)) }
+            draw("nobody", mac.model, 400, 820)
+
+            phone.model.select { file.asSources() }
+            phone.model.selection.first { it != null }
+            draw("nearby-phone", phone.model, 400, 820)
+            draw("nearby-wide", phone.model)
+            phone.model.sendSelection(found)
+            val asked = mac.model.questions.first { it.isNotEmpty() }.single()
+            (asked.ask as Ask.Files).let { assertEquals(listOf("Pocket Phone", false, "holiday.jpg"), listOf(it.from, it.favorite, it.files.single().path)) }
+            draw("ask-files", mac.model, 400, 820)
+            phone.model.sendSelection(found)
+            phone.model.transfers.first { it.size == 2 }.last().status.first { it.phase == Phase.Failed }
+            assertEquals(1, mac.model.questions.value.size)
+            mac.model.answer(asked, true)
+            phone.model.transfers.value.first().await()
+            assertContentEquals(file.readBytes(), File(mac.platform.folder, "holiday.jpg").readBytes())
+            mac.model.history.first { l -> l.any { it.device == "Pocket Phone" && it.outcome == Outcome.Done } }
+
+            phone.model.sendText(found, "Meet at 6?")
+            val note = mac.model.questions.first { it.isNotEmpty() }.single()
+            assertEquals("Meet at 6?", (note.ask as Ask.Text).text)
+            draw("ask-text", mac.model, 400, 820)
+            mac.model.copy(note, "Meet at 6?")
+            mac.model.questions.first { it.isEmpty() }
+            while (mac.platform.copied?.text != "Meet at 6?") delay(5)
+            assertTrue(mac.model.devices.value.isEmpty() && phone.model.devices.value.isEmpty())
+
+            mac.model.change { it.copy(quickSave = QuickSave.Everyone) }
+            mac.model.settings.first { it.saves == QuickSave.Everyone }
+            phone.model.send(found) { file.asSources() }
+            phone.model.transfers.first { it.size == 3 }.last().await()
+
+            mac.model.change { it.copy(visible = false) }
+            mac.model.settings.first { !it.visible }
+            phone.model.send(found) { file.asSources() }
+            phone.model.transfers.first { it.size == 4 }.last().status.first { it.phase == Phase.Failed }
+            draw("hidden", mac.model, 400, 820, tab = Tab.Receive)
+            searching.cancel()
+            mac.model.stop(); phone.model.stop()
+        }
     }
 
     @Test
@@ -281,8 +334,8 @@ class AppTest {
         val p = again.history.value.single()
         assertEquals(listOf("note.txt", "Pocket Phone", false, Outcome.Done), listOf(p.name, p.device, p.outgoing, p.outcome))
         assertEquals("hi", File(p.location!!).readText())
-        draw("history", again, 400, 820, tab = Tab.Transfers)
-        again.clearFinished()
+        draw("history", again, 400, 820, tab = Tab.Receive)
+        again.clearFinished(outgoing = false)
         again.history.first { it.isEmpty() }
         again.stop()
     }
@@ -395,7 +448,7 @@ class AppTest {
         sendPointerEvent(PointerEventType.Release, at)
     }
 
-    private suspend fun draw(name: String, model: AppModel, w: Int = 980, h: Int = 680, scanner: Scanner? = null, settings: Settings = Settings(theme = Theme.Light), tab: Tab = Tab.Devices, then: Offset? = null, act: ImageComposeScene.() -> Unit = {}) {
+    private suspend fun draw(name: String, model: AppModel, w: Int = 980, h: Int = 680, scanner: Scanner? = null, settings: Settings = Settings(theme = Theme.Light), tab: Tab = Tab.Send, then: Offset? = null, act: ImageComposeScene.() -> Unit = {}) {
         val scene = ImageComposeScene(w * 2, h * 2, Density(2f)) { RelayTheme(settings) { App(model, Shell({}, scanner, dropped = { null }), tab) } }
         try {
             var t = 0L

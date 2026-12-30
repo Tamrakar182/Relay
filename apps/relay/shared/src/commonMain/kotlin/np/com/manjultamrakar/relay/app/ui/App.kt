@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarDuration
@@ -31,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,22 +46,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.Ask
-import np.com.manjultamrakar.relay.transfer.FileSource
+import np.com.manjultamrakar.relay.app.summary
 
-enum class Tab(val icon: Icon) { Devices(Icon.Devices), Transfers(Icon.Transfers), Clipboard(Icon.Clipboard), Shelf(Icon.Shelf), Settings(Icon.Settings) }
+enum class Tab(val icon: Icon) { Send(Icon.Send), Receive(Icon.Receive), Clipboard(Icon.Clipboard), Shelf(Icon.Shelf), Settings(Icon.Settings) }
 
 private enum class Page { Pair, Licenses, Connection }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun App(model: AppModel, shell: Shell, start: Tab = Tab.Devices) {
+fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
     var tab by rememberSaveable { mutableStateOf(start) }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     var about by rememberSaveable { mutableStateOf("") }
-    var toSend by remember { mutableStateOf<(suspend () -> List<FileSource>)?>(null) }
+    val selected by model.selected.collectAsState()
+    var seen by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(selected) {
+        if (selected != seen && selected > 0) {
+            tab = Tab.Send
+            page = null
+        }
+        seen = selected
+    }
     val snacks = remember { SnackbarHostState() }
     LaunchedEffect(model) { model.messages.collect { snacks.showSnackbar(it) } }
     LaunchedEffect(model) {
@@ -71,12 +83,7 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Devices) {
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxSize().takesFiles(shell, RoundedCornerShape(12.dp), colors.primary) { files ->
-            val devices = model.devices.value
-            if (tab == Tab.Shelf && shown == null) model.shelveFiles(files) else when (devices.size) {
-                0 -> model.say("Pair a device first")
-                1 -> model.send(devices.single().id, files)
-                else -> toSend = files
-            }
+            if (tab == Tab.Shelf && shown == null) model.shelveFiles(files) else model.select(files)
         },
         color = colors.background,
     ) {
@@ -98,8 +105,8 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Devices) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             val m = Modifier.widthIn(max = 880.dp).fillMaxSize()
                             when (tab) {
-                                Tab.Devices -> DevicesScreen(model, shell, { page = Page.Pair }, { about = it.id.value; page = Page.Connection }, m)
-                                Tab.Transfers -> TransfersScreen(model, m)
+                                Tab.Send -> SendScreen(model, shell, { page = Page.Pair }, { about = it.id.value; page = Page.Connection }, m)
+                                Tab.Receive -> ReceiveScreen(model, m)
                                 Tab.Clipboard -> ClipboardScreen(model, m)
                                 Tab.Shelf -> ShelfScreen(model, shell, m)
                                 Tab.Settings -> SettingsScreen(model, shell, { page = Page.Licenses }, m)
@@ -114,34 +121,71 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Devices) {
             SnackbarHost(snacks, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide || shown != null) 0.dp else 80.dp))
         }
     }
-    Files(model)
-    toSend?.let { files -> ChooseDevice(model, { toSend = null }) { model.send(it, files) } }
+    Question(model)
 }
 
 @Composable
-private fun ChooseDevice(model: AppModel, close: () -> Unit, chosen: (DeviceId) -> Unit) = AlertDialog(
-    close,
-    { MorphTextButton(close) { Text("Cancel") } },
-    title = { Text("Send to") },
-    text = { Column { for (d in model.devices.collectAsState().value) MorphTextButton({ close(); chosen(d.id) }) { Text(d.name) } } },
+private fun Question(model: AppModel) {
+    val q = model.questions.collectAsState().value.firstOrNull { it.ask !is Ask.Pair } ?: return
+    key(q) {
+        when (val a = q.ask) {
+            is Ask.Files -> Files(model, q, a)
+            is Ask.Text -> Message(model, q, a)
+            is Ask.Pin -> Pin(model, q, a)
+            is Ask.Pair -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Sender(favorite: Boolean) {
+    if (!favorite) Detail("Not one of your favorites. Anyone nearby can choose this name.")
+}
+
+@Composable
+private fun Files(model: AppModel, q: AppModel.Question, a: Ask.Files) = AlertDialog(
+    onDismissRequest = {},
+    title = { Text(summary(a)) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(size(a.files.sumOf { it.size }), style = MaterialTheme.typography.titleMedium)
+            a.files.take(5).forEach { Text("${it.path}  ·  ${size(it.size)}", maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            if (a.files.size > 5) Text("and ${a.files.size - 5} more")
+            Sender(a.favorite)
+        }
+    },
+    confirmButton = { MorphButton({ model.answer(q, true) }) { Text("Accept") } },
+    dismissButton = { MorphTextButton({ model.answer(q, false) }) { Text("Decline") } },
 )
 
 @Composable
-private fun Files(model: AppModel) {
-    val q = model.questions.collectAsState().value.firstOrNull { it.ask is Ask.Files } ?: return
-    val a = q.ask as Ask.Files
+private fun Message(model: AppModel, q: AppModel.Question, a: Ask.Text) = AlertDialog(
+    onDismissRequest = {},
+    title = { Text(summary(a)) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectionContainer(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Text(a.text, style = MaterialTheme.typography.bodyLarge) }
+            Sender(a.favorite)
+        }
+    },
+    confirmButton = { MorphButton({ model.copy(q, a.text) }) { Text("Copy") } },
+    dismissButton = { MorphTextButton({ model.close(q) }) { Text("Close") } },
+)
+
+@Composable
+private fun Pin(model: AppModel, q: AppModel.Question, a: Ask.Pin) {
+    var typed by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = {},
-        title = { Text("Files from ${a.from}") },
+        { model.answer(q, false) },
+        { MorphButton({ model.answer(q, typed.trim()) }, enabled = typed.isNotBlank()) { Text("Send") } },
+        dismissButton = { MorphTextButton({ model.answer(q, false) }) { Text("Cancel") } },
+        title = { Text(summary(a)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${a.offer.files.size} file(s), ${size(a.offer.totalBytes)}", style = MaterialTheme.typography.titleMedium)
-                a.offer.files.take(5).forEach { Text("${it.path}  ·  ${size(it.size)}") }
-                if (a.offer.files.size > 5) Text("and ${a.offer.files.size - 5} more")
-            }
+            OutlinedTextField(
+                typed, { typed = it.take(50) }, Modifier.fillMaxWidth(), label = { Text("PIN") }, singleLine = true, isError = a.wrong,
+                supportingText = { Text(if (a.wrong) "That PIN was wrong." else "It's set on the other device.") }, shape = RoundedCornerShape(24.dp),
+            )
         },
-        confirmButton = { MorphButton({ model.answer(q, true) }) { Text("Accept") } },
-        dismissButton = { MorphTextButton({ model.answer(q, false) }) { Text("Decline") } },
     )
 }
 

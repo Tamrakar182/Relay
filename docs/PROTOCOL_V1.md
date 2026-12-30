@@ -38,6 +38,8 @@ The dialer opens a control stream with HELLO, which stays open for HINTS and SER
 
 HELLO field 9 lists optional features. The only one so far is `datagrams`. An older version skips the field and doesn't send it.
 
+HELLO field 10, `guest`, asks for a link without pairing. The other side agrees only while it is visible and offers something to guests, and lists only those services. HELLO_ACK uses the same field to say that it takes guests.
+
 ## Pairing
 
 With an invitation: PAIR_REQUEST carries its secret, and the other side answers PAIR_RESPONSE.

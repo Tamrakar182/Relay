@@ -96,6 +96,32 @@ class TransferTest {
     }
 
     @Test
+    fun guestsResumeAfterDropsToo() = runBlocking(Dispatchers.Default) {
+        val a = relay("Desktop")
+        val b = relay("Phone") { guestPermissions = setOf(Transfers.SEND) }
+        a.start(); b.start()
+        a.transfers
+        var asked = 0
+        b.transfers.receiveInto(FolderDestination(inbox)) { asked++; "secret" !in it.files.single().path }
+        val visible = launch { b.pairing.beVisible { false } }
+        withTimeout(40.seconds) {
+            a.pairing.nearby().first { it.isNotEmpty() }
+            a.connectNearby(b.deviceId!!)
+            val f = file("guest.mp4", 12_000_000)
+            net.bandwidth = 60_000_000
+            val t = a.transfers.send(b.deviceId!!, f.asSources())
+            t.status.first { it.bytesDone > 5_000_000L }
+            net.dropLinks()
+            t.await()
+            assertEquals(1, asked)
+            assertContentEquals(f.readBytes(), File(inbox, "guest.mp4").readBytes())
+            assertEquals(RelayError.TransferRejected, failure(a.transfers.send(b.deviceId!!, file("secret.txt", 10).asSources())))
+        }
+        visible.cancel()
+        a.stop(); b.stop()
+    }
+
+    @Test
     fun resumingDoesNotReadTheSentPartAgain() = test { a, b ->
         val f = file("again.bin", 24_000_000)
         val read = AtomicLong()

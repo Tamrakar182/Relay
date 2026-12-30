@@ -30,7 +30,7 @@
 
 **15. Nearby pairing is a separate way in.** `approvePairing` may be set to always agree, which is fine for an invitation but would let in anyone on the network here. So `beVisible` takes its own question, and both sides have to answer one.
 
-**16. Nearby devices are asked for their name.** Announcing names over mDNS would show them to everyone all the time. Asking works only while the device is visible.
+**16. Nearby devices are asked for their name.** Announcing names over mDNS would show them to everyone all the time. Asking works only while the device is visible. The example app announces its name anyway while LocalSend devices are on, because LocalSend works that way.
 
 **17. The shelf isn't merged.** Each device holds its own items and shows them to the others. One shared list would need rules for conflicts and copies of every file everywhere.
 
@@ -43,3 +43,9 @@
 **21. Embedded Tailscale is one more way to find devices, not a path for data.** Tailscale may relay through DERP without saying so. Its node therefore carries only signaling, over the same mutual TLS as on the LAN, and ICE still needs a physical interface. The cost is that a tailnet can't rescue a pair of networks that block direct connections.
 
 **22. Embedded Tailscale is in the same library.** Tailcat already links most of it, so leaving out its unused features (`scripts/tailscale-tags.sh`) made the library smaller than before, and a second library isn't needed. Its log upload is left out of the build as well. Keys in environment variables such as `TS_AUTHKEY` are refused, so a device joins only the network the application chose.
+
+**23. The example app follows LocalSend's model.** Devices on the same network see each other by name and send without pairing, and the receiver is asked each time. Pairing became "favorites": it adds sending from other networks, the shared clipboard, the shelf, and files without a question.
+
+**24. Guests are links without trust.** A device that isn't paired gets only `guestPermissions`, only while the other one is visible, and never over a `DirectInternet` path. Nothing about it is saved. The application asks the person about each transfer, because the name a guest shows proves nothing.
+
+**25. LocalSend's protocol lives in the example app, not the SDK.** It is HTTPS over TCP with certificates nobody vouches for, and can't resume. Keeping it out leaves the SDK's promises unchanged. Relay devices recognise each other in it and use Relay's own protocol instead.

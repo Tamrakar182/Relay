@@ -62,6 +62,8 @@ class ScreenshotTest : PhoneTest() {
         }
     }
 
+    private suspend fun Parcel.await() = status.first { it.phase.isFinal }
+
     private suspend fun draw(to: File, model: AppModel, tab: Tab, theme: Theme) {
         val scene = ImageComposeScene(980 * 2, 560 * 2, Density(2f)) { RelayTheme(Settings(theme)) { App(model, Shell({}, dropped = { null }), tab) } }
         try {
@@ -96,8 +98,8 @@ class ScreenshotTest : PhoneTest() {
 
                 mac.shelveFiles { file("Floor plan.pdf", 2_400_000).asSources() }
                 mac.shelveText("Paint for the hall: RAL 7016, two coats")
-                mac.sendText(phone.id, "https://kotlinlang.org/docs/multiplatform.html")
-                mac.sendText(phone.id, "Train leaves at 9:42, platform 3")
+                mac.sendText(Recipient.Favorite(phone), "https://kotlinlang.org/docs/multiplatform.html")
+                mac.sendText(Recipient.Favorite(phone), "Train leaves at 9:42, platform 3")
                 mac.send(phone.id) { file("Trip plan.pdf", 840_000).asSources() }
                 mac.transfers.first { it.isNotEmpty() }.single().await()
                 mac.send(phone.id) { file("Harbour at dawn.jpg", 4_100_000).asSources() }
@@ -113,8 +115,8 @@ class ScreenshotTest : PhoneTest() {
                 for (theme in listOf(Theme.Light, Theme.Dark)) {
                     val kind = theme.name.lowercase()
                     adb("shell", "cmd uimode night ${if (theme == Theme.Dark) "yes" else "no"}")
-                    draw(File(out, "mac-transfers-$kind.png"), mac, Tab.Transfers, theme)
-                    for (tab in listOf(Tab.Devices, Tab.Transfers, Tab.Clipboard, Tab.Shelf)) {
+                    draw(File(out, "mac-send-$kind.png"), mac, Tab.Send, theme)
+                    for (tab in listOf(Tab.Send, Tab.Receive, Tab.Clipboard, Tab.Shelf)) {
                         tabs.getValue(tab).let { (x, y) -> adb("shell", "input tap $x $y") }
                         delay(700)
                         adb("shell", "screencap -p /sdcard/relay-picture.png")

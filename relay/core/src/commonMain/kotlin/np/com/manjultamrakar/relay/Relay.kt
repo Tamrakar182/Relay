@@ -34,6 +34,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -101,10 +103,12 @@ public class IncomingStream internal constructor(
 public class Relay private constructor(internal val config: RelayConfig) {
     public enum class State { Stopped, Starting, Running, Stopping }
 
-    private class ActiveLink(val link: Link, val initiator: DeviceId, datagrams: Boolean) {
+    private class ActiveLink(val link: Link, val initiator: DeviceId, datagrams: Boolean, val guest: Boolean = false) {
         val datagrams = if (datagrams) DatagramRouter(link) else null
         val since = TimeSource.Monotonic.markNow()
     }
+
+    private class Guest(val active: ActiveLink, val device: NearbyDevice)
 
     private data class Peer(
         val record: PeerRecord,
@@ -130,11 +134,18 @@ public class Relay private constructor(internal val config: RelayConfig) {
     private val _state = MutableStateFlow(State.Stopped)
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     private val extensions = MutableStateFlow<Map<String, Any>>(emptyMap())
+    private val visiting = MutableStateFlow<Set<DeviceId>>(emptySet())
+    private val visits = MutableStateFlow<Map<DeviceId, ActiveLink>>(emptyMap())
+    private val guestLinks = MutableStateFlow<Map<DeviceId, Guest>>(emptyMap())
+    private val _guests = MutableStateFlow<List<NearbyDevice>>(emptyList())
 
     public val state: StateFlow<State> = _state.asStateFlow()
 
     /** Paired devices, sorted by name. */
     public val devices: StateFlow<List<Device>> = _devices.asStateFlow()
+
+    /** Unpaired devices connected to this one now. */
+    public val guests: StateFlow<List<NearbyDevice>> = _guests.asStateFlow()
 
     /** Null until started. */
     public val deviceId: DeviceId? get() = current.value?.active?.deviceId
@@ -216,9 +227,15 @@ public class Relay private constructor(internal val config: RelayConfig) {
             pairing.revokeAll()
             current.value = null
             for (p in peers.value.values) p.link?.link?.close()
+            for (v in visits.value.values) v.link.close()
+            for (g in guestLinks.value.values) g.active.link.close()
             r.active.close()
             r.scope.coroutineContext.job.cancelAndJoin()
             peers.update { m -> m.mapValues { (_, p) -> Peer(p.record) } }
+            visiting.value = emptySet()
+            visits.value = emptyMap()
+            guestLinks.value = emptyMap()
+            _guests.value = emptyList()
             publish()
             _state.value = State.Stopped
         }
@@ -321,6 +338,21 @@ public class Relay private constructor(internal val config: RelayConfig) {
         linkTo(device)
     }
 
+    /**
+     * Connects to a visible device on this network without pairing. It allows only its guest permissions.
+     * Until [disconnect], streams to [device] reconnect the same way.
+     */
+    public suspend fun connectNearby(device: DeviceId) {
+        val new = device !in peers.value && device !in visiting.value
+        if (new) visiting.update { it + device }
+        try {
+            linkTo(device)
+        } catch (e: Throwable) {
+            if (new) visiting.update { it - device }
+            throw e
+        }
+    }
+
     /** Current totals for the open connection to [device], or null if there is none. */
     public fun statistics(device: DeviceId): ConnectionStatistics? =
         peers.value[device]?.link?.link?.takeIf { it.status.value != LinkStatus.Down }?.statistics()
@@ -344,10 +376,95 @@ public class Relay private constructor(internal val config: RelayConfig) {
 
     public fun disconnect(device: DeviceId) {
         peers.value[device]?.link?.link?.close()
+        leave(device)
+    }
+
+    private fun leave(device: DeviceId) {
+        visiting.update { it - device }
+        visits.value[device]?.link?.close()
+        guestLinks.value[device]?.active?.link?.close()
+    }
+
+    private suspend fun visit(r: Running, id: DeviceId): ActiveLink {
+        fun live() = visits.value[id]?.takeIf { it.link.status.value != LinkStatus.Down }
+        live()?.let { return it }
+        dialLocks.update { if (id in it) it else it + (id to Mutex()) }
+        return dialLocks.value.getValue(id).withLock {
+            live() ?: diagnostics.span("visit", id) {
+                val link = r.active.dial(id, emptyList())
+                val (control, hello) = greet(link, asGuest = true)
+                closingOnFailure(link) {
+                    if (!isLocal(link) || !hello.guest) throw RelayException(RelayError.PermissionDenied)
+                }
+                val active = ActiveLink(link, r.active.deviceId, datagrams = false)
+                visits.update { it + (id to active) }
+                r.scope.launch {
+                    link.status.first { it == LinkStatus.Down }
+                }.invokeOnCompletion {
+                    visits.update { m -> if (m[id] === active) m - id else m }
+                    recordEnd(active)
+                    control.close()
+                    link.close()
+                }
+                active
+            }
+        }
+    }
+
+    private fun isLocal(link: Link): Boolean =
+        (link.status.value as? LinkStatus.Up)?.path?.kind.let { it != null && it != DataPath.Kind.DirectInternet }
+
+    private fun acceptsGuest(link: Link): Boolean =
+        pairing.isVisible && config.guestPermissions.isNotEmpty() && isLocal(link) &&
+            guestLinks.value.let { it.size < MAX_GUESTS || link.peer in it }
+
+    private suspend fun host(r: Running, link: Link, control: RelayStream, hello: Hello) {
+        val id = link.peer
+        val active = ActiveLink(link, id, datagrams = false, guest = true)
+        val guest = Guest(active, NearbyDevice(id, hello.name, platformOf(hello.platform), hello.visible))
+        fun publishGuests() {
+            do {
+                val map = guestLinks.value
+                _guests.value = map.values.map { it.device }
+            } while (map !== guestLinks.value)
+        }
+        guestLinks.getAndUpdate { it + (id to guest) }[id]?.active?.link?.close()
+        publishGuests()
+        val busy = MutableStateFlow(0)
+        try {
+            coroutineScope {
+                launch {
+                    while (true) {
+                        val s = link.accept() ?: break
+                        if (busy.value >= MAX_GUEST_STREAMS) s.close() else {
+                            busy.update { it + 1 }
+                            launch { serveStream(active, s) }.invokeOnCompletion { busy.update { it - 1 } }
+                        }
+                    }
+                }
+                launch {
+                    busy.collectLatest {
+                        if (it == 0) {
+                            delay(GUEST_IDLE)
+                            link.close()
+                        }
+                    }
+                }
+                link.status.first { it == LinkStatus.Down }
+                coroutineContext.job.cancelChildren()
+            }
+        } finally {
+            guestLinks.update { m -> if (m[id] === guest) m - id else m }
+            publishGuests()
+            recordEnd(active)
+            control.close()
+            link.close()
+        }
     }
 
     private suspend fun linkTo(id: DeviceId): ActiveLink {
         val r = running()
+        if (id !in peers.value && id in visiting.value) return visit(r, id)
         fun live() = (peers.value[id] ?: throw RelayException(RelayError.NotPaired)).link
             ?.takeIf { it.link.status.value != LinkStatus.Down }
         live()?.let { return it }
@@ -384,7 +501,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
 
     private fun hello(link: Link) = Hello(
         PROTOCOL_VERSION, PROTOCOL_VERSION, config.deviceName, config.platform.name, config.namespace,
-        services.value.keys.toList(), paired = link.peer in peers.value, visible = pairing.isVisible,
+        services.value.keys.toList(), paired = link.peer in peers.value, visible = pairing.isVisible, guest = acceptsGuest(link),
         features = if (link.supportsDatagrams) listOf(FEATURE_DATAGRAMS) else emptyList(),
     )
 
@@ -396,10 +513,10 @@ public class Relay private constructor(internal val config: RelayConfig) {
         if (h.name.length > RelayConfig.MAX_NAME || h.services.size > 1000 || h.features.size > 100) throw RelayException(RelayError.MalformedData)
     }
 
-    private suspend fun greet(link: Link): Pair<RelayStream, Hello> = closingOnFailure(link) {
+    private suspend fun greet(link: Link, asGuest: Boolean = false): Pair<RelayStream, Hello> = closingOnFailure(link) {
         withTimeoutAs(SETUP_TIMEOUT) {
             val control = link.open()
-            control.send(FrameType.HELLO, hello(link))
+            control.send(FrameType.HELLO, if (asGuest) hello(link).copy(paired = false, guest = true) else hello(link).copy(guest = false))
             control to control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
         }
     }
@@ -415,8 +532,17 @@ public class Relay private constructor(internal val config: RelayConfig) {
                         reject(control, link, e)
                         throw e
                     }
-                    control.send(FrameType.HELLO_ACK, hello(link))
-                    if (!hello.paired) {
+                    val mine = hello(link)
+                    control.send(FrameType.HELLO_ACK, mine)
+                    if (hello.guest) {
+                        if (!mine.guest) {
+                            withTimeoutOrNull(2.seconds) { link.accept() }
+                            throw RelayException(RelayError.PermissionDenied)
+                        }
+                        val r = running()
+                        r.scope.launch { host(r, link, control, hello) }
+                        return@closingOnFailure
+                    } else if (!hello.paired) {
                         pairIncoming(link, control, hello)
                     } else if (link.peer !in peers.value) {
                         withTimeoutOrNull(2.seconds) { link.accept() }
@@ -496,7 +622,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
         return try {
             val link = running().active.dial(id, emptyList())
             try {
-                greet(link).second.takeIf { it.visible }?.let { NearbyDevice(id, it.name, platformOf(it.platform)) }
+                greet(link).second.takeIf { it.visible }?.let { NearbyDevice(id, it.name, platformOf(it.platform), it.guest) }
             } finally {
                 link.close()
             }
@@ -513,7 +639,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
                 val control = link.open()
                 val nonce = secureRandomBytes(NONCE)
                 val (hello, theirs) = withTimeoutAs(SETUP_TIMEOUT) {
-                    control.send(FrameType.HELLO, hello(link).copy(paired = false))
+                    control.send(FrameType.HELLO, hello(link).copy(paired = false, guest = false))
                     val hello = control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
                     if (!hello.visible) throw RelayException(RelayError.PairingRejected)
                     control.send(FrameType.PAIR_REQUEST, PairRequest(commitment = Pairing.commitment(r.active.deviceId, id, nonce)))
@@ -541,7 +667,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
             closingOnFailure(link) {
                 val control = link.open()
                 val hello = withTimeoutAs(SETUP_TIMEOUT) {
-                    control.send(FrameType.HELLO, hello(link).copy(paired = false))
+                    control.send(FrameType.HELLO, hello(link).copy(paired = false, guest = false))
                     control.expect<Hello>(FrameType.HELLO_ACK, MAX_HELLO).also(::check)
                 }
                 val digits = Pairing.verificationCode(r.active.deviceId, id, secret)
@@ -579,6 +705,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
         publish()
         savePeers()
         old[device]?.link?.link?.close()
+        leave(device)
     }
 
     /** Replaces what [device] may do. Applies to new streams at once. */
@@ -680,8 +807,9 @@ public class Relay private constructor(internal val config: RelayConfig) {
         }
     }
 
-    private fun granted(id: DeviceId, service: Service): Boolean =
-        service.permission == null || service.permission.name in peers.value[id]?.record?.permissions.orEmpty()
+    private fun granted(active: ActiveLink, service: Service): Boolean =
+        if (active.guest) pairing.isVisible && service.permission != null && service.permission in config.guestPermissions
+        else service.permission == null || service.permission.name in peers.value[active.link.peer]?.record?.permissions.orEmpty()
 
     private suspend fun serveStream(active: ActiveLink, stream: RelayStream): Unit = stream.use {
         val id = active.link.peer
@@ -690,7 +818,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
             val service = services.value[open.service]
             val refusal = when {
                 service == null -> RelayError.ServiceUnavailable
-                !granted(id, service) -> RelayError.PermissionDenied
+                !granted(active, service) -> RelayError.PermissionDenied
                 else -> null
             }
             val trace = TraceContext(open.traceId.take(64), open.spanId.take(64)).child()
@@ -700,7 +828,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
                 stream.finish()
                 return
             }
-            val datagrams = if (open.flow == 0) null else active.datagrams?.accept(open.flow) { granted(id, service) }
+            val datagrams = if (open.flow == 0) null else active.datagrams?.accept(open.flow) { granted(active, service) }
             try {
                 stream.send(FrameType.STREAM_ACCEPT, Empty())
                 service.handler(IncomingStream(id, stream, trace, datagrams))
@@ -747,6 +875,9 @@ public class Relay private constructor(internal val config: RelayConfig) {
         private const val MAX_HELLO = 64 * 1024
         private val SETUP_TIMEOUT = 10.seconds
         private const val NONCE = 16
+        private const val MAX_GUESTS = 16
+        private const val MAX_GUEST_STREAMS = 8
+        private val GUEST_IDLE = 30.seconds
         private val APPROVAL_TIMEOUT = 2.minutes
         private val SIMULTANEOUS = 10.seconds
         private val LOSER_GRACE = 5.seconds

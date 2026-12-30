@@ -116,10 +116,26 @@ Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
 - Paths say whether this device uses Wi-Fi, mobile data or a cable, and IPv4 or IPv6: Wi-Fi on the Mac,
   Wi-Fi and mobile on an Android 11 emulator, all over IPv4.
 
+- Sending without pairing, 2026-12-30. Between Relay devices only on a simulated network: discovery, asking,
+  declining a second request, files, text, resuming after drops, and hiding. With the real LocalSend 1.19.1
+  command-line tool on the Mac, over real multicast: found each other, and text, a 20 MB file and folders
+  arrived in both directions. From the Android 11 emulator, through the app's screens, a 6 MB file reached the
+  same tool by address, with the right checksum.
+- The redesigned example app: `AppOnDeviceTest` on emulators with Android 10 (debug build) and Android 17
+  (release build), and `WindowTest` on the Mac.
+
 The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
 
 ## Not verified
 
+- Sending without pairing between two Relay devices over the real engine or on real devices.
+- LocalSend's own apps on phones and computers: only its command-line tool was tried. Also untried: its PIN,
+  finding devices from Android by multicast (an emulator's network doesn't pass it), and receiving from
+  LocalSend on Android, where only the device's description was fetched.
+- What staying visible in the background costs in battery on a phone.
+- Notifications for requests from other devices, on Android and the Mac.
+- `AppOnDeviceTest` can't run on this Mac's Android 11 emulator. That image reports a window that ends too
+  early, also for Android's own Settings, so the test can't find the tabs.
 - Telling Wi-Fi from a cable on Linux and Windows, where it only compiles, and a cable or IPv6 anywhere.
 - Connection statistics on Android and on a network that really loses packets.
 - Faster reconnecting on a real phone, and what the added network checks cost in battery.
@@ -128,6 +144,8 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
   network, a new name reached a paired device after a restart.
 - `endingOnEitherSideReachesTheOther` fails now and then on the Mac (1 in 15 runs before the device
   name change). It expects a datagram sent just before the end to arrive, and it sometimes doesn't.
+- `EndToEndTest.overLan` fails now and then on a Mac with Tailscale running (2 of 7 runs), because the
+  peer's Tailscale address answers first. The path is direct either way.
 - Priorities and datagrams on a real network. Their numbers come from one computer.
 - On the Android 10 emulator, the slowest message beside a bulk stream took 96 ms in both runs, more
   than the 11 ms measured earlier. The median was 5 to 6 ms. The old version wasn't measured again
@@ -164,6 +182,7 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Not built
 
+- For LocalSend devices: plain HTTP, IPv6, sharing through a link, asking senders for a PIN, and favorites.
 - Connecting over USB, which was dropped from the plan.
 - Settings for priorities or datagrams in the example app, the command-line tool and the MCP server.
   Only the SDK has them.
@@ -178,6 +197,8 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Bugs found by running on real systems
 
+- The app crashed at once on Android 11, because `BigInteger.TWO` only exists on newer versions.
+- On a small phone the header of the Receive tab pushed received files off the screen.
 - With Wi-Fi and mobile data both on, the one Android connected first was used, so files could go over
   mobile data. Mobile data is now the last choice: on the emulator, 4 of 4 runs chose it before and 0 of 3 after.
 - A file edited while it was being sent could arrive as a mix of both versions. It now fails with

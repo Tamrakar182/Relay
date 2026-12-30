@@ -13,6 +13,9 @@
 | `RELAY_BENCH=1 ./gradlew :transport:direct:jvmTest --tests '*ThroughputTest*'`                                               | Speed of real files through the whole SDK on this computer                                                                                                                                 |
 | `scripts/test-vpn.sh <emulator serial>`                                                                                      | The Android app beside a VPN like Tailscale's. Build `:transport:direct:assembleAndroidDeviceTest :apps:relay:android:assembleDebug` first                                                 |
 
+`RELAY_LOCALSEND_CLI=<path>` makes `LocalSendTest` exchange files with the real LocalSend command-line
+tool, from [its releases](https://github.com/localsend/localsend/releases). It uses real multicast.
+
 `:apps:relay:shared:jvmTest` draws every screen to `apps/relay/shared/build/screens`.
 
 `./gradlew checkKotlinAbi` fails if the public API changed. If that was intended, run

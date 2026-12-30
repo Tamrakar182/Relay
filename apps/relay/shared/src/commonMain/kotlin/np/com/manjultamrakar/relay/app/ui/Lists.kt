@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,39 +34,46 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import np.com.manjultamrakar.relay.RelayError
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.Outcome
+import np.com.manjultamrakar.relay.app.Parcel
 import np.com.manjultamrakar.relay.app.Past
 import np.com.manjultamrakar.relay.app.explain
 import np.com.manjultamrakar.relay.clipboard.Clip
-import np.com.manjultamrakar.relay.transfer.Transfer
 import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
 
-@Composable
-internal fun TransfersScreen(model: AppModel, modifier: Modifier) {
-    val all by model.transfers.collectAsState()
-    val history by model.history.collectAsState()
-    val current = all.map { it.id }.toSet()
-    val earlier = history.filter { it.id !in current }
-    TabPage("Transfers", modifier, { if (all.isNotEmpty() || earlier.isNotEmpty()) MorphTextButton(model::clearFinished) { Text("Clear finished") } }) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-            if (all.isEmpty() && earlier.isEmpty()) item { Nothing(Icon.Transfers, "No transfers", "Files go straight to the other device. If there's no direct way, they stay here.") }
-            segments(all.asReversed(), { "${it.device}/${it.id}" }) { TransferRow(model, it) }
-            if (earlier.isNotEmpty()) item { Section("Earlier") }
-            segments(earlier, { "past/${it.id}/${it.atMillis}" }) { PastRow(model, it) }
+internal fun LazyListScope.transfers(model: AppModel, now: List<Parcel>, earlier: List<Past>, outgoing: Boolean) {
+    if (now.isEmpty() && earlier.isEmpty()) return
+    item(key = "transfers/$outgoing") {
+        Row(Modifier.padding(end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Section(if (outgoing) "Sent" else "Received") }
+            MorphTextButton({ model.clearFinished(outgoing) }) { Text("Clear finished") }
         }
     }
+    segments(now.asReversed(), { "now/${it.id}" }) { TransferRow(model, it) }
+    if (earlier.isNotEmpty()) item(key = "earlier/$outgoing") { Section("Earlier") }
+    segments(earlier, { "past/${it.id}/${it.atMillis}" }) { PastRow(model, it) }
+}
+
+@Composable
+internal fun transfersOf(model: AppModel, outgoing: Boolean): Pair<List<Parcel>, List<Past>> {
+    val all by model.transfers.collectAsState()
+    val history by model.history.collectAsState()
+    val now = all.filter { it.outgoing == outgoing }
+    val current = all.map { it.id }.toSet()
+    return now to history.filter { it.outgoing == outgoing && it.id !in current }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TransferRow(model: AppModel, t: Transfer) {
+private fun TransferRow(model: AppModel, t: Parcel) {
     val s by t.status.collectAsState()
     val saved by t.savedTo.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val first = t.files.firstOrNull()?.path.orEmpty()
         Text(if (t.files.size > 1) "$first and ${t.files.size - 1} more" else first, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text((if (t.outgoing) "To " else "From ") + model.nameOf(t.device), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text((if (t.outgoing) "To " else "From ") + t.device, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!s.phase.isFinal) {
             val part = if (s.bytesTotal > 0) s.bytesDone.toFloat() / s.bytesTotal else 0f
             LinearWavyProgressIndicator({ part }, Modifier.fillMaxWidth(), amplitude = { if (s.phase == Phase.Active) 1f else 0f })
@@ -81,13 +89,13 @@ private fun TransferRow(model: AppModel, t: Transfer) {
                     ).joinToString(" · ")
                     Phase.Paused -> "Paused at ${size(s.bytesDone)} of ${size(s.bytesTotal)}"
                     Phase.Completed -> "Done · ${size(s.bytesTotal)}"
-                    Phase.Failed -> s.error?.let(::explain) ?: "Failed"
+                    Phase.Failed -> if (!t.outgoing && s.error == RelayError.TransferRejected) "Declined" else s.error?.let(::explain) ?: "Failed"
                     Phase.Cancelled -> "Cancelled"
                 },
                 Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
             )
-            if (t.outgoing && s.phase == Phase.Paused) MorphTextButton(t::resume) { Text("Resume") }
-            if (t.outgoing && (s.phase == Phase.Active || s.phase == Phase.Waiting)) MorphTextButton(t::pause) { Text("Pause") }
+            if (t.canPause && s.phase == Phase.Paused) MorphTextButton(t::resume) { Text("Resume") }
+            if (t.canPause && (s.phase == Phase.Active || s.phase == Phase.Waiting)) MorphTextButton(t::pause) { Text("Pause") }
             if (!s.phase.isFinal) MorphTextButton(t::cancel) { Text("Cancel") }
             if (s.phase == Phase.Completed && saved.size == 1) MorphTextButton({ model.open(saved.single()) }) { Text("Open") }
         }
@@ -130,7 +138,7 @@ internal fun ClipboardScreen(model: AppModel, modifier: Modifier) {
     TabPage("Clipboard", modifier, { if (clips.any { !it.pinned }) MorphTextButton(model::clearClips) { Text("Clear") } }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             if (clips.isEmpty()) item {
-                Nothing(Icon.Clipboard, "Nothing copied yet", "Send something from a device's card, or turn on clipboard sharing in Settings.")
+                Nothing(Icon.Clipboard, "Nothing copied yet", "Text from your favorites lands here. You can also turn on clipboard sharing in Settings.")
             } else item {
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(margin, 0.dp, margin, 12.dp), label = { Text("Search") }, singleLine = true, shape = RoundedCornerShape(24.dp))
             }
@@ -151,7 +159,7 @@ private fun ClipRow(model: AppModel, c: Clip) {
                 MorphTextButton({ menu = true }) { Text("Send") }
                 DropdownMenu(menu, { menu = false }) {
                     val devices by model.devices.collectAsState()
-                    if (devices.isEmpty()) DropdownMenuItem({ Text("No paired devices") }, {}, enabled = false)
+                    if (devices.isEmpty()) DropdownMenuItem({ Text("No favorites yet") }, {}, enabled = false)
                     for (d in devices) DropdownMenuItem({ Text(d.name) }, { menu = false; model.send(d.id, c) })
                 }
             }

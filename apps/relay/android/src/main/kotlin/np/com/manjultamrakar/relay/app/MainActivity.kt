@@ -7,11 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -39,14 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.foundation.layout.Column
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.view.WindowCompat
 import np.com.manjultamrakar.relay.AndroidStore
-import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.RelayConfig
+import np.com.manjultamrakar.relay.app.localsend.LocalSendLan
 import np.com.manjultamrakar.relay.app.ui.App
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Shell
@@ -75,6 +76,11 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
     private val store = AndroidStore(context)
     private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status
+    override val localSend = LocalSendLan(phone = true) {
+        val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+        val lock = wifi.createMulticastLock("relay").apply { acquire() }
+        AutoCloseable { lock.release() }
+    }
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store
@@ -108,6 +114,7 @@ class RelayApplication : Application() {
         AppModel(platform).also { m ->
             m.start()
             scope.launch { m.received.collect { if (open == 0) RelayService.announce(this@RelayApplication, it, platform.viewer(it.location)) } }
+            scope.launch { m.questions.collect { RelayService.ask(this@RelayApplication, if (open == 0) it else emptyList()) } }
         }
     }
 
@@ -131,21 +138,22 @@ class MainActivity : ComponentActivity() {
         val model = (application as RelayApplication).model
         setContent {
             val s by model.settings.collectAsState()
-            var target by rememberSaveable { mutableStateOf<String?>(null) }
+            var target by rememberSaveable { mutableStateOf(AppModel.TO_SELECTION) }
             val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-                val to = target
-                val read = suspend { uris.map { it.asSource(applicationContext) } }
-                if (uris.isNotEmpty()) if (to == null) model.shelveFiles(read) else model.send(DeviceId(to), read)
+                if (uris.isNotEmpty()) model.picked(target) { uris.map { it.asSource(applicationContext) } }
+            }
+            val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+                if (uris.isNotEmpty()) model.picked(target) { uris.map { it.asSource(applicationContext) } }
             }
             val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-                val to = target
-                if (to != null && uri != null) model.send(DeviceId(to)) { uri.asSources(applicationContext) }
+                if (uri != null) model.picked(target) { uri.asSources(applicationContext) }
             }
             Background(model)
             val shell = remember {
                 Shell(
-                    pickFiles = { target = it?.value; pick.launch(arrayOf("*/*")) },
-                    pickFolder = { target = it.value; pickFolder.launch(null) },
+                    pickFiles = { target = it; pick.launch(arrayOf("*/*")) },
+                    pickFolder = { target = it; pickFolder.launch(null) },
+                    pickPhotos = { target = it; pickPhotos.launch(PickVisualMediaRequest()) },
                     scanner = { m, found -> CameraScanner(m, found) },
                     systemColors = Build.VERSION.SDK_INT >= 31,
                     back = { on, action -> BackHandler(on, action) },
@@ -165,6 +173,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         (application as RelayApplication).shown(true)
+        RelayService.ask(this, emptyList())
     }
 
     override fun onPause() {
@@ -229,7 +238,7 @@ private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
         AlertDialog(
             close, { Button({ close(); model.accept(i.dataString.orEmpty()) }, ButtonDefaults.shapes()) { Text("Pair") } },
             dismissButton = { TextButton(close, ButtonDefaults.shapes()) { Text("Cancel") } },
-            title = { Text("Pair with this device?") },
+            title = { Text("Add this device to your favorites?") },
             text = { Text("Only continue if you just scanned an invitation from your own device.") },
         )
         return
@@ -237,22 +246,9 @@ private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
     val files = IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
         ?: listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
     val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-    val devices by model.devices.collectAsState()
-    AlertDialog(
-        close, { TextButton(close, ButtonDefaults.shapes()) { Text("Cancel") } },
-        title = { Text(if (files.isEmpty()) "Send text to" else "Send ${files.size} file(s) to") },
-        text = {
-            Column {
-                val safe = files.filter { it.scheme == "content" && it.authority != "${context.packageName}.files" }
-                TextButton({
-                    close()
-                    if (files.isNotEmpty()) model.shelveFiles { safe.map { it.asSource(context) } } else if (text != null) model.shelveText(text)
-                }, ButtonDefaults.shapes()) { Text("The shelf") }
-                for (d in devices) TextButton({
-                    close()
-                    if (files.isNotEmpty()) model.send(d.id) { safe.map { it.asSource(context) } } else if (text != null) model.sendText(d.id, text)
-                }, ButtonDefaults.shapes()) { Text(d.name) }
-            }
-        },
-    )
+    LaunchedEffect(i) {
+        val safe = files.filter { it.scheme == "content" && it.authority != "${context.packageName}.files" }
+        if (safe.isNotEmpty()) model.select { safe.map { it.asSource(context) } } else if (text != null) model.selectText(text)
+        close()
+    }
 }

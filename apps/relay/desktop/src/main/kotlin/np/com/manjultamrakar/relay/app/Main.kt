@@ -23,12 +23,12 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
 import np.com.manjultamrakar.relay.ConnectionState
-import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.FileStore
 import np.com.manjultamrakar.relay.RelayConfig
 import np.com.manjultamrakar.relay.app.desktop.resources.Res
 import np.com.manjultamrakar.relay.app.desktop.resources.icon
 import np.com.manjultamrakar.relay.app.desktop.resources.tray
+import np.com.manjultamrakar.relay.app.localsend.LocalSendLan
 import np.com.manjultamrakar.relay.app.ui.App
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Shell
@@ -61,6 +61,7 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
     private val store = FileStore(home)
     private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status
+    override val localSend = LocalSendLan(phone = false)
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store
@@ -124,21 +125,19 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
             visible = true
             window?.toFront()
         }
-        fun pick(device: DeviceId?) {
-            val files = FileDialog(window, if (device == null) "Add to the shelf" else "Send files", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }.files.toList()
-            if (files.isEmpty()) return
-            val read = suspend { files.flatMap { it.asSources() } }
-            if (device == null) model.shelveFiles(read) else model.send(device, read)
+        fun pick(target: String) {
+            val files = FileDialog(window, "Choose files", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }.files.toList()
+            if (files.isNotEmpty()) model.picked(target) { files.flatMap { it.asSources() } }
         }
-        fun pickFolder(device: DeviceId) {
+        fun pickFolder(target: String) {
             val key = "apple.awt.fileDialogForDirectories"
             System.setProperty(key, "true")
             val folders = try {
-                FileDialog(window, "Send a folder", FileDialog.LOAD).apply { isVisible = true }.files.toList()
+                FileDialog(window, "Choose a folder", FileDialog.LOAD).apply { isVisible = true }.files.toList()
             } finally {
                 System.clearProperty(key)
             }
-            if (folders.isNotEmpty()) model.send(device) { folders.flatMap { it.asSources() } }
+            if (folders.isNotEmpty()) model.picked(target) { folders.flatMap { it.asSources() } }
         }
         val ready by model.ready.collectAsState()
         var notify by remember { mutableStateOf<(String) -> Unit>({}) }
@@ -164,12 +163,18 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
                 notify = { tray.sendNotification(Notification("Relay", it)) }
                 model.received.collect { if (!visible || window?.isActive != true) tray.sendNotification(Notification(it.what, "From ${it.from}")) }
             }
+            val questions by model.questions.collectAsState()
+            LaunchedEffect(questions.firstOrNull()) {
+                val news = questions.firstOrNull()?.let { summary(it.ask) } ?: return@LaunchedEffect
+                if (!visible || window?.isActive != true) tray.sendNotification(Notification("Relay", news))
+                visible = true
+            }
             Tray(painterResource(Res.drawable.tray), tray, "Relay", onAction = ::show) {
                 Item(if (connected.isEmpty()) "No device connected" else "Connected to ${connected.joinToString { it.name }}", enabled = false) {}
                 Separator()
                 Item("Open Relay", onClick = ::show)
                 for (d in connected) {
-                    Item("Send files to ${d.name}…") { pick(d.id) }
+                    Item("Send files to ${d.name}…") { pick(d.id.value) }
                     Item("Send clipboard to ${d.name}") { model.sendClipboard(d.id) }
                 }
                 CheckboxItem("Share the clipboard", s.syncClipboard) { on -> model.change { it.copy(syncClipboard = on) } }

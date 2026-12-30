@@ -83,12 +83,12 @@ class AppOnDeviceTest : PhoneTest() {
                 } else {
                     adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' np.com.manjultamrakar.relay.app")
                 }
-                tap("Pair")
+                tap(if (camera != null) "Add" else "Pair")
                 val again = launch {
                     while (true) {
                         delay(4.seconds)
-                        for (text in listOf("Try again", if (camera != null) "Nothing paired yet" else continue)) {
-                            if (relay.devices.value.isEmpty() && find(text) != null) tap(if (text == "Try again") text else "Pair")
+                        for (text in listOf("Try again", if (camera != null) "Favorites" else continue)) {
+                            if (relay.devices.value.isEmpty() && find(text) != null) tap(if (text == "Try again") text else "Add")
                         }
                     }
                 }
@@ -103,7 +103,7 @@ class AppOnDeviceTest : PhoneTest() {
                 val t = relay.transfers.send(phone.id, file.asSources())
                 t.await()
                 assertReceived(file)
-                tap("Transfers")
+                tap("Receive")
                 waitFor(file.name)
 
                 tap("Shelf")
@@ -112,7 +112,7 @@ class AppOnDeviceTest : PhoneTest() {
                 relay.transfers.all.first { l -> l.any { it.files.first().path == shelved.name } }.first { it.files.first().path == shelved.name }.await()
                 assertReceived(shelved)
                 adb("shell", "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT shared-to-shelf -p np.com.manjultamrakar.relay.app")
-                tap("The shelf")
+                tap("Put on the shelf")
                 var there = emptyList<ShelfItem>()
                 while (there.isEmpty()) { delay(200); there = relay.service(phone.id, Shelf.SERVICE).request("list", Unit) }
                 assertEquals("shared-to-shelf", there.single().text)

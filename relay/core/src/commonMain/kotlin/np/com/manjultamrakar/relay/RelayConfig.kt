@@ -14,6 +14,7 @@ public class RelayConfig internal constructor(builder: Builder) {
     public val transport: RelayTransport = requireNotNull(builder.transport) { "choose a transport, for example direct { lan() }" }
     public val autoConnect: Boolean = builder.autoConnect
     public val defaultPermissions: Set<Permission> = builder.defaultPermissions.toSet()
+    public val guestPermissions: Set<Permission> = builder.guestPermissions.toSet()
     public val approvePairing: suspend (PairingRequest) -> Boolean = builder.approvePairing
     public val diagnosticsCapacity: Int = builder.diagnosticsCapacity
 
@@ -36,6 +37,9 @@ public class RelayConfig internal constructor(builder: Builder) {
 
         /** What newly paired devices may do here. Nothing unless set. */
         public var defaultPermissions: Set<Permission> = emptySet()
+
+        /** What unpaired devices on the same network may do here while this device is visible. Nothing unless set. */
+        public var guestPermissions: Set<Permission> = emptySet()
 
         /** Asked when a device presents a valid invitation. Show [PairingRequest.verificationCode]. */
         public var approvePairing: suspend (PairingRequest) -> Boolean = { true }
