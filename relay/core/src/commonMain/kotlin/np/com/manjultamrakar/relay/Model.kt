@@ -47,8 +47,13 @@ public data class DataPath(
     val roundTrip: Duration? = null,
     /** How the devices found each other, such as `lan` or `tailcat`. */
     val coordination: String? = null,
+    /** What this device uses. The other one may use something else. */
+    val medium: Medium? = null,
+    /** Whether data goes over IPv6 rather than IPv4. */
+    val ipv6: Boolean? = null,
 ) {
     public enum class Kind { DirectLan, DirectInternet, Usb, Simulated }
+    public enum class Medium { WiFi, Mobile, Cable }
 }
 
 /** Totals for one connection, counted since it was set up. */

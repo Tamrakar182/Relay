@@ -17,14 +17,14 @@ internal actual fun loadNativeLibrary() {
  * used.
  */
 public class AndroidNetworks(context: Context) : AutoCloseable {
-    private class Entry(var physical: Boolean = false, var links: LinkProperties? = null)
+    private class Entry(var capabilities: NetworkCapabilities? = null, var links: LinkProperties? = null)
 
     private val manager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
     private val networks = LinkedHashMap<Network, Entry>()
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) =
-            update { networks.getOrPut(network, ::Entry).physical = caps.isPhysical() }
+            update { networks.getOrPut(network, ::Entry).capabilities = caps }
 
         override fun onLinkPropertiesChanged(network: Network, links: LinkProperties) =
             update { networks.getOrPut(network, ::Entry).links = links }
@@ -35,7 +35,7 @@ public class AndroidNetworks(context: Context) : AutoCloseable {
     init {
         @Suppress("DEPRECATION")
         for (n in manager.allNetworks) {
-            networks[n] = Entry(manager.getNetworkCapabilities(n)?.isPhysical() == true, manager.getLinkProperties(n))
+            networks[n] = Entry(manager.getNetworkCapabilities(n), manager.getLinkProperties(n))
         }
         update {}
         val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
@@ -48,12 +48,12 @@ public class AndroidNetworks(context: Context) : AutoCloseable {
         val json = networks.entries.mapNotNull { (network, e) ->
             val links = e.links ?: return@mapNotNull null
             val name = links.interfaceName ?: return@mapNotNull null
-            if (!e.physical) return@mapNotNull null
+            val capabilities = e.capabilities?.takeIf { it.isPhysical() } ?: return@mapNotNull null
             val index = runCatching { NetworkInterface.getByName(name)?.index }.getOrNull() ?: 0
             val addrs = links.linkAddresses.joinToString(",") {
                 "\"${it.address.hostAddress!!.substringBefore('%')}/${it.prefixLength}\""
             }
-            """{"name":"$name","index":$index,"mtu":1500,"handle":${network.networkHandle},"addrs":[$addrs]}"""
+            """{"name":"$name","index":$index,"mtu":1500,"handle":${network.networkHandle},"medium":"${capabilities.medium()}","addrs":[$addrs]}"""
         }
         Native.setInterfaces(json.joinToString(",", "[", "]").encodeToByteArray())
     }
@@ -61,6 +61,13 @@ public class AndroidNetworks(context: Context) : AutoCloseable {
     override fun close() {
         manager.unregisterNetworkCallback(callback)
     }
+}
+
+private fun NetworkCapabilities.medium() = when {
+    hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+    hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+    hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "cable"
+    else -> ""
 }
 
 private fun NetworkCapabilities.isPhysical() =

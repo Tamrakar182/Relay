@@ -383,6 +383,13 @@ private class NativeLink(
             kind = if (p.getValue("local").jsonPrimitive.boolean) DataPath.Kind.DirectLan else DataPath.Kind.DirectInternet,
             roundTrip = o.getValue("rttNs").jsonPrimitive.long.nanoseconds,
             coordination = method,
+            medium = when (p["medium"]?.jsonPrimitive?.content) {
+                "wifi" -> DataPath.Medium.WiFi
+                "mobile" -> DataPath.Medium.Mobile
+                "cable" -> DataPath.Medium.Cable
+                else -> null
+            },
+            ipv6 = p.getValue("ipv6").jsonPrimitive.boolean,
         )
     }
 

@@ -41,6 +41,46 @@ func TestVPNOnlyDeviceIsRefused(t *testing.T) {
 	}
 }
 
+func TestMediumOfInterfaces(t *testing.T) {
+	n := &Net{policy: Policy{Loopback: true, Provider: func() ([]Interface, error) {
+		return []Interface{{Name: "lo", Medium: Mobile, Addrs: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}}}, nil
+	}}}
+	if got := n.Medium("lo"); got != Mobile {
+		t.Errorf("provided medium = %q", got)
+	}
+	if got := n.Medium("nope0"); got != "" {
+		t.Errorf("unknown interface = %q", got)
+	}
+	if real, ip := physical(t); true {
+		i, _ := real.interfaceFor(ip)
+		if got := real.Medium(i.Name); got != WiFi && got != Cable {
+			t.Errorf("%s = %q", i.Name, got)
+		} else {
+			t.Logf("%s = %s", i.Name, got)
+		}
+	}
+}
+
+func TestMobileDataIsTheLastChoice(t *testing.T) {
+	at := func(name string, m Medium, ip string) Interface {
+		return Interface{Name: name, Medium: m, Addrs: []netip.Prefix{netip.MustParsePrefix(ip)}}
+	}
+	n := &Net{policy: Policy{Loopback: true, Provider: func() ([]Interface, error) {
+		return []Interface{at("a", Mobile, "127.0.0.1/8"), at("b", WiFi, "127.0.0.2/8"), at("c", Cable, "127.0.0.3/8"), at("d", WiFi, "127.0.0.4/8")}, nil
+	}}}
+	list, err := n.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	for _, i := range list {
+		got += i.Name
+	}
+	if got != "cbda" {
+		t.Errorf("order = %s", got)
+	}
+}
+
 func TestRemotePolicy(t *testing.T) {
 	p := Policy{}
 	for ip, want := range map[string]bool{

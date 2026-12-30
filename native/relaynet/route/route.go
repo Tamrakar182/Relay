@@ -23,7 +23,16 @@ type Interface struct {
 	MTU           int
 	Addrs         []netip.Prefix
 	NetworkHandle int64
+	Medium        Medium
 }
+
+type Medium string
+
+const (
+	WiFi   Medium = "wifi"
+	Mobile Medium = "mobile"
+	Cable  Medium = "cable"
+)
 
 type Provider func() ([]Interface, error)
 
@@ -161,6 +170,11 @@ func (n *Net) Interfaces() ([]*transport.Interface, error) {
 	if err != nil {
 		return nil, err
 	}
+	rank := make(map[string]int, len(el))
+	for _, i := range el {
+		rank[i.Name] = mediumOf(i).rank()
+	}
+	slices.SortStableFunc(el, func(a, b Interface) int { return rank[a.Name] - rank[b.Name] })
 	var out []*transport.Interface
 	for _, i := range el {
 		flags := net.FlagUp | net.FlagRunning
@@ -222,6 +236,35 @@ func (n *Net) OnLink(ip netip.Addr) bool {
 		}
 	}
 	return false
+}
+
+func (n *Net) Medium(name string) Medium {
+	el, _ := n.policy.Eligible()
+	for _, i := range el {
+		if i.Name == name {
+			return mediumOf(i)
+		}
+	}
+	return ""
+}
+
+func mediumOf(i Interface) Medium {
+	if i.Medium != "" {
+		return i.Medium
+	}
+	return systemMedium(i.Name)
+}
+
+func (m Medium) rank() int {
+	switch m {
+	case Cable:
+		return 0
+	case WiFi:
+		return 1
+	case Mobile:
+		return 3
+	}
+	return 2
 }
 
 func (n *Net) Lost(name string) bool {

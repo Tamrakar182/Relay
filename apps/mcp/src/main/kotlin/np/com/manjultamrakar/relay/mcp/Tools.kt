@@ -213,6 +213,8 @@ private fun describe(d: Device): JsonObject = buildJsonObject {
     put("state", d.state.name)
     d.path?.let { p ->
         put("path", p.kind.name)
+        p.medium?.let { put("thisDeviceUses", it.name) }
+        p.ipv6?.let { put("ipVersion", if (it) 6 else 4) }
         p.roundTrip?.let { put("roundTripMs", it.inWholeMicroseconds / 1000.0) }
     }
     d.lastError?.let { put("lastError", it.message) }

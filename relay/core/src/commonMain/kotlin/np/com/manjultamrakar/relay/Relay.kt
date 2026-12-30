@@ -365,6 +365,8 @@ public class Relay private constructor(internal val config: RelayConfig) {
                     (link.status.value as? LinkStatus.Up)?.path?.let {
                         attrs["path"] = it.kind.name
                         attrs["coordination"] = it.coordination ?: ""
+                        it.medium?.let { m -> attrs["medium"] = m.name }
+                        it.ipv6?.let { v6 -> attrs["ip"] = if (v6) "6" else "4" }
                     }
                     adopt(r, link, control, hello, initiator = r.active.deviceId)
                 } catch (e: Throwable) {

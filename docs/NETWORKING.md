@@ -25,7 +25,12 @@ Interfaces that may carry data: `en*` on macOS; `en*`, `eth*`, `wl*` on Linux; o
 the system reports as Wi-Fi, mobile or Ethernet and not VPN. Unknown desktop interfaces are refused.
 
 `DataPath.kind` is `DirectLan` if the peer's address is private or on this device's subnet,
-otherwise `DirectInternet`. Both are direct.
+otherwise `DirectInternet`. Both are direct. `DataPath.ipv6` says which addresses carry the data, and
+`DataPath.medium` whether this device uses Wi-Fi, mobile data or a cable, as reported by its system.
+The other device may use something else. A phone sharing its mobile data over Wi-Fi counts as Wi-Fi,
+and over USB as a cable.
+
+If several networks reach the other device, a cable is preferred, then Wi-Fi, and mobile data last.
 
 Sockets are bound to their interface. Android refuses that while a VPN that apps may not bypass is
 on, such as Tailscale's. Relay then leaves the socket to the system's own routes, and before sending

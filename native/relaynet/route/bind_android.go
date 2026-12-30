@@ -27,3 +27,5 @@ func bindSocket(fd uintptr, i Interface, _ bool) error {
 }
 
 func windowsPhysical(string) bool { return false }
+
+func systemMedium(string) Medium { return "" }

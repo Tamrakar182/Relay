@@ -64,7 +64,11 @@ internal fun describe(d: Device): String {
                 DataPath.Kind.Usb -> "USB"
                 DataPath.Kind.Simulated -> "Simulated"
             }
-            p.roundTrip?.let { "$kind · ${maxOf(1, it.inWholeMilliseconds)} ms" } ?: kind
+            listOfNotNull(
+                kind,
+                "Mobile data".takeIf { p.medium == DataPath.Medium.Mobile },
+                p.roundTrip?.let { "${maxOf(1, it.inWholeMilliseconds)} ms" },
+            ).joinToString(" · ")
         }
         ConnectionState.Paused -> "Waiting for a direct connection"
         ConnectionState.Connecting -> "Connecting"

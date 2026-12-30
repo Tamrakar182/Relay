@@ -51,7 +51,8 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
                     Group {
                             Fact("Now", describe(d))
                             d.path?.let { p ->
-                                Fact("Network", p.networkInterface)
+                                Fact("This device uses", networkName(p))
+                                p.ipv6?.let { Fact("Address type", if (it) "IPv6" else "IPv4") }
                                 Fact("Found through", when (p.coordination) {
                                     "lan" -> if (p.kind == DataPath.Kind.DirectInternet) "Its last known internet address" else "The local network"
                                     "system-tailscale", "tailscale" -> "Tailscale. The data doesn't go through it."
@@ -91,6 +92,13 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
             }
         }
     }
+}
+
+internal fun networkName(p: DataPath): String = when (p.medium) {
+    DataPath.Medium.WiFi -> "Wi-Fi (${p.networkInterface})"
+    DataPath.Medium.Mobile -> "Mobile data (${p.networkInterface})"
+    DataPath.Medium.Cable -> "Cable (${p.networkInterface})"
+    null -> p.networkInterface
 }
 
 private fun milliseconds(d: Duration) = "${(d.inWholeMicroseconds / 100) / 10.0} ms"

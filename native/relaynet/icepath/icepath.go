@@ -23,12 +23,13 @@ type Config struct {
 }
 
 type Path struct {
-	Interface  string `json:"interface"`
-	LocalType  string `json:"localType"`
-	RemoteType string `json:"remoteType"`
-	IPv6       bool   `json:"ipv6"`
-	Local      bool   `json:"local"`
-	Simulated  bool   `json:"simulated,omitempty"`
+	Interface  string       `json:"interface"`
+	Medium     route.Medium `json:"medium,omitempty"`
+	LocalType  string       `json:"localType"`
+	RemoteType string       `json:"remoteType"`
+	IPv6       bool         `json:"ipv6"`
+	Local      bool         `json:"local"`
+	Simulated  bool         `json:"simulated,omitempty"`
 }
 
 type Agent struct {
@@ -135,5 +136,8 @@ func (a *Agent) Verify(local, remote ice.Candidate) (Path, error) {
 		return p, fail.New(fail.DisallowedPath, "selected path has no local address")
 	}
 	p.Interface, err = a.net.Verify(netip.AddrPortFrom(ip, uint16(port)))
+	if err == nil {
+		p.Medium = a.net.Medium(p.Interface)
+	}
 	return p, err
 }

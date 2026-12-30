@@ -223,7 +223,8 @@ private suspend fun CoroutineScope.execute(relay: Relay, command: String, args: 
 
 private fun describe(d: Device): String {
     val p = d.path?.takeIf { d.state == ConnectionState.Connected } ?: return "${d.name}: ${d.state}"
-    return "${d.name}: ${d.state}, ${p.kind} through ${p.networkInterface}, found by ${p.coordination}"
+    val network = listOfNotNull(p.networkInterface, p.medium?.name, p.ipv6?.let { if (it) "IPv6" else "IPv4" }).joinToString(" ")
+    return "${d.name}: ${d.state}, ${p.kind} through $network, found by ${p.coordination}"
 }
 
 private suspend fun printInvitation(relay: Relay) {

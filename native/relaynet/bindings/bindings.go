@@ -157,13 +157,14 @@ func rn_set_interfaces(p unsafe.Pointer, n C.int64_t) C.int64_t {
 		MTU    int            `json:"mtu"`
 		Addrs  []netip.Prefix `json:"addrs"`
 		Handle int64          `json:"handle"`
+		Medium route.Medium   `json:"medium"`
 	}
 	if json.Unmarshal(view(p, n), &in) != nil {
 		return -C.int64_t(fail.InvalidArgument)
 	}
 	list := make([]route.Interface, len(in))
 	for i, v := range in {
-		list[i] = route.Interface{Name: v.Name, Index: v.Index, MTU: v.MTU, Addrs: v.Addrs, NetworkHandle: v.Handle}
+		list[i] = route.Interface{Name: v.Name, Index: v.Index, MTU: v.MTU, Addrs: v.Addrs, NetworkHandle: v.Handle, Medium: v.Medium}
 	}
 	mu.Lock()
 	interfaces, haveIfs = list, true

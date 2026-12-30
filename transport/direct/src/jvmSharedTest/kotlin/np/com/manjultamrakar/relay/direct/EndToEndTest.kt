@@ -62,6 +62,7 @@ class EndToEndTest {
                 println("$coordination: $path")
                 assertEquals(coordination, path.coordination)
                 assertEquals(DataPath.Kind.DirectLan, path.kind)
+                assertTrue(path.medium != null && path.ipv6 != null, "$path")
 
                 assertTrue(a.send(b.deviceId!!, "build.completed", BuildCompleted("Collector", 12000)).processed)
                 assertEquals(BuildCompleted("Collector", 12000), got)

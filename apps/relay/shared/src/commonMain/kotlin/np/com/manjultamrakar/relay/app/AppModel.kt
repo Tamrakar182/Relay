@@ -330,6 +330,7 @@ class AppModel(private val platform: AppPlatform) {
         val events = relay.diagnostics.events.replayCache.filter { it.peer == d.id.short || it.peer == null }.takeLast(200)
         val now = listOf(
             "state" to d.state.name, "error" to d.lastError?.name, "path" to d.path?.kind?.name, "interface" to d.path?.networkInterface,
+            "medium" to d.path?.medium?.name, "ip version" to d.path?.ipv6?.let { if (it) "6" else "4" },
             "found by" to d.path?.coordination, "round trip" to (totals?.roundTrip ?: d.path?.roundTrip)?.toString(), "other device" to d.platform.name,
             "sent" to totals?.let { "${it.bytesSent} bytes" }, "received" to totals?.let { "${it.bytesReceived} bytes" },
             "packets lost" to totals?.let { "${it.packetsLost} of ${it.packetsSent} sent (${lossPercent(it)})" },

@@ -17,6 +17,16 @@ func bindSocket(fd uintptr, i Interface, v6 bool) error {
 }
 
 func windowsPhysical(name string) bool {
+	_, ok := windowsAdapter(name)
+	return ok
+}
+
+func systemMedium(name string) Medium {
+	m, _ := windowsAdapter(name)
+	return m
+}
+
+func windowsAdapter(name string) (Medium, bool) {
 	const flags = windows.GAA_FLAG_SKIP_ANYCAST | windows.GAA_FLAG_SKIP_MULTICAST | windows.GAA_FLAG_SKIP_DNS_SERVER
 	size := uint32(32 << 10)
 	for range 3 {
@@ -27,24 +37,28 @@ func windowsPhysical(name string) bool {
 			continue
 		}
 		if err != nil {
-			return false
+			return "", false
 		}
 		for a := first; a != nil; a = a.Next {
 			if windows.UTF16PtrToString(a.FriendlyName) != name {
 				continue
 			}
 			if a.IfType != windows.IF_TYPE_ETHERNET_CSMACD && a.IfType != windows.IF_TYPE_IEEE80211 {
-				return false
+				return "", false
+			}
+			medium := Cable
+			if a.IfType == windows.IF_TYPE_IEEE80211 {
+				medium = WiFi
 			}
 			var row windows.MibIfRow2
 			row.InterfaceIndex = a.IfIndex
 			if windows.GetIfEntry2Ex(windows.MibIfEntryNormal, &row) != nil {
-				return false
+				return "", false
 			}
 			const hardware, connector = 1 << 0, 1 << 2
-			return row.InterfaceAndOperStatusFlags&(hardware|connector) == hardware|connector
+			return medium, row.InterfaceAndOperStatusFlags&(hardware|connector) == hardware|connector
 		}
-		return false
+		return "", false
 	}
-	return false
+	return "", false
 }

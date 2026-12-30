@@ -113,10 +113,14 @@ Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
   engine. The example app shows them under connection details and in its report, `relay_test_connection`
   returns them, and each ended connection leaves a `connection` event in the trace.
 
+- Paths say whether this device uses Wi-Fi, mobile data or a cable, and IPv4 or IPv6: Wi-Fi on the Mac,
+  Wi-Fi and mobile on an Android 11 emulator, all over IPv4.
+
 The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
 
 ## Not verified
 
+- Telling Wi-Fi from a cable on Linux and Windows, where it only compiles, and a cable or IPv6 anywhere.
 - Connection statistics on Android and on a network that really loses packets.
 - Faster reconnecting on a real phone, and what the added network checks cost in battery.
 - Embedded Tailscale with Headscale, and its battery use.
@@ -174,6 +178,8 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Bugs found by running on real systems
 
+- With Wi-Fi and mobile data both on, the one Android connected first was used, so files could go over
+  mobile data. Mobile data is now the last choice: on the emulator, 4 of 4 runs chose it before and 0 of 3 after.
 - A file edited while it was being sent could arrive as a mix of both versions. It now fails with
   `SourceChanged`. Files picked on Android still can't be checked.
 - A paired device kept showing the name the other one had when they paired.

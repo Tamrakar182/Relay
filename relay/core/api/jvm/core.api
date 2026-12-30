@@ -36,17 +36,21 @@ public final class np/com/manjultamrakar/relay/ConnectionStatistics {
 }
 
 public final class np/com/manjultamrakar/relay/DataPath {
-	public synthetic fun <init> (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Medium;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Medium;Ljava/lang/Boolean;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lnp/com/manjultamrakar/relay/DataPath$Kind;
 	public final fun component3-FghU774 ()Lkotlin/time/Duration;
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy-5_5nbZA (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;)Lnp/com/manjultamrakar/relay/DataPath;
-	public static synthetic fun copy-5_5nbZA$default (Lnp/com/manjultamrakar/relay/DataPath;Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;ILjava/lang/Object;)Lnp/com/manjultamrakar/relay/DataPath;
+	public final fun component5 ()Lnp/com/manjultamrakar/relay/DataPath$Medium;
+	public final fun component6 ()Ljava/lang/Boolean;
+	public final fun copy-fUqyM7Y (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Medium;Ljava/lang/Boolean;)Lnp/com/manjultamrakar/relay/DataPath;
+	public static synthetic fun copy-fUqyM7Y$default (Lnp/com/manjultamrakar/relay/DataPath;Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Medium;Ljava/lang/Boolean;ILjava/lang/Object;)Lnp/com/manjultamrakar/relay/DataPath;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCoordination ()Ljava/lang/String;
+	public final fun getIpv6 ()Ljava/lang/Boolean;
 	public final fun getKind ()Lnp/com/manjultamrakar/relay/DataPath$Kind;
+	public final fun getMedium ()Lnp/com/manjultamrakar/relay/DataPath$Medium;
 	public final fun getNetworkInterface ()Ljava/lang/String;
 	public final fun getRoundTrip-FghU774 ()Lkotlin/time/Duration;
 	public fun hashCode ()I
@@ -61,6 +65,15 @@ public final class np/com/manjultamrakar/relay/DataPath$Kind : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lnp/com/manjultamrakar/relay/DataPath$Kind;
 	public static fun values ()[Lnp/com/manjultamrakar/relay/DataPath$Kind;
+}
+
+public final class np/com/manjultamrakar/relay/DataPath$Medium : java/lang/Enum {
+	public static final field Cable Lnp/com/manjultamrakar/relay/DataPath$Medium;
+	public static final field Mobile Lnp/com/manjultamrakar/relay/DataPath$Medium;
+	public static final field WiFi Lnp/com/manjultamrakar/relay/DataPath$Medium;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lnp/com/manjultamrakar/relay/DataPath$Medium;
+	public static fun values ()[Lnp/com/manjultamrakar/relay/DataPath$Medium;
 }
 
 public final class np/com/manjultamrakar/relay/DatagramFlow : java/lang/AutoCloseable {
