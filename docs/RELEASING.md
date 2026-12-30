@@ -43,7 +43,8 @@ and bug form send people there.
 
 ## Each release
 
-1. Set `versionName` in `gradle.properties` and give it a section in `CHANGELOG.md`, which becomes the
+1. Run `scripts/test-android.sh` with an emulator: CI doesn't test the real engine on Android. It uses
+   every connected device, phones too. Set `versionName` in `gradle.properties` and give it a section in `CHANGELOG.md`, which becomes the
    release notes. Android's version code follows from the version.
 2. Try the Mac files: `gh workflow run mac-app.yml`. CI doesn't build them.
 3. When CI is green on `main`, tag that commit `v<version>` and push the tag. The Release workflow
@@ -61,7 +62,7 @@ Homebrew's files hold the checksums of those in the release. If you ever replace
 
 |               | Starts                          | Runs on |                                                                                 |
 |---------------|---------------------------------|---------|---------------------------------------------------------------------------------|
-| `ci.yml`      | Pushes to `main`, pull requests | Linux   | Engine, SDK on a simulated network, Android app, the real engine on an emulator |
+| `ci.yml`      | Pushes to `main`, pull requests | Linux   | Engine, SDK on a simulated network, Android app                                 |
 | `release.yml` | A `v*` tag                      | Linux   | Signs and publishes the Android app                                             |
 | `mac-app.yml` | By hand                         | Mac     | All Mac tests, the files below that need a Mac, and Homebrew                    |
 

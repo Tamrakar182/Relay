@@ -17,13 +17,13 @@ Relay is a Kotlin Multiplatform SDK for building that into your own app, and an 
 and Android that uses it.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-transfers-dark.png">
-  <img src="docs/images/mac-transfers-light.png" alt="The Mac app sending a video to a phone, with a progress bar, speed and time left" width="800">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-send-dark.png">
+  <img src="docs/images/mac-send-light.png" alt="The Mac app, ready to send, with a phone among its favorites" width="800">
 </picture>
 
 <table><tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-devices-dark.png"><img src="docs/images/android-devices-light.png" alt="The Android app connected to a Mac over the local network" width="100%"></picture></td>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-transfers-dark.png"><img src="docs/images/android-transfers-light.png" alt="The Android app receiving a video from the Mac" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-send-dark.png"><img src="docs/images/android-send-light.png" alt="The Android app connected to a Mac over the local network" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-receive-dark.png"><img src="docs/images/android-receive-light.png" alt="The Android app receiving a video from the Mac" width="100%"></picture></td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-clipboard-dark.png"><img src="docs/images/android-clipboard-light.png" alt="Text and a link sent from the Mac, in the clipboard history" width="100%"></picture></td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-shelf-dark.png"><img src="docs/images/android-shelf-light.png" alt="Files and text on the Mac&#39;s shelf, ready to fetch" width="100%"></picture></td>
 </tr></table>

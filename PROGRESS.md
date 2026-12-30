@@ -84,11 +84,14 @@ emulators with Android 10 and 17 (`AppOnDeviceTest`). The app inside the DMG sta
 built it. The Homebrew formulas and cask install v0.1.0 from its release; the command-line tool
 starts and the MCP server answers a client's first message.
 
-On GitHub, `ci.yml` passes on `main`: the engine's Go tests on Linux, the simulated-network tests, and
-the real engine on an Android 10 emulator. `release.yml` published 0.1.0, 0.2.0 and 0.3.0. Their Mac
+On GitHub, `ci.yml` runs the engine's Go tests on Linux, the simulated-network tests and the Android build.
+It no longer tests the real engine on an emulator, because those tests kept failing there: a speed test ran
+out of time, and a device was sometimes refused when it dialed within milliseconds of the invitation being
+made. The second has not been fixed. Here, `StreamsTest` and `EndToEndTest` passed 6 of 6 runs on an Android 10
+emulator, and 3 of 6 whole runs passed while an emulator and a phone were tested at once. `release.yml` published 0.1.0, 0.2.0 and 0.3.0. Their Mac
 files and Homebrew were updated by hand from a Mac. The SDK 0.2.0 is on Maven Central; 0.3.0 isn't.
 
-Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
+Since 0.3.0, on the Mac and on emulators with Android 10 and 17:
 
 - Stream priorities: beside a 100 MB stream over the real engine, a second one moved 95 to 103 MB with
   equal priority and 32 to 71 MB with a lower one. Loopback is limited by the processor, so the gap is

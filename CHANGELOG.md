@@ -1,11 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
+The app:
+
+- Send files, folders and text to any device on the same network, without pairing. The other person is asked first. Paired devices are now called favorites: they also work from other networks, share the clipboard and shelf, and can send without asking.
+- Works with LocalSend: each app sees the other and can send to it. You can turn this off in Settings.
+- **While it runs, the app now shows this device's name to everyone on the network.** Turn off "Visible to everyone nearby" in Settings to stop that.
+- New Send and Receive tabs. Choose what to send, then tap everyone who should get it.
+- Every transfer shows its time. Tap one for its start and end, speed, files and folder.
+- Choose this device's name.
+- Connection details show the speed, lost packets, network type and more, with a report you can copy.
+- It reconnects and resumes sooner after a network change, and prefers Wi-Fi over mobile data.
+- On Android, Quit now ends the app.
+
+The SDK:
+
+- `guestPermissions`, `relay.guests` and `relay.connectNearby(…)` let devices on the same network use chosen services without pairing. Nothing is open to them unless you set it.
+- Connection statistics, and paths that say which kind of network they use.
+- Two STUN servers by default instead of one: Cloudflare's and Google's.
 - Streams can have a priority: `StreamOptions(priority = …)`, and `transfers.send(…, priority = …)`. A higher one always goes first. Relay's own control messages are now `High`; everything else stays `Normal` unless you change it.
 - Datagrams: small packets that aren't resent if they get lost, with `relay.onDatagrams(…)` and `relay.datagrams(…)`, or in a service. At most 1,100 bytes. `send` says whether each one was sent. If the other device has an older version, opening fails with the new error `Unsupported`.
 - Embedded Tailscale, off unless you ask for it: `direct { tailscale { … } }` joins a Tailscale or Headscale network from inside the app to find your devices. Data still goes over a direct path only.
-- Tailscale in the app, under Settings, Other networks. In `relay` and `relay-mcp` it is `--tailscale`, and `relay-mcp login` joins first. Each also takes the address of a Headscale server.
+- Tailscale is also in the app, under Settings, Other networks. In `relay` and `relay-mcp` it is `--tailscale`, and `relay-mcp login` joins first. Each also takes the address of a Headscale server.
 - A device that gets a new address while connected, for example by joining a tailnet, now tells the others within 30 seconds.
 - If the Tailscale app already runs on both devices, they find each other through it more reliably: a device keeps its port across restarts, and Tailscale addresses are shared first. There is nothing to log in to.
 - Double-clicking the title bar of the Mac app restores its size too, not only expands it.

@@ -6,7 +6,7 @@ sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 tool() { find "$sdk/build-tools" -name "$1" -type f | sort -V | tail -1; }
 fail() { echo "::error::$1" >&2; exit 1; }
 
-expected="ACCESS_NETWORK_STATE CAMERA CHANGE_NETWORK_STATE FOREGROUND_SERVICE FOREGROUND_SERVICE_CONNECTED_DEVICE INTERNET POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED"
+expected="ACCESS_NETWORK_STATE ACCESS_WIFI_STATE CAMERA CHANGE_NETWORK_STATE CHANGE_WIFI_MULTICAST_STATE FOREGROUND_SERVICE FOREGROUND_SERVICE_CONNECTED_DEVICE INTERNET POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED"
 badging=$("$(tool aapt2)" dump badging "$apk")
 permissions=$(sed -n "s/^uses-permission[^']*'android\.permission\.\([A-Z_]*\)'.*/\1/p" <<< "$badging" | sort -u | xargs)
 [[ $permissions == "$expected" ]] || fail "The app's permissions changed: $permissions"
