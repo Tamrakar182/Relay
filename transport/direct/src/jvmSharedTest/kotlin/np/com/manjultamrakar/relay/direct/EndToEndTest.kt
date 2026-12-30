@@ -34,6 +34,8 @@ import kotlin.time.Duration.Companion.seconds
 data class BuildCompleted(val project: String, val durationMs: Long)
 
 class EndToEndTest {
+    private val systemNetwork = setOf("lan", "system-tailscale")
+
     @Before
     fun needsDirectSockets() = assumeTrue("a VPN forbids direct sockets", directAllowed())
 
@@ -45,7 +47,7 @@ class EndToEndTest {
         directForTest(block)
     }
 
-    private fun scenario(coordination: String, block: DirectBuilder.() -> Unit) = runBlocking(Dispatchers.Default) {
+    private fun scenario(coordination: Set<String>, block: DirectBuilder.() -> Unit) = runBlocking(Dispatchers.Default) {
         val dir = File.createTempFile("relay", "").apply { delete(); mkdirs() }
         val a = device("Desktop", block)
         val b = device("Phone", block)
@@ -60,7 +62,7 @@ class EndToEndTest {
                 a.pairing.accept(b.pairing.createInvite())
                 val path = a.devices.first { it.singleOrNull()?.path != null }.single().path!!
                 println("$coordination: $path")
-                assertEquals(coordination, path.coordination)
+                assertTrue(path.coordination in coordination, "$path")
                 assertEquals(DataPath.Kind.DirectLan, path.kind)
                 assertTrue(path.medium != null && path.ipv6 != null, "$path")
 
@@ -101,12 +103,12 @@ class EndToEndTest {
     }.digest()
 
     @Test
-    fun overLan() = scenario("lan") { lan(); stunServers() }
+    fun overLan() = scenario(systemNetwork) { lan(); stunServers() }
 
     @Test
     fun overTailcat() {
         if (!liveTests()) return
-        scenario("tailcat") { tailcat() }
+        scenario(setOf("tailcat")) { tailcat() }
     }
 
     @Test
@@ -122,7 +124,7 @@ class EndToEndTest {
                 assertEquals("Phone", d.name)
                 assertEquals(a.pairing.pairNearby(d.id) { true }.verificationCode, there)
                 open.cancel()
-                assertEquals("lan", a.devices.first { it.singleOrNull()?.path != null }.single().path!!.coordination)
+                assertTrue(a.devices.first { it.singleOrNull()?.path != null }.single().path!!.coordination in systemNetwork)
                 a.disconnect(d.id)
                 a.connect(d.id)
             }
@@ -172,7 +174,7 @@ class EndToEndTest {
             withTimeout(50.seconds) {
                 a.start(); first.start()
                 a.pairing.accept(first.pairing.createInvite())
-                assertEquals("lan", a.devices.first { it.singleOrNull()?.path != null }.single().path!!.coordination)
+                assertTrue(a.devices.first { it.singleOrNull()?.path != null }.single().path!!.coordination in systemNetwork)
                 first.stop()
                 store.remove("lan-port")
                 val second = b()

@@ -150,8 +150,6 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 - `endingOnEitherSideReachesTheOther` fails now and then on the Mac (1 in 15 runs before the device
   name change). It expects a datagram sent just before the end to arrive, and it sometimes doesn't.
 - `WindowTest` failed once while a release build ran beside it, and passed 4 of 4 runs alone.
-- `EndToEndTest.overLan` fails now and then on a Mac with Tailscale running (2 of 7 runs), because the
-  peer's Tailscale address answers first. The path is direct either way.
 - Priorities and datagrams on a real network. Their numbers come from one computer.
 - On the Android 10 emulator, the slowest message beside a bulk stream took 96 ms in both runs, more
   than the 11 ms measured earlier. The median was 5 to 6 ms. The old version wasn't measured again
