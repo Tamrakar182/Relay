@@ -455,9 +455,10 @@ func rn_session_info(h C.int64_t, out unsafe.Pointer, n C.int64_t) C.int64_t {
 		RTT           time.Duration  `json:"rttNs"`
 		BytesSent     uint64         `json:"bytesSent"`
 		BytesReceived uint64         `json:"bytesReceived"`
+		PacketsSent   uint64         `json:"packetsSent"`
 		PacketsLost   uint64         `json:"packetsLost"`
 		EndCode       int            `json:"endCode"`
-	}{s.Path(), s.Timing(), st.SmoothedRTT, uint64(st.BytesSent), uint64(st.BytesReceived), uint64(st.PacketsLost), end})
+	}{s.Path(), s.Timing(), st.SmoothedRTT, uint64(st.BytesSent), uint64(st.BytesReceived), uint64(st.PacketsSent), uint64(st.PacketsLost), end})
 	if err != nil {
 		return code(err)
 	}

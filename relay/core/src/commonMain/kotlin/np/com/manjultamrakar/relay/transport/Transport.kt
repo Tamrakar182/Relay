@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import np.com.manjultamrakar.relay.ConnectionStatistics
 import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.RelayStore
@@ -61,6 +62,9 @@ public interface Link {
 
     /** The next datagram, or null once the link ended. */
     public suspend fun receiveDatagram(): ByteArray? = null
+
+    /** Null if the transport doesn't count. Keeps the last values after the link ends. */
+    public fun statistics(): ConnectionStatistics? = null
     public fun close()
 }
 

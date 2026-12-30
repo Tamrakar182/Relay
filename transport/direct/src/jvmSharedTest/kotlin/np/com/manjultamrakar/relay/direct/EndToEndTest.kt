@@ -75,6 +75,12 @@ class EndToEndTest {
                 a.disconnect(b.deviceId!!)
                 a.devices.first { it.single().state != ConnectionState.Connected }
                 t.await()
+                val s = a.statistics(b.deviceId!!)!!
+                println("$coordination: $s")
+                assertTrue(s.bytesSent > 1_000_000 && s.packetsSent > 1000 && s.packetsLost in 0..s.packetsSent, "$s")
+                for (time in listOf(s.roundTrip, s.negotiation, s.pathSearch, s.handshake)) assertTrue(time!!.isPositive(), "$s")
+                val ended = a.diagnostics.events.first { it.name == "connection" }
+                assertTrue(ended.attributes.getValue("bytesSent").toLong() > 1_000_000, "$ended")
                 assertContentEquals(digest(file), digest(File(dir, "inbox/video.mp4")))
 
                 val trace = a.diagnostics.export()

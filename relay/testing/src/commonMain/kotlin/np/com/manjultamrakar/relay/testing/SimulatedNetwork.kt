@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import np.com.manjultamrakar.relay.ConnectionStatistics
 import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.InMemoryStore
@@ -110,11 +111,12 @@ public class SimulatedNetwork {
         private val incoming = Channel<RelayStream>(Channel.UNLIMITED)
         private val streams = MutableStateFlow<Set<Pipe>>(emptySet())
         private val sending = MutableStateFlow<List<StreamPriority>>(emptyList())
+        private val sent = MutableStateFlow(0L)
 
         override suspend fun open(): RelayStream {
             if (status.value == LinkStatus.Down) throw RelayException(RelayError.ConnectionLost)
-            val a = Pipe(sending)
-            val b = Pipe(other.sending)
+            val a = Pipe(sending, sent)
+            val b = Pipe(other.sending, other.sent)
             streams.update { it + a + b }
             if (other.incoming.trySend(End(read = a, write = b)).isFailure) throw RelayException(RelayError.ConnectionLost)
             return End(read = b, write = a)
@@ -136,6 +138,10 @@ public class SimulatedNetwork {
 
         override suspend fun receiveDatagram(): ByteArray? = datagrams.receiveCatching().getOrNull()
 
+        override fun statistics() = ConnectionStatistics(sent.value, other.sent.value, packets(sent.value), 0, latency * 2)
+
+        private fun packets(bytes: Long) = (bytes + PACKET - 1) / PACKET
+
         fun setPaused(value: Boolean) {
             status.update { if (it == LinkStatus.Down) it else if (value) LinkStatus.Paused else up }
         }
@@ -154,7 +160,7 @@ public class SimulatedNetwork {
         }
     }
 
-    private inner class Pipe(private val sending: MutableStateFlow<List<StreamPriority>>) {
+    private inner class Pipe(private val sending: MutableStateFlow<List<StreamPriority>>, private val sent: MutableStateFlow<Long>) {
         @Volatile
         var priority = StreamPriority.Normal
         private val data = Channel<ByteArray>(8)
@@ -172,6 +178,7 @@ public class SimulatedNetwork {
                 throw RelayException(RelayError.ConnectionLost)
             }
             _delivered.update { it + b.size }
+            sent.update { it + b.size }
         }
 
         private suspend fun takeTurn(time: Duration) {
@@ -244,6 +251,7 @@ public class SimulatedNetwork {
 
     private companion object {
         const val CHUNK = 64 * 1024
+        const val PACKET = 1200
         val BETWEEN_WRITES = 2.milliseconds
     }
 }

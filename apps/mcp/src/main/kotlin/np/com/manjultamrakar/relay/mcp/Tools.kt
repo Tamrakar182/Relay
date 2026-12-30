@@ -23,6 +23,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import np.com.manjultamrakar.relay.ConnectionState
+import np.com.manjultamrakar.relay.ConnectionStatistics
 import np.com.manjultamrakar.relay.Device
 import np.com.manjultamrakar.relay.Relay
 import np.com.manjultamrakar.relay.RelayException
@@ -112,10 +113,13 @@ internal fun relayServer(relay: Relay, roots: List<File>, allowText: Boolean, as
             put("services", buildJsonArray { d.services.sorted().forEach { add(JsonPrimitive(it)) } })
         }
     }
-    tool("relay_test_connection", "Connects to a device directly and measures the round trip. Sends no data.", which) { a ->
+    tool("relay_test_connection", "Connects to a device directly and measures the round trip. Also gives the connection's totals so far, with packets lost among those sent, and how long its setup took. Sends no data.", which) { a ->
         val d = relay.find(a.getValue("device"))
         relay.connect(d.id)
-        describe(relay.find(d.id.value))
+        buildJsonObject {
+            describe(relay.find(d.id.value)).forEach { (k, v) -> put(k, v) }
+            relay.statistics(d.id)?.let { put("connection", describe(it)) }
+        }
     }
     tool("relay_get_transfers", "Lists file transfers started since this server began.") {
         buildJsonArray { relay.transfers.all.value.forEach { add(describe(it, relay)) } }
@@ -190,6 +194,16 @@ private fun describe(s: TailscaleStatus?): String = when (s) {
     TailscaleStatus.NeedsApproval -> "The network's administrator has to approve this device."
     is TailscaleStatus.NeedsLogin -> "Not logged in. The person has to stop this server and run: relay-mcp login"
     TailscaleStatus.Failed -> "Failed to start"
+}
+
+private fun describe(s: ConnectionStatistics): JsonObject = buildJsonObject {
+    put("bytesSent", s.bytesSent)
+    put("bytesReceived", s.bytesReceived)
+    put("packetsSent", s.packetsSent)
+    put("packetsLost", s.packetsLost)
+    for ((name, time) in listOf("roundTripMs" to s.roundTrip, "negotiationMs" to s.negotiation, "pathSearchMs" to s.pathSearch, "handshakeMs" to s.handshake)) {
+        if (time != null) put(name, time.inWholeMicroseconds / 1000.0)
+    }
 }
 
 private fun describe(d: Device): JsonObject = buildJsonObject {

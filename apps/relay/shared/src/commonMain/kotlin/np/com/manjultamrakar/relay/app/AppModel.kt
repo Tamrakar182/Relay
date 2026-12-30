@@ -326,10 +326,14 @@ class AppModel(private val platform: AppPlatform) {
     fun allow(d: Device, p: Permission, on: Boolean) = run { relay.setPermissions(d.id, if (on) d.permissions + p else d.permissions - p) }
 
     fun copyReport(d: Device) = run {
+        val totals = relay.statistics(d.id)
         val events = relay.diagnostics.events.replayCache.filter { it.peer == d.id.short || it.peer == null }.takeLast(200)
         val now = listOf(
             "state" to d.state.name, "error" to d.lastError?.name, "path" to d.path?.kind?.name, "interface" to d.path?.networkInterface,
-            "found by" to d.path?.coordination, "round trip" to d.path?.roundTrip?.toString(), "other device" to d.platform.name,
+            "found by" to d.path?.coordination, "round trip" to (totals?.roundTrip ?: d.path?.roundTrip)?.toString(), "other device" to d.platform.name,
+            "sent" to totals?.let { "${it.bytesSent} bytes" }, "received" to totals?.let { "${it.bytesReceived} bytes" },
+            "packets lost" to totals?.let { "${it.packetsLost} of ${it.packetsSent} sent (${lossPercent(it)})" },
+            "negotiation" to totals?.negotiation?.toString(), "path search" to totals?.pathSearch?.toString(), "handshake" to totals?.handshake?.toString(),
         ).mapNotNull { (k, v) -> v?.let { "$k: $it" } }
         platform.clipboard.write(ClipContent(now.joinToString("\n") + "\n" + events.joinToString("\n") { json.encodeToString(it) }))
         say("Copied the report")

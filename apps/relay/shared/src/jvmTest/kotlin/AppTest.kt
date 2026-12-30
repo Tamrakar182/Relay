@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import np.com.manjultamrakar.relay.ConnectionState
+import np.com.manjultamrakar.relay.ConnectionStatistics
 import np.com.manjultamrakar.relay.InMemoryStore
 import np.com.manjultamrakar.relay.RelayConfig
 import androidx.compose.ui.graphics.luminance
@@ -174,6 +175,18 @@ class AppTest {
         mac.model.devices.first { it.single().name == "Kitchen Phone" }
         while ("Kitchen Phone" !in mac.platform.saved.get("peers")!!.decodeToString()) delay(5)
         again.stop()
+    }
+
+    @Test
+    fun trafficIsMeasuredPerConnection() {
+        fun totals(sent: Long, received: Long, packets: Long = 0, lost: Long = 0) = ConnectionStatistics(sent, received, packets, lost)
+        fun rates(before: ConnectionStatistics?, now: ConnectionStatistics) = trafficBetween(before, now, 2.seconds).let { it.sentPerSecond to it.receivedPerSecond }
+        assertEquals(0L to 0L, rates(null, totals(5000, 5000)))
+        assertEquals(2000L to 500L, rates(totals(1000, 0), totals(5000, 1000)))
+        assertEquals(0L to 0L, rates(totals(9000, 9000), totals(100, 100)))
+        for ((lost, text) in listOf(0L to "0%", 1L to "under 0.01%", 500L to "0.50%", 6_123L to "6.12%", 100_000L to "100.00%")) {
+            assertEquals(text, lossPercent(totals(0, 0, 100_000, lost)))
+        }
     }
 
     @Test
@@ -412,6 +425,7 @@ class AppTest {
         draw("connection", mac.model, 400, 820, then = Offset(500f, 530f)) { click(Offset(664f, 312f)) }
         mac.model.copyReport(mac.model.devices.value.single())
         while (mac.platform.copied?.text?.startsWith("state: Connected") != true) delay(5)
+        assertTrue("packets lost: 0 of " in mac.platform.copied!!.text!!)
         for (secret in listOf("Holiday", "Notes", "Pocket", "Studio", "kotlinlang")) assertTrue(secret !in mac.platform.copied!!.text!!, secret)
         for ((kind, w, h) in listOf(Triple("wide", 980, 680), Triple("phone", 400, 820))) for (tab in Tab.entries) {
             val theme = if (kind == "wide") Theme.Light else Theme.Dark

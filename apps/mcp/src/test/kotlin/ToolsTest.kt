@@ -100,7 +100,7 @@ class ToolsTest {
             c.tools(),
         )
         assertTrue("\"Phone\"" in c.tool("relay_list_devices"))
-        assertTrue("\"Connected\"" in c.tool("relay_test_connection", "device" to "phone"))
+        c.tool("relay_test_connection", "device" to "phone").let { assertTrue("\"Connected\"" in it && "\"packetsLost\"" in it, it) }
         assertTrue(c.tool("relay_test_connection", "device" to "nobody").startsWith("!"))
         assertTrue(c.tool("relay_test_connection").startsWith("!device is missing"))
         val events = Json.parseToJsonElement(c.tool("relay_get_diagnostics", "limit" to "5")).jsonArray

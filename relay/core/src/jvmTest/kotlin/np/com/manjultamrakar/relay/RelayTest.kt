@@ -134,6 +134,22 @@ class RelayTest {
     }
 
     @Test
+    fun connectionsAreCountedAndSummedUpWhenTheyEnd() = test {
+        two { a, b ->
+            a.serveEcho()
+            pair(a, b)
+            b.echo(a, "x".repeat(5000))
+            val s = b.statistics(a.deviceId!!)!!
+            assertTrue(s.bytesSent > 5000 && s.bytesReceived > 5000 && s.packetsSent > 4, "$s")
+            b.disconnect(a.deviceId!!)
+            val end = b.diagnostics.events.first { it.name == "connection" }
+            assertEquals(a.deviceId!!.short, end.peer)
+            assertTrue(end.attributes.getValue("bytesSent").toLong() >= s.bytesSent)
+            assertEquals("0", end.attributes["packetsLost"])
+        }
+    }
+
+    @Test
     fun pairsAndTalks() = test {
         var seen: PairingRequest? = null
         val a = testRelay("Desktop", net, setOf(echo)) { approvePairing = { seen = it; true } }

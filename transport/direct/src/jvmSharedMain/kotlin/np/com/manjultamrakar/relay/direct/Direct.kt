@@ -29,10 +29,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import np.com.manjultamrakar.relay.ConnectionStatistics
 import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.RelayConfig
@@ -366,6 +368,7 @@ private class NativeLink(
                 }
             } catch (_: NativeException) {
             } finally {
+                statistics()
                 status.value = LinkStatus.Down
                 session.close()
             }
@@ -412,7 +415,31 @@ private class NativeLink(
         null
     }
 
+    @Volatile
+    private var lastStatistics: ConnectionStatistics? = null
+
+    override fun statistics(): ConnectionStatistics? {
+        try {
+            val o = Json.parseToJsonElement(session.info()).jsonObject
+            val timing = o.getValue("timing").jsonObject
+            fun JsonObject.number(name: String) = getValue(name).jsonPrimitive.long
+            lastStatistics = ConnectionStatistics(
+                bytesSent = o.number("bytesSent"),
+                bytesReceived = o.number("bytesReceived"),
+                packetsSent = o.number("packetsSent"),
+                packetsLost = o.number("packetsLost"),
+                roundTrip = o.number("rttNs").nanoseconds,
+                negotiation = timing.number("coordinationNs").nanoseconds,
+                pathSearch = timing.number("iceNs").nanoseconds,
+                handshake = timing.number("quicNs").nanoseconds,
+            )
+        } catch (_: NativeException) {
+        }
+        return lastStatistics
+    }
+
     override fun close() {
+        statistics()
         status.value = LinkStatus.Down
         session.close()
     }

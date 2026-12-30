@@ -109,10 +109,15 @@ Since 0.3.0, not released, on the Mac and on emulators with Android 10 and 17:
   slow down hole punching on a simulated NAT. Resuming a file no longer reads the sent part again, if the
   source has a modification time; files picked on Android have none.
 
+- Connection statistics (bytes, packets sent and lost, round trip, setup times), on the Mac over the real
+  engine. The example app shows them under connection details and in its report, `relay_test_connection`
+  returns them, and each ended connection leaves a `connection` event in the trace.
+
 The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
 
 ## Not verified
 
+- Connection statistics on Android and on a network that really loses packets.
 - Faster reconnecting on a real phone, and what the added network checks cost in battery.
 - Embedded Tailscale with Headscale, and its battery use.
 - The example app's own device name on real devices and in a real tailnet. In a test on a simulated

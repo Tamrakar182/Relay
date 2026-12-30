@@ -64,6 +64,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 import kotlin.concurrent.Volatile
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -318,6 +319,27 @@ public class Relay private constructor(internal val config: RelayConfig) {
     /** Connects now, or returns at once if already connected. */
     public suspend fun connect(device: DeviceId) {
         linkTo(device)
+    }
+
+    /** Current totals for the open connection to [device], or null if there is none. */
+    public fun statistics(device: DeviceId): ConnectionStatistics? =
+        peers.value[device]?.link?.link?.takeIf { it.status.value != LinkStatus.Down }?.statistics()
+
+    private fun recordEnd(active: ActiveLink) {
+        val s = active.link.statistics() ?: return
+        val t = TraceContext.create()
+        val lasted = active.since.elapsedNow()
+        val attributes = buildMap {
+            put("bytesSent", s.bytesSent.toString())
+            put("bytesReceived", s.bytesReceived.toString())
+            put("packetsSent", s.packetsSent.toString())
+            put("packetsLost", s.packetsLost.toString())
+            for ((name, time) in listOf("roundTripMicros" to s.roundTrip, "negotiationMicros" to s.negotiation, "pathSearchMicros" to s.pathSearch, "handshakeMicros" to s.handshake)) {
+                if (time != null) put(name, time.inWholeMicroseconds.toString())
+            }
+        }
+        val started = (Clock.System.now() - lasted).toEpochMilliseconds()
+        diagnostics.record(TraceEvent("connection", t.traceId, t.spanId, started, lasted.inWholeMicroseconds, active.link.peer.short, attributes))
     }
 
     public fun disconnect(device: DeviceId) {
@@ -618,7 +640,7 @@ public class Relay private constructor(internal val config: RelayConfig) {
             change(id) { if (it.link === new) it.copy(link = null, state = ConnectionState.Disconnected, path = null) else it }
             coroutineContext.job.cancel()
         }
-        job.invokeOnCompletion { control.close(); link.close() }
+        job.invokeOnCompletion { recordEnd(new); control.close(); link.close() }
         return if (won) new else peers.value[id]?.link ?: new
     }
 

@@ -51,6 +51,22 @@ public data class DataPath(
     public enum class Kind { DirectLan, DirectInternet, Usb, Simulated }
 }
 
+/** Totals for one connection, counted since it was set up. */
+public data class ConnectionStatistics(
+    val bytesSent: Long,
+    val bytesReceived: Long,
+    val packetsSent: Long,
+    /** Of [packetsSent]. The other device counts its own, and lost packets are sent again. */
+    val packetsLost: Long,
+    val roundTrip: Duration? = null,
+    /** Time spent agreeing with the other device on how to connect. */
+    val negotiation: Duration? = null,
+    /** Time spent finding a direct path. */
+    val pathSearch: Duration? = null,
+    /** Time spent on the encrypted handshake. */
+    val handshake: Duration? = null,
+)
+
 /** A paired device and its current state. */
 public data class Device(
     val id: DeviceId,

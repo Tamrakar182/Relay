@@ -32,6 +32,6 @@ On Android, interfaces are approved by the system's own network type rather than
 
 ## Diagnostics
 
-Traces hold durations, sizes, method names, shortened device IDs and error names. They leave out names, addresses, secrets and contents, and stay on the device. Tests check exports for leaks.
+Traces hold durations, sizes, packet counts, method names, shortened device IDs and error names. They leave out names, addresses, secrets and contents, and stay on the device. Tests check exports for leaks.
 
 Relay has had no outside security review.

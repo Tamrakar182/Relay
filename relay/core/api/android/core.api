@@ -17,6 +17,32 @@ public final class np/com/manjultamrakar/relay/ConnectionState : java/lang/Enum 
 	public static fun values ()[Lnp/com/manjultamrakar/relay/ConnectionState;
 }
 
+public final class np/com/manjultamrakar/relay/ConnectionStatistics {
+	public synthetic fun <init> (JJJJLkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JJJJLkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5-FghU774 ()Lkotlin/time/Duration;
+	public final fun component6-FghU774 ()Lkotlin/time/Duration;
+	public final fun component7-FghU774 ()Lkotlin/time/Duration;
+	public final fun component8-FghU774 ()Lkotlin/time/Duration;
+	public final fun copy-x4pBIoQ (JJJJLkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;)Lnp/com/manjultamrakar/relay/ConnectionStatistics;
+	public static synthetic fun copy-x4pBIoQ$default (Lnp/com/manjultamrakar/relay/ConnectionStatistics;JJJJLkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;Lkotlin/time/Duration;ILjava/lang/Object;)Lnp/com/manjultamrakar/relay/ConnectionStatistics;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytesReceived ()J
+	public final fun getBytesSent ()J
+	public final fun getHandshake-FghU774 ()Lkotlin/time/Duration;
+	public final fun getNegotiation-FghU774 ()Lkotlin/time/Duration;
+	public final fun getPacketsLost ()J
+	public final fun getPacketsSent ()J
+	public final fun getPathSearch-FghU774 ()Lkotlin/time/Duration;
+	public final fun getRoundTrip-FghU774 ()Lkotlin/time/Duration;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class np/com/manjultamrakar/relay/DataPath {
 	public synthetic fun <init> (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Lnp/com/manjultamrakar/relay/DataPath$Kind;Lkotlin/time/Duration;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -291,6 +317,7 @@ public final class np/com/manjultamrakar/relay/Relay {
 	public final fun serve-_jDT8gw (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lnp/com/manjultamrakar/relay/Registration;
 	public final fun setPermissions-tH-3_2Y (Ljava/lang/String;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun statistics-_7h2zd8 (Ljava/lang/String;)Lnp/com/manjultamrakar/relay/ConnectionStatistics;
 	public final fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun whileRunning (Lkotlin/jvm/functions/Function1;)V
 }
@@ -802,12 +829,14 @@ public abstract interface class np/com/manjultamrakar/relay/transport/Link {
 	public abstract fun open (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun receiveDatagram (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendDatagram ([B)Z
+	public fun statistics ()Lnp/com/manjultamrakar/relay/ConnectionStatistics;
 }
 
 public final class np/com/manjultamrakar/relay/transport/Link$DefaultImpls {
 	public static fun getSupportsDatagrams (Lnp/com/manjultamrakar/relay/transport/Link;)Z
 	public static fun receiveDatagram (Lnp/com/manjultamrakar/relay/transport/Link;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun sendDatagram (Lnp/com/manjultamrakar/relay/transport/Link;[B)Z
+	public static fun statistics (Lnp/com/manjultamrakar/relay/transport/Link;)Lnp/com/manjultamrakar/relay/ConnectionStatistics;
 }
 
 public abstract interface class np/com/manjultamrakar/relay/transport/LinkStatus {

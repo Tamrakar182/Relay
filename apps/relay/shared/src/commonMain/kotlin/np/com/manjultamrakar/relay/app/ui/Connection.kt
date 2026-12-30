@@ -14,23 +14,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
+import np.com.manjultamrakar.relay.ConnectionStatistics
 import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.TraceEvent
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.explain
+import np.com.manjultamrakar.relay.app.lossPercent
+import np.com.manjultamrakar.relay.app.traffic
 
 @Composable
 internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: () -> Unit) {
     val d = model.devices.collectAsState().value.firstOrNull { it.id.value == id } ?: return LaunchedEffect(Unit) { close() }
     val events = remember { mutableStateListOf<TraceEvent>() }
+    val traffic by remember(id) { model.relay.traffic(d.id) }.collectAsState(null)
     LaunchedEffect(id) {
         model.relay.diagnostics.events.collect {
             if (it.peer == d.id.short) events.add(0, it)
@@ -53,6 +59,12 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
                                     null -> "Unknown"
                                     else -> p.coordination.orEmpty()
                                 })
+                            }
+                            traffic?.let { t ->
+                                Fact("Speed", "${size(t.sentPerSecond)}/s out, ${size(t.receivedPerSecond)}/s in")
+                                t.totals.roundTrip?.let { Fact("Round trip", milliseconds(it)) }
+                                Fact("Lost packets", "${lossPercent(t.totals)} of those sent from here")
+                                setupTime(t.totals)?.let { Fact("Set up in", it) }
                             }
                             d.lastError?.let { Fact("Last problem", "${explain(it)} (${it.name})") }
                             Fact("Device ID", d.id.short)
@@ -79,6 +91,14 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
             }
         }
     }
+}
+
+private fun milliseconds(d: Duration) = "${(d.inWholeMicroseconds / 100) / 10.0} ms"
+
+private fun setupTime(s: ConnectionStatistics): String? {
+    val parts = listOf("to agree" to s.negotiation, "to find a path" to s.pathSearch, "to encrypt" to s.handshake).mapNotNull { (what, time) -> time?.let { what to it } }
+    if (parts.isEmpty()) return null
+    return milliseconds(parts.fold(Duration.ZERO) { sum, (_, time) -> sum + time }) + parts.joinToString(prefix = " (", postfix = ")") { (what, time) -> "${milliseconds(time)} $what" }
 }
 
 @Composable
