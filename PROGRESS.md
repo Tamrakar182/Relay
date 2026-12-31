@@ -87,8 +87,8 @@ On GitHub, `ci.yml` runs the engine's Go tests on Linux, the simulated-network t
 It no longer tests the real engine on an emulator, because those tests kept failing there: a speed test ran
 out of time, and a device was sometimes refused when it dialed within milliseconds of the invitation being
 made. The second has not been fixed. Here, `StreamsTest` and `EndToEndTest` passed 6 of 6 runs on an Android 10
-emulator, and 3 of 6 whole runs passed while an emulator and a phone were tested at once. `release.yml` published 0.1.0 to 0.4.0. Their Mac
-files and Homebrew were updated by hand from a Mac. The first try at 0.5.0 published nothing: its workflow
+emulator, and 3 of 6 whole runs passed while an emulator and a phone were tested at once. `release.yml` published 0.1.0 to 0.5.0. The Mac
+files and Homebrew were updated by hand from a Mac up to 0.4.0; 0.5.0 has no Mac files. The first try at 0.5.0 published nothing: its workflow
 stopped at `endingOnEitherSideReachesTheOther`, described below. On Maven Central there is only the
 SDK 0.2.0.
 
@@ -142,8 +142,11 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
   Previews of a PNG, a HEIC photo and an MP4 on emulators with Android 10 and 17, and of PNG and HEIC on the Mac.
 
 - Choosing where received files are saved, 2026-12-31: `SaveFolderOnDeviceTest` on emulators with Android 10 and 17
-  (debug build), with Android's own picker: nested folders, a repeated name, a 150 MB file resumed after the app was
+  (debug and release builds), with Android's own picker: nested folders, a repeated name, a 150 MB file resumed after the app was
   killed, and going back to the usual place once the folder is gone. On the Mac only in tests on a simulated network.
+
+- The camera no longer starts when pairing from a link ends: under load, on a simulated network on the Mac, it did in
+  14 of 52 runs before the fix and in none of 52 after.
 
 ## Not verified
 

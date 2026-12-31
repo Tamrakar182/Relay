@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+The app:
+
+- Choose the folder that received files are saved in, on Android and the Mac: "Save files in" on the Receive screen. If that folder is gone, files go to the usual place and the app says so.
+- The camera no longer starts for a moment when pairing from a link ends.
+
 ## 0.5.0
 
 The app:
