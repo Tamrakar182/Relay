@@ -94,7 +94,10 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
     LaunchedEffect(model) {
         model.received.collect { r -> launch { if (snacks.showSnackbar("Received ${r.what}", "Open", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) model.open(r.location) } }
     }
-    val pairing = page == Page.Pair || model.joining.collectAsState().value != null || model.questions.collectAsState().value.any { it.ask is Ask.Pair }
+    val joining by model.joining.collectAsState()
+    val questions by model.questions.collectAsState()
+    val pairQuestion = questions.firstOrNull { it.ask is Ask.Pair }
+    val pairing = page == Page.Pair || joining != null || pairQuestion != null
     val shown = if (pairing) Page.Pair else page ?: if (welcome) Page.Welcome else null
     val latest by rememberUpdatedState(shown)
     val tabs = rememberSaveableStateHolder()
@@ -130,7 +133,7 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
             shell.back(shown != null && shown != Page.Welcome, ::close)
             AnimatedContent(shown, Modifier.fillMaxSize(), { pageMotion(motion) }) { on -> when (on) {
                 Page.Welcome -> WelcomeScreen(model, shell)
-                Page.Pair -> PairScreen(model, shell, { latest == Page.Pair }) { closeFrom(Page.Pair) }
+                Page.Pair -> PairScreen(model, shell, joining, pairQuestion, { latest == Page.Pair }) { closeFrom(Page.Pair) }
                 Page.Licenses -> LicensesScreen(shell) { closeFrom(Page.Licenses) }
                 Page.Connection -> ConnectionScreen(model, about, shell) { closeFrom(Page.Connection) }
                 Page.Transfer -> TransferScreen(model, about, shell) { closeFrom(Page.Transfer) }

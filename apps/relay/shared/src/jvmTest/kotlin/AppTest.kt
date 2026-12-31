@@ -90,6 +90,9 @@ private class Fake(val name: String, val net: SimulatedNetwork, val folder: File
     }
     override val clipboardLimit: String? = null
     override val destination = FolderDestination(folder)
+    override suspend fun canSaveIn(place: String) = File(place).isDirectory
+    override fun destinationIn(place: String) = FolderDestination(File(place))
+    override fun nameOfPlace(place: String) = place.ifEmpty { folder.path }
     override val tailnet = MutableStateFlow<TailnetStatus>(TailnetStatus.Off)
     override fun configure(builder: RelayConfig.Builder) {
         builder.device { name = this@Fake.name }
@@ -409,6 +412,46 @@ class AppTest {
     }
 
     @Test
+    fun filesGoToTheChosenFolder() = test { mac, phone ->
+        val chosen = File(dir, "chosen").apply { mkdirs() }
+        suspend fun send(name: String): File {
+            phone.model.send(mac.id) { File(dir, name).apply { writeText(name) }.asSources() }
+            val sent = phone.model.transfers.first { l -> l.any { it.files.single().path == name } }.first { it.files.single().path == name }
+            sent.await()
+            return File(mac.model.history.first { l -> l.any { it.name == name } }.first { it.name == name }.location!!)
+        }
+        mac.model.change { it.copy(saveIn = chosen.absolutePath) }
+        mac.model.settings.first { it.saveIn.isNotEmpty() }
+        draw("receive-chosen", mac.model, 400, 820, tab = Tab.Receive)
+        assertEquals(chosen.canonicalFile, send("one.txt").parentFile.canonicalFile)
+        chosen.deleteRecursively()
+        val told = async(start = CoroutineStart.UNDISPATCHED) { mac.model.messages.first { "Can't save" in it } }
+        assertEquals(mac.platform.folder.canonicalFile, send("two.txt").parentFile.canonicalFile)
+        told.await()
+        assertTrue(!chosen.exists())
+    }
+
+    @Test
+    fun unfinishedFilesStayInTheFolderTheyStartedIn(): Unit = runBlocking(Dispatchers.Default) {
+        val p = Fake("Mac", net, File(dir, "usual"))
+        val chosen = File(dir, "later").apply { mkdirs() }
+        var place = ""
+        val destination = ChosenDestination(p, { p.saved }, { place }) { error("usable") }
+        destination.open("a-1", "a.txt", 2).use { it.write(0, "h".encodeToByteArray(), 0, 1); it.flush() }
+        place = chosen.absolutePath
+        val saved = destination.open("a-1", "a.txt", 2).use {
+            assertEquals(1, it.length)
+            it.write(1, "i".encodeToByteArray(), 0, 1)
+            it.commit()
+        }
+        assertEquals(p.folder.canonicalFile, File(saved).parentFile.canonicalFile)
+        assertEquals("hi", File(saved).readText())
+        assertEquals(null, p.saved.get("app-partial-a-1"))
+        val next = destination.open("a-1", "a.txt", 2).use { it.commit() }
+        assertEquals(chosen.canonicalFile, File(next).parentFile.canonicalFile)
+    }
+
+    @Test
     fun settingsSurviveARestart(): Unit = runBlocking(Dispatchers.Default) {
         val p = Fake("Mac", net, File(dir, "x"))
         AppModel(p).apply { start(); ready.first { it }; change { it.copy(theme = Theme.Black) }; while (AppModel.savedSettings(p.saved).theme != Theme.Black) delay(5); stop() }
@@ -666,7 +709,7 @@ class AppTest {
     }
 
     private suspend fun draw(name: String, model: AppModel, w: Int = 980, h: Int = 680, scanner: Scanner? = null, settings: Settings = Settings(theme = Theme.Light), tab: Tab = Tab.Send, then: Offset? = null, thenScroll: Float? = null, textSize: Float = 1f, act: ImageComposeScene.() -> Unit = {}) {
-        val scene = ImageComposeScene(w * 2, h * 2, Density(2f, textSize)) { RelayTheme(settings) { App(model, Shell({}, scanner, dropped = if (w > 640) ({ null }) else null, pickPhotos = if (w > 640) null else ({}), pickFolder = {}), tab) } }
+        val scene = ImageComposeScene(w * 2, h * 2, Density(2f, textSize)) { RelayTheme(settings) { App(model, Shell({}, scanner, dropped = if (w > 640) ({ null }) else null, pickPhotos = if (w > 640) null else ({}), pickFolder = {}, pickSaveFolder = {}), tab) } }
         try {
             var t = 0L
             repeat(60) { if (it == 20) scene.act(); if (it == 35 && then != null) scene.click(then); if (it == 35 && thenScroll != null) scene.scroll(thenScroll); scene.render(t); t += 33_000_000; delay(8) }

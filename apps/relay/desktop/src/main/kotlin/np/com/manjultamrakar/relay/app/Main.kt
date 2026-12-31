@@ -37,8 +37,10 @@ import np.com.manjultamrakar.relay.clipboard.DesktopClipboard
 import np.com.manjultamrakar.relay.direct.direct
 import np.com.manjultamrakar.relay.transfer.FileSource
 import np.com.manjultamrakar.relay.transfer.FolderDestination
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 import java.awt.Desktop
@@ -51,10 +53,17 @@ import java.net.URI
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
-internal class DesktopPlatform(private val home: File, downloads: File) : AppPlatform {
+internal class DesktopPlatform(private val home: File, private val downloads: File) : AppPlatform {
     override val clipboard = DesktopClipboard()
     override val clipboardLimit = if (mac) null else "On this system, use Send clipboard: Relay can't tell which copies are secret, so it doesn't send any by itself."
     override val destination = FolderDestination(downloads)
+    override suspend fun canSaveIn(place: String) = withContext(Dispatchers.IO) { File(place).let { it.isDirectory && it.canWrite() } }
+    override fun destinationIn(place: String) = FolderDestination(File(place))
+    override fun nameOfPlace(place: String): String {
+        val path = place.ifEmpty { downloads.path }
+        val user = System.getProperty("user.home")
+        return if (path.startsWith("$user/")) "~" + path.removePrefix(user) else path
+    }
 
     private val store = FileStore(home)
     private val embedded = EmbeddedTailnet()
@@ -132,15 +141,20 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
             val files = FileDialog(window, "Choose files", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }.files.toList()
             if (files.isNotEmpty()) model.picked(target) { files.flatMap { it.asLocalSources() } }
         }
-        fun pickFolder(target: String) {
+        fun chooseFolder(): File? {
             val key = "apple.awt.fileDialogForDirectories"
             System.setProperty(key, "true")
-            val folders = try {
-                FileDialog(window, "Choose a folder", FileDialog.LOAD).apply { isVisible = true }.files.toList()
+            return try {
+                FileDialog(window, "Choose a folder", FileDialog.LOAD).apply { isVisible = true }.files.firstOrNull()
             } finally {
                 System.clearProperty(key)
             }
-            if (folders.isNotEmpty()) model.picked(target) { folders.flatMap { it.asLocalSources() } }
+        }
+        fun pickFolder(target: String) {
+            chooseFolder()?.let { folder -> model.picked(target) { folder.asLocalSources() } }
+        }
+        fun pickSaveFolder() {
+            chooseFolder()?.let { folder -> model.change { it.copy(saveIn = folder.path) } }
         }
         val ready by model.ready.collectAsState()
         var notify by remember { mutableStateOf<(String) -> Unit>({}) }
@@ -199,7 +213,7 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
             }
             val shell = remember {
                 Shell(
-                    ::pick, pickFolder = if (mac) ::pickFolder else null, titleBar = if (mac) 28.dp else 0.dp, dropped = ::filesIn,
+                    ::pick, pickFolder = if (mac) ::pickFolder else null, pickSaveFolder = if (mac) ::pickSaveFolder else null, titleBar = if (mac) 28.dp else 0.dp, dropped = ::filesIn,
                     background = if (mac) "Closing the window leaves Relay in the menu bar, still receiving." else "Closing the window leaves Relay in the system tray, still receiving.",
                     shortcut = if (mac) "Press Control-Option-V anywhere to send what you copied to the connected devices." else null,
                     autostart = if (LoginItem.available) "Opens in the menu bar when you log in." else null,

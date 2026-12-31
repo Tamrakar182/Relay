@@ -14,6 +14,7 @@ class Shell(
     val scanner: Scanner? = null,
     val pickFolder: ((target: String) -> Unit)? = null,
     val pickPhotos: ((target: String) -> Unit)? = null,
+    val pickSaveFolder: (() -> Unit)? = null,
     val titleBar: Dp = 0.dp,
     val systemColors: Boolean = false,
     val back: @Composable (enabled: Boolean, action: () -> Unit) -> Unit = { _, _ -> },

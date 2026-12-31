@@ -94,6 +94,7 @@ data class Settings(
     val visible: Boolean = true,
     val localSend: Boolean = true,
     val quickShare: Boolean = true,
+    val saveIn: String = "",
 ) {
     val saves: QuickSave get() = quickSave ?: if (acceptFiles) QuickSave.Favorites else QuickSave.Off
 }
@@ -135,6 +136,9 @@ interface AppPlatform {
 
     val clipboardLimit: String?
     val destination: FileDestination
+    suspend fun canSaveIn(place: String): Boolean = false
+    fun destinationIn(place: String): FileDestination = destination
+    fun nameOfPlace(place: String): String = place
     val tailnet: StateFlow<TailnetStatus>? get() = null
     val localSend: LocalSend? get() = null
     val quickShare: QuickShare? get() = null
@@ -245,6 +249,8 @@ class AppModel(private val platform: AppPlatform) {
 
     val messages: Flow<String> = notes.receiveAsFlow()
 
+    private val destination = ChosenDestination(platform, { relay.store }, { _settings.value.saveIn }) { say("Can't save in ${platform.nameOfPlace(it)}, so files go to the usual place.") }
+
     fun start() {
         run {
             _history.value = relay.store.get(KEY_HISTORY)?.let { b -> runCatching { json.decodeFromString<List<Past>>(b.decodeToString()) }.getOrNull() }.orEmpty()
@@ -253,7 +259,7 @@ class AppModel(private val platform: AppPlatform) {
             scope.launch { watchTransfers() }
             startedWith = savedSettings(relay.store)
             _settings.value = startedWith
-            relay.transfers.receiveInto(platform.destination) { offer ->
+            relay.transfers.receiveInto(destination) { offer ->
                 mayReceive(offer.files, offer.from.value, nameOf(offer.from), favorite = devices.value.any { it.id == offer.from })
             }
             Notes.receive(relay) { from, text -> show(from.value, nameOf(from), text) }
@@ -301,7 +307,7 @@ class AppModel(private val platform: AppPlatform) {
         override val name get() = this@AppModel.relay.deviceName
         override val relay get() = this@AppModel.relay.deviceId!!
         override val store get() = this@AppModel.relay.store
-        override val destination get() = platform.destination
+        override val destination get() = this@AppModel.destination
         override suspend fun accept(sender: String, from: String, files: List<OfferedFile>, code: String?) = mayReceive(files, sender, from, favorite = false, code)
         override fun message(sender: String, from: String, text: String) { show(sender, from, text) }
     }
@@ -795,6 +801,8 @@ class AppModel(private val platform: AppPlatform) {
         if (on && sync == null) sync = relay.clipboard.sync(platform.clipboard)
         if (!on) sync = sync?.cancel().let { null }
     }
+
+    fun nameOfPlace(place: String) = platform.nameOfPlace(place)
 
     fun say(text: String) {
         notes.trySend(text)

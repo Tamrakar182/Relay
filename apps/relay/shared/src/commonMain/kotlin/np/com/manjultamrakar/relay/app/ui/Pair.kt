@@ -51,11 +51,9 @@ private sealed interface Step {
 }
 
 @Composable
-internal fun PairScreen(model: AppModel, shell: Shell, staysOpen: () -> Boolean, close: () -> Unit) {
+internal fun PairScreen(model: AppModel, shell: Shell, joining: Joining?, question: AppModel.Question?, staysOpen: () -> Boolean, close: () -> Unit) {
     val before = remember { model.devices.value.map { it.id }.toSet() }
     val devices by model.devices.collectAsState()
-    val joining by model.joining.collectAsState()
-    val question = model.questions.collectAsState().value.firstOrNull { it.ask is Ask.Pair }
     LaunchedEffect(devices, joining) { if (joining == null && devices.any { it.id !in before }) close() }
     LaunchedEffect(model) { model.seekNearby() }
     val current = question?.let { Step.Approving(it) } ?: joining?.let { Step.Joining(it) } ?: Step.Scanning

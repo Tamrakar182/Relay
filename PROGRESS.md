@@ -141,8 +141,13 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
   the Mac, and pictures of every screen, including long names, 1,200 files and large text on a narrow screen.
   Previews of a PNG, a HEIC photo and an MP4 on emulators with Android 10 and 17, and of PNG and HEIC on the Mac.
 
+- Choosing where received files are saved, 2026-12-31: `SaveFolderOnDeviceTest` on emulators with Android 10 and 17
+  (debug build), with Android's own picker: nested folders, a repeated name, a 150 MB file resumed after the app was
+  killed, and going back to the usual place once the folder is gone. On the Mac only in tests on a simulated network.
+
 ## Not verified
 
+- Choosing the save folder on a real phone, on a memory card, on Android 8 and 9, and with the Mac's own picker.
 - The app's second redesign on a real phone, and its release build on Android beyond building it.
 
 - Quick Share with a real phone: text, several files, cancelling, and the code that the phone scans.

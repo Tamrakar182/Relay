@@ -53,6 +53,16 @@ internal fun ReceiveScreen(model: AppModel, shell: Shell, about: (String) -> Uni
                             if (s.saves == QuickSave.Everyone && s.visible) Detail("Anyone on this network can put files on this device. Turn this off on networks you don't trust.")
                         }
                     }
+                    shell.pickSaveFolder?.let { pick ->
+                        Tile(pick) {
+                            Glyph(Icon.Folder, null, Modifier.padding(end = 16.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Save files in", style = MaterialTheme.typography.titleMedium)
+                                Detail(model.nameOfPlace(s.saveIn))
+                            }
+                            if (s.saveIn.isNotEmpty()) QuietButton({ model.change { it.copy(saveIn = "") } }) { Text("Reset") }
+                        }
+                    }
                 }
             }
             if (arriving.isEmpty()) item(key = "empty") {

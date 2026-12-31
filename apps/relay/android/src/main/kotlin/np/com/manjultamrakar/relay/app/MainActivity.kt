@@ -1,5 +1,6 @@
 package np.com.manjultamrakar.relay.app
 
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.Manifest
 import android.app.Activity
@@ -75,6 +76,13 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
     }
     override val clipboardLimit = "Android shows Relay what you copy only while Relay is on screen."
     override val destination = if (Build.VERSION.SDK_INT >= 29) SharedStorage(context) else FolderDestination(File(context.getExternalFilesDir(null) ?: context.filesDir, "received"))
+    override suspend fun canSaveIn(place: String) = withContext(Dispatchers.IO) { PickedFolder.isUsable(context, Uri.parse(place)) }
+    override fun destinationIn(place: String) = PickedFolder(context, Uri.parse(place))
+    override fun nameOfPlace(place: String) = when {
+        place.isNotEmpty() -> PickedFolder.nameOf(DocumentsContract.getTreeDocumentId(Uri.parse(place)))
+        Build.VERSION.SDK_INT >= 29 -> "Relay folders in Pictures, Movies, Music and Downloads"
+        else -> "Relay's own folder"
+    }
 
     private val store = AndroidStore(context)
     private val embedded = EmbeddedTailnet()
@@ -95,8 +103,10 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
 
     override suspend fun folderOf(location: String): String? = withContext(Dispatchers.IO) {
         if (!location.startsWith("content:")) return@withContext File(location).parent
+        val uri = Uri.parse(location)
+        if (PickedFolder.isOnThisPhone(uri)) return@withContext PickedFolder.nameOf(DocumentsContract.getDocumentId(uri)).substringBeforeLast('/', "Phone storage")
         runCatching {
-            context.contentResolver.query(Uri.parse(location), arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.trimEnd('/') else null }
+            context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.trimEnd('/') else null }
         }.getOrNull()
     }
 
@@ -161,12 +171,19 @@ class MainActivity : ComponentActivity() {
             val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
                 if (uri != null) model.picked(target) { uri.asSources(applicationContext) }
             }
+            val pickSaveFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                if (!PickedFolder.isOnThisPhone(uri)) return@rememberLauncherForActivityResult model.say("Relay can't save there. Open this phone's storage from the menu and choose a folder in it.")
+                PickedFolder.keep(applicationContext, uri)
+                model.change { it.copy(saveIn = uri.toString()) }
+            }
             Background(model)
             val shell = remember {
                 Shell(
                     pickFiles = { target = it; pick.launch(arrayOf("*/*")) },
                     pickFolder = { target = it; pickFolder.launch(null) },
                     pickPhotos = { target = it; pickPhotos.launch(PickVisualMediaRequest()) },
+                    pickSaveFolder = { pickSaveFolder.launch(PickedFolder.startingAt(model.settings.value.saveIn)) },
                     scanner = { m, found -> CameraScanner(m, found) },
                     systemColors = Build.VERSION.SDK_INT >= 31,
                     back = { on, action -> BackHandler(on, action) },
