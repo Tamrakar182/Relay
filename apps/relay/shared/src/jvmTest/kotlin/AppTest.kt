@@ -411,7 +411,7 @@ class AppTest {
     @Test
     fun settingsSurviveARestart(): Unit = runBlocking(Dispatchers.Default) {
         val p = Fake("Mac", net, File(dir, "x"))
-        AppModel(p).apply { start(); ready.first { it }; change { it.copy(theme = Theme.Black) }; while (p.saved.get("app-settings") == null) delay(5); stop() }
+        AppModel(p).apply { start(); ready.first { it }; change { it.copy(theme = Theme.Black) }; while (AppModel.savedSettings(p.saved).theme != Theme.Black) delay(5); stop() }
         AppModel(p).apply { start(); ready.first { it }; assertEquals(Theme.Black, settings.value.theme); stop() }
     }
 
