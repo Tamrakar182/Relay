@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 The app:
 
+- The Mac and Android apps send to and receive from Android's own Quick Share, on the same network, so the other phone doesn't need Relay. If a phone doesn't show up, choose "Quick Share code" and scan it with the phone. You can turn this off in Settings.
 - A calmer, simpler look: plain surfaces in grouped sections, with color kept for the main action, connected devices and progress.
 - Each device has its own Send button, and shows its own progress, pause, cancel and "Try again" in the same place.
 - Remove single files before sending, or add more to what you chose.
@@ -16,14 +17,8 @@ The app:
 - Titles shrink into the top bar as you scroll, and Search opens from its button.
 - Settings are short rows that show their current value, each with its own page.
 - The History button shows the progress of running transfers from the Send and Receive screens.
-- A failed transfer is announced on whichever screen you are.
+- A failed transfer is announced on whichever screen you are on.
 - Long names, large text and narrow screens fit better.
-
-## 0.5.0
-
-The app:
-
-- The Mac and Android apps send to and receive from Android's own Quick Share, on the same network, so the other phone doesn't need Relay. If a phone doesn't show up, choose "Quick Share code" and scan it with the phone. You can turn this off in Settings.
 - The shelf is gone. What was on it is no longer shown or shared, but its files stay in the app's private storage.
 
 The SDK:

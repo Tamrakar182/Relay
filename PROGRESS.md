@@ -87,8 +87,10 @@ On GitHub, `ci.yml` runs the engine's Go tests on Linux, the simulated-network t
 It no longer tests the real engine on an emulator, because those tests kept failing there: a speed test ran
 out of time, and a device was sometimes refused when it dialed within milliseconds of the invitation being
 made. The second has not been fixed. Here, `StreamsTest` and `EndToEndTest` passed 6 of 6 runs on an Android 10
-emulator, and 3 of 6 whole runs passed while an emulator and a phone were tested at once. `release.yml` published 0.1.0, 0.2.0 and 0.3.0. Their Mac
-files and Homebrew were updated by hand from a Mac. The SDK 0.2.0 is on Maven Central; 0.3.0 isn't.
+emulator, and 3 of 6 whole runs passed while an emulator and a phone were tested at once. `release.yml` published 0.1.0 to 0.4.0. Their Mac
+files and Homebrew were updated by hand from a Mac. The first try at 0.5.0 published nothing: its workflow
+stopped at `endingOnEitherSideReachesTheOther`, described below. On Maven Central there is only the
+SDK 0.2.0.
 
 Since 0.3.0, on the Mac and on emulators with Android 10 and 17:
 
@@ -161,6 +163,9 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
   network, a new name reached a paired device after a restart.
 - `endingOnEitherSideReachesTheOther` fails now and then on the Mac (1 in 15 runs before the device
   name change). It expects a datagram sent just before the end to arrive, and it sometimes doesn't.
+  It also stopped the first try at releasing 0.5.0 on GitHub, and hasn't been fixed.
+- Two other tests failed once each on GitHub and passed in other runs: `connectionsAreCountedAndSummedUpWhenTheyEnd`
+  and `aHigherPriorityGoesFirst`. The causes weren't looked into.
 - `WindowTest` failed once while a release build ran beside it, and passed 4 of 4 runs alone.
 - Priorities and datagrams on a real network. Their numbers come from one computer.
 - On the Android 10 emulator, the slowest message beside a bulk stream took 96 ms in both runs, more

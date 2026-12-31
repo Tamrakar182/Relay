@@ -39,6 +39,7 @@ verified and what hasn't.
 - Works with [LocalSend](https://localsend.org): each sees the other and can send to it.
 - Speaks Android's own Quick Share over Wi-Fi, so the other phone needs no extra app. If it doesn't show up,
   scan the code that Relay shows with it.
+- See what you sent and received in History, and search it by file or device.
 - Add your own devices as favorites, by scanning a code or comparing six digits. They reach each other
   from other networks too, and can send without asking.
 - Between Relay devices, transfers pause, resume, and survive a lost connection or a restart.

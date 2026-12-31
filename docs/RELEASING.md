@@ -43,12 +43,20 @@ and bug form send people there.
 
 ## Each release
 
-1. Run `scripts/test-android.sh` with an emulator: CI doesn't test the real engine on Android. It uses
-   every connected device, phones too. Set `versionName` in `gradle.properties` and give it a section in `CHANGELOG.md`, which becomes the
+1. Test the real engine on Android, because CI doesn't. This uses every connected device, phones too:
+
+   ```sh
+   ./gradlew :transport:direct:assembleAndroidDeviceTest
+   scripts/test-android.sh transport/direct/build/outputs/apk/androidTest/direct-androidTest.apk np.com.manjultamrakar.relay.transport.direct.test
+   ```
+
+   Set `versionName` in `gradle.properties` and give it a section in `CHANGELOG.md`, which becomes the
    release notes. Android's version code follows from the version.
 2. Try the Mac files: `gh workflow run mac-app.yml`. CI doesn't build them.
 3. When CI is green on `main`, tag that commit `v<version>` and push the tag. The Release workflow
    tests, builds and checks the Android app, and publishes the release.
+   If a test that sometimes fails stops it (PROGRESS.md names them), start it again with
+   `gh run rerun <run id> --failed`. Nothing is published until every step has passed.
 4. When it is done, add the Mac files and update Homebrew, in one of two ways:
     - On your own Mac, in a few minutes: `git switch --detach v<version> && scripts/publish-mac.sh`
     - On GitHub, which can keep you waiting for a Mac:
