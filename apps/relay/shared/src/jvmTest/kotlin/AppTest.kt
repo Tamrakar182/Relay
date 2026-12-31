@@ -5,44 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
-import np.com.manjultamrakar.relay.ConnectionState
-import np.com.manjultamrakar.relay.ConnectionStatistics
-import np.com.manjultamrakar.relay.InMemoryStore
-import np.com.manjultamrakar.relay.RelayConfig
-import androidx.compose.ui.graphics.luminance
-import np.com.manjultamrakar.relay.app.ui.App
-import np.com.manjultamrakar.relay.app.ui.Licenses
-import np.com.manjultamrakar.relay.app.ui.Shell
-import np.com.manjultamrakar.relay.app.ui.customSeed
-import np.com.manjultamrakar.relay.app.ui.isWebAddress
-import np.com.manjultamrakar.relay.app.ui.namedSeeds
-import np.com.manjultamrakar.relay.app.ui.RelayTheme
-import np.com.manjultamrakar.relay.app.ui.Scanner
-import np.com.manjultamrakar.relay.app.ui.Tab
-import np.com.manjultamrakar.relay.clipboard.ClipContent
-import np.com.manjultamrakar.relay.clipboard.SystemClipboard
-import np.com.manjultamrakar.relay.testing.SimulatedNetwork
-import np.com.manjultamrakar.relay.transfer.FileSource
-import np.com.manjultamrakar.relay.transfer.FolderDestination
-import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
-import np.com.manjultamrakar.relay.transfer.asSources
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.jetbrains.skia.EncodedImageFormat
+import java.awt.GradientPaint
 import java.awt.RenderingHints
 import java.awt.geom.Rectangle2D
 import java.awt.image.BufferedImage
@@ -53,13 +20,51 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Base64
-import kotlinx.serialization.json.Json
+import javax.imageio.ImageIO
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import np.com.manjultamrakar.relay.ConnectionState
+import np.com.manjultamrakar.relay.ConnectionStatistics
+import np.com.manjultamrakar.relay.InMemoryStore
+import np.com.manjultamrakar.relay.RelayConfig
+import np.com.manjultamrakar.relay.app.ui.App
+import np.com.manjultamrakar.relay.app.ui.Licenses
+import np.com.manjultamrakar.relay.app.ui.RelayTheme
+import np.com.manjultamrakar.relay.app.ui.Scanner
+import np.com.manjultamrakar.relay.app.ui.Shell
+import np.com.manjultamrakar.relay.app.ui.Tab
+import np.com.manjultamrakar.relay.app.ui.customSeed
+import np.com.manjultamrakar.relay.app.ui.isWebAddress
+import np.com.manjultamrakar.relay.app.ui.matches
+import np.com.manjultamrakar.relay.app.ui.namedSeeds
+import np.com.manjultamrakar.relay.clipboard.ClipContent
+import np.com.manjultamrakar.relay.clipboard.SystemClipboard
+import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.transfer.FileSource
+import np.com.manjultamrakar.relay.transfer.FolderDestination
+import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
+import np.com.manjultamrakar.relay.transfer.asSources
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 
 private class FakeQuickShare : QuickShare {
     val scanned = CompletableDeferred<QuickShareDevice>()
@@ -75,8 +80,8 @@ private class FakeQuickShare : QuickShare {
     override suspend fun sendText(to: QuickShareDevice, text: String) = texts.update { it + (to.name to text) }
 }
 
-private class Fake(val name: String, val net: SimulatedNetwork, val folder: File, override val quickShare: FakeQuickShare? = null) : AppPlatform {
-    val saved = InMemoryStore()
+private class Fake(val name: String, val net: SimulatedNetwork, val folder: File, override val quickShare: FakeQuickShare? = null, used: Boolean = true) : AppPlatform {
+    val saved = InMemoryStore().also { if (used) runBlocking { it.put("app-settings", "{}".encodeToByteArray()) } }
     @Volatile var copied: ClipContent? = null
     override val clipboard = object : SystemClipboard {
         override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
@@ -94,7 +99,10 @@ private class Fake(val name: String, val net: SimulatedNetwork, val folder: File
     }
     override suspend fun folderOf(location: String): String? = File(location).parent
     override fun open(location: String) = Unit
+    override suspend fun preview(file: FileSource, side: Int) = Image.makeFromEncoded(file.bytes(20_000_000)!!).toComposeImageBitmap()
 }
+
+private val HISTORY = Offset(710f, 80f)
 
 class AppTest {
     private val dir = File("build/app-test").apply { deleteRecursively(); mkdirs() }
@@ -208,6 +216,178 @@ class AppTest {
             assertEquals("Pocket Phone" to "Meet at 6?", sharing.texts.first { it.isNotEmpty() }.single())
             mac.scanLink.first { it == null }
             draw("quickshare-settings", mac, 400, 2300, tab = Tab.Settings)
+            mac.stop()
+        }
+    }
+
+    @Test
+    fun eachDeviceShowsWhatWasSentToIt() = test { mac, phone ->
+        net.bandwidth = 1_500_000
+        val to = Recipient.Favorite(mac.model.devices.value.single())
+        val files = listOf("Harbour at dawn.jpg" to 4_100_000, "Trip plan.pdf" to 840_000, "Notes from the call.txt" to 2_000)
+            .map { (name, size) -> File(dir, name).apply { writeBytes(ByteArray(size)) } }
+        mac.model.select { files.flatMap { it.asSources() } }
+        val chosen = mac.model.selection.first { it != null } as Selection.Files
+        for ((kind, w, h) in listOf(Triple("wide", 980, 680), Triple("phone", 400, 820))) draw("chosen-$kind", mac.model, w, h)
+        mac.model.unselect(chosen.files.last())
+        assertEquals(listOf("Harbour at dawn.jpg", "Trip plan.pdf"), (mac.model.selection.value as Selection.Files).files.map { it.path })
+        phone.model.change { it.copy(quickSave = QuickSave.Everyone) }
+        phone.model.settings.first { it.saves == QuickSave.Everyone }
+        mac.model.sendSelection(to)
+        val parcel = mac.model.transfers.first { it.isNotEmpty() }.single()
+        assertTrue(parcel.peer in to.keys)
+        parcel.status.first { it.bytesDone > 1_000_000 }
+        for ((kind, w, h) in listOf(Triple("wide", 980, 680), Triple("phone", 400, 820))) draw("sending-$kind", mac.model, w, h, settings = Settings(if (kind == "wide") Theme.Light else Theme.Dark))
+        parcel.await()
+        assertTrue(mac.model.reaching.value.isEmpty())
+        draw("sent-wide", mac.model)
+        draw("sent-phone", mac.model, 400, 820)
+
+        mac.model.clearSelection()
+        mac.model.selectText("Meet at 6?")
+        mac.model.sendSelection(to)
+        mac.model.texted.first { it == setOf(to.key) }
+        mac.model.selectText("Or at 7?")
+        assertTrue(mac.model.texted.value.isEmpty())
+    }
+
+    private fun picture(name: String, w: Int, h: Int) = File(dir, name).apply {
+        val image = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+        image.createGraphics().apply {
+            paint = GradientPaint(0f, 0f, java.awt.Color(250, 170, 90), 0f, h.toFloat(), java.awt.Color(40, 70, 130))
+            fillRect(0, 0, w, h)
+        }.dispose()
+        ImageIO.write(image, extension, this)
+    }
+
+    @Test
+    fun chosenMediaShowsPreviews(): Unit = test { mac, _ ->
+        val wide = picture("Harbour at dawn.jpg", 1600, 900)
+        mac.model.select { wide.asSources() }
+        mac.model.selection.first { it != null }
+        draw("preview-one", mac.model, 400, 820)
+        draw("preview-one-wide", mac.model)
+        val rest = listOf(picture("Tall.png", 600, 1400), File(dir, "Broken.jpg").apply { writeText("no picture") }, File(dir, "Trip plan.pdf").apply { writeBytes(ByteArray(9_000)) })
+        mac.model.select { rest.flatMap { it.asSources() } }
+        mac.model.selection.first { (it as Selection.Files).files.size == 4 }
+        assertEquals(null, mac.model.preview(rest[1].asSources().single(), 200))
+        draw("preview-many", mac.model, 400, 820)
+        draw("preview-many-wide", mac.model, settings = Settings(Theme.Dark))
+    }
+
+    @Test
+    fun screensMoveWhenChanging(): Unit = test { mac, phone ->
+        val files = List(2) { File(dir, "Report $it.pdf").apply { writeBytes(ByteArray(9_000)) } }
+        for (f in files) { phone.model.send(mac.id) { f.asSources() }; mac.model.history.first { l -> l.any { it.name == f.name } } }
+        val scene = ImageComposeScene(800, 1640, Density(2f)) { RelayTheme(Settings(Theme.Light)) { App(mac.model, Shell({}), Tab.Receive) } }
+        var t = 0L
+        suspend fun frame() = scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes.also { t += 16_000_000; delay(4) }
+        try {
+            repeat(60) { frame() }
+            for ((name, at) in listOf("page" to HISTORY, "back" to Offset(70f, 70f), "tab" to Offset(100f, 1560f))) {
+                scene.click(at)
+                val steps = List(60) { frame() }
+                File("build/screens/moving-$name.png").writeBytes(steps[5])
+                assertTrue(steps.take(20).distinctBy { it.contentHashCode() }.size > 5, name)
+                assertTrue(!steps.first().contentEquals(steps.last()), name)
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun pairingFromALinkNeverStartsTheCamera(): Unit = runBlocking(Dispatchers.Default) {
+        withTimeout(30.seconds) {
+            val mac = device("Studio Mac")
+            val phone = device("Pocket Phone")
+            var scans = 0
+            val scene = ImageComposeScene(800, 1640, Density(2f)) { RelayTheme(Settings(Theme.Light)) { App(phone.model, Shell({}, { m, _ -> scans++; Box(m) })) } }
+            var t = 0L
+            suspend fun frames(count: Int) = repeat(count) { scene.render(t); t += 16_000_000; delay(4) }
+            try {
+                frames(30)
+                mac.model.invite()
+                phone.model.accept(mac.model.invitation.first { it != null }!!.code)
+                while (phone.model.joining.value?.code == null) frames(1)
+                frames(30)
+                mac.model.answerNext(true)
+                while (phone.model.joining.value != null) frames(1)
+                frames(60)
+                assertEquals(1, phone.model.devices.value.size)
+                assertEquals(0, scans)
+            } finally {
+                scene.close()
+            }
+            mac.model.stop(); phone.model.stop()
+        }
+    }
+
+    @Test
+    fun titlesShrinkAndSettingsHavePages(): Unit = test { mac, _ ->
+        for ((i, y) in listOf(364f, 488f, 612f, 736f, 888f).withIndex()) draw("settings-page-$i", mac.model, 400, 820, settings = Settings(Theme.Dark), tab = Tab.Settings) { click(Offset(300f, y)) }
+        draw("settings-short", mac.model, 400, 820, tab = Tab.Settings)
+        draw("scrolled-settings", mac.model, 400, 380, settings = Settings(Theme.Dark), tab = Tab.Settings) { scroll(1f) }
+        draw("scrolled-page", mac.model, 400, 820, settings = Settings(Theme.Dark), tab = Tab.Settings, thenScroll = 8f) { click(Offset(300f, 1003f)) }
+        draw("menu", mac.model, 400, 820, settings = Settings(Theme.Dark)) { click(Offset(694f, 724f)) }
+    }
+
+    @Test
+    fun historyCanBeSearched(): Unit = test { mac, phone ->
+        val folder = File(dir, "Trip").apply { mkdirs(); for (n in listOf("beach", "harbour")) File(this, "$n.jpg").writeBytes(ByteArray(4_000)) }
+        val note = File(dir, "note.txt").apply { writeText("hi") }
+        phone.model.send(mac.id) { folder.asSources() }
+        mac.model.history.first { it.size == 1 }
+        phone.model.send(mac.id) { note.asSources() }
+        mac.model.history.first { it.size == 2 }
+        val platform = mac.platform
+        while (platform.saved.get("app-history")?.decodeToString()?.contains("note.txt") != true) delay(5)
+        val again = AppModel(platform).apply { start(); ready.first { it } }
+        draw("history-search", again, 400, 820, tab = Tab.Receive, then = Offset(628f, 64f)) { click(HISTORY) }
+        val everything = again.history.value.map { p -> p to again.filesOf(p)!!.map { it.path } }
+        assertEquals(listOf("Trip/beach.jpg", "Trip/harbour.jpg"), everything.filter { (p, paths) -> matches("HARBOUR", p.device, paths) }.single().second.sorted())
+        assertEquals(2, everything.count { (p, paths) -> matches("pocket", p.device, paths) })
+        assertEquals(0, everything.count { (p, paths) -> matches("invoice", p.device, paths) })
+        again.stop()
+    }
+
+    @Test
+    fun welcomesOnlyTheFirstTime(): Unit = runBlocking(Dispatchers.Default) {
+        withTimeout(30.seconds) {
+            val platform = Fake("Studio Mac", net, File(dir, "new"), FakeQuickShare(), used = false)
+            val first = AppModel(platform).apply { start(); ready.first { it } }
+            assertTrue(first.welcome.value)
+            draw("welcome", first, 400, 820)
+            draw("welcome-wide", first, settings = Settings(Theme.Dark))
+            draw("welcome-awkward", first, 320, 640, textSize = 1.3f)
+            draw("welcome-done", first, 400, 820) { click(Offset(400f, 1560f)) }
+            assertTrue(!first.welcome.value)
+            while (platform.saved.get("app-settings") == null) delay(5)
+            first.stop()
+            val again = AppModel(platform).apply { start(); ready.first { it } }
+            assertTrue(!again.welcome.value)
+            again.stop()
+            val busy = AppModel(Fake("Busy Mac", net, File(dir, "busy"), used = false)).apply { start(); ready.first { it } }
+            busy.selectText("Meet at 6?")
+            draw("welcome-skipped", busy, 400, 820)
+            assertTrue(!busy.welcome.value)
+            busy.stop()
+        }
+    }
+
+    @Test
+    fun awkwardContentFits(): Unit = runBlocking(Dispatchers.Default) {
+        withTimeout(40.seconds) {
+            val near = List(12) { QuickShareDevice("d$it", if (it == 0) "Bartholomew Fitzgerald-Montgomery's Work Tablet in the Kitchen" else "Tablet $it", it % 2 == 0, "192.168.1.$it", 5000) }
+            val mac = AppModel(Fake("Studio Mac", net, File(dir, "awkward"), FakeQuickShare().apply { devices.value = near })).apply { start(); ready.first { it } }
+            mac.people.first { it.size == 12 }
+            draw("awkward-none", mac, 320, 640, textSize = 1.3f)
+            for (tab in listOf(Tab.Receive, Tab.Settings)) draw("awkward-$tab", mac, 320, 640, tab = tab, textSize = 1.3f)
+            val files = List(1200) { File(dir, "Quarterly report for the northern region, version $it final.pdf").apply { writeBytes(ByteArray(3)) } }
+            mac.select { files.flatMap { it.asSources() } }
+            mac.selection.first { it != null }
+            draw("awkward-phone", mac, 320, 640, textSize = 1.3f)
+            draw("awkward-wide", mac, 860, 560)
             mac.stop()
         }
     }
@@ -343,13 +523,14 @@ class AppTest {
         assertTrue(p.startedAtMillis!! in 1..p.atMillis)
         assertEquals(listOf(PastFile("note.txt", 2)), again.filesOf(p))
         assertEquals(listOf(File(p.location).parent), p.savedIn)
-        draw("history", again, 400, 820, tab = Tab.Receive)
-        draw("details", again, 400, 820, tab = Tab.Receive) { click(Offset(300f, 890f)) }
+        draw("receive-idle", again, 400, 820, tab = Tab.Receive)
+        draw("history", again, 400, 820, tab = Tab.Receive) { click(HISTORY) }
+        draw("details", again, 400, 820, tab = Tab.Receive, then = Offset(300f, 320f)) { click(HISTORY) }
         val folder = File(dir, "Trip").apply { mkdirs(); for (i in 1..3) File(this, "photo $i.jpg").writeBytes(ByteArray(40_000 * i)) }
         phone.model.send(again.relay.deviceId!!) { folder.asSources() }
         val sent = phone.model.history.first { it.size == 2 }.first()
         assertEquals(3, phone.model.filesOf(sent)!!.size)
-        draw("details-sent", phone.model, 400, 820) { click(Offset(300f, 1000f)) }
+        draw("details-sent", phone.model, 400, 820, then = Offset(300f, 320f)) { click(HISTORY) }
         again.clearFinished(outgoing = false)
         again.history.first { it.isEmpty() }
         while (mac.platform.saved.get(p.listKey!!) != null) delay(5)
@@ -445,7 +626,7 @@ class AppTest {
             mac.model.stopInviting()
             mac.model.relay.pairing.isOpen.first { !it }
             draw("pairing", mac.model) { click(Offset(1820f, 104f)) }
-            draw("pairing-phone", mac.model, 400, 820, { m, _ -> Box(m.background(Color.DarkGray)) }) { click(Offset(690f, 104f)) }
+            draw("pairing-phone", mac.model, 400, 820, { m, _ -> Box(m.background(Color.DarkGray)) }) { click(Offset(671f, 376f)) }
             mac.model.stop(); phone.model.stop()
         }
     }
@@ -458,7 +639,7 @@ class AppTest {
             for ((name, text, behind) in listOf(
                 Triple("primary", onPrimary, primary), Triple("primaryContainer", onPrimaryContainer, primaryContainer),
                 Triple("secondaryContainer", onSecondaryContainer, secondaryContainer), Triple("surface", onSurface, surface),
-                Triple("card", onSurfaceVariant, surfaceContainerHigh), Triple("link", primary, surfaceContainerHigh), Triple("section", onSurfaceVariant, background), Triple("highest", onSurfaceVariant, surfaceContainerHighest),
+                Triple("progress", onSurface, primaryContainer), Triple("card", onSurfaceVariant, surfaceBright), Triple("link", primary, surfaceBright), Triple("problem", error, surfaceBright), Triple("page", onSurfaceVariant, surfaceContainer), Triple("page link", primary, surfaceContainer), Triple("dialog", onSurfaceVariant, surfaceContainerHigh),
             )) {
                 val (a, b) = listOf(text.luminance(), behind.luminance()).sortedDescending()
                 if ((a + 0.05) / (b + 0.05) < 4.5) poor += "$name at $id, dark $dark, black $black: ${(a + 0.05) / (b + 0.05)}"
@@ -480,11 +661,15 @@ class AppTest {
         sendPointerEvent(PointerEventType.Release, at)
     }
 
-    private suspend fun draw(name: String, model: AppModel, w: Int = 980, h: Int = 680, scanner: Scanner? = null, settings: Settings = Settings(theme = Theme.Light), tab: Tab = Tab.Send, then: Offset? = null, act: ImageComposeScene.() -> Unit = {}) {
-        val scene = ImageComposeScene(w * 2, h * 2, Density(2f)) { RelayTheme(settings) { App(model, Shell({}, scanner, dropped = { null }), tab) } }
+    private fun ImageComposeScene.scroll(by: Float) {
+        sendPointerEvent(PointerEventType.Scroll, Offset(400f, 500f), scrollDelta = Offset(0f, by))
+    }
+
+    private suspend fun draw(name: String, model: AppModel, w: Int = 980, h: Int = 680, scanner: Scanner? = null, settings: Settings = Settings(theme = Theme.Light), tab: Tab = Tab.Send, then: Offset? = null, thenScroll: Float? = null, textSize: Float = 1f, act: ImageComposeScene.() -> Unit = {}) {
+        val scene = ImageComposeScene(w * 2, h * 2, Density(2f, textSize)) { RelayTheme(settings) { App(model, Shell({}, scanner, dropped = if (w > 640) ({ null }) else null, pickPhotos = if (w > 640) null else ({}), pickFolder = {}), tab) } }
         try {
             var t = 0L
-            repeat(60) { if (it == 20) scene.act(); if (it == 35 && then != null) scene.click(then); scene.render(t); t += 33_000_000; delay(8) }
+            repeat(60) { if (it == 20) scene.act(); if (it == 35 && then != null) scene.click(then); if (it == 35 && thenScroll != null) scene.scroll(thenScroll); scene.render(t); t += 33_000_000; delay(8) }
             File("build/screens").mkdirs()
             File("build/screens/$name.png").writeBytes(scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes)
         } finally {
@@ -507,7 +692,7 @@ class AppTest {
         mac.model.pin(mac.model.clips.value.last())
         mac.model.transfers.first { it.size == 2 }.last().status.first { it.bytesDone > 1_500_000 }
         val out = File("build/screens").apply { mkdirs() }
-        draw("connection", mac.model, 400, 820, then = Offset(500f, 530f)) { click(Offset(664f, 312f)) }
+        draw("connection", mac.model, 400, 820, then = Offset(583f, 1236f)) { click(Offset(694f, 724f)) }
         mac.model.copyReport(mac.model.devices.value.single())
         while (mac.platform.copied?.text?.startsWith("state: Connected") != true) delay(5)
         assertTrue("packets lost: 0 of " in mac.platform.copied!!.text!!)

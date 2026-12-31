@@ -1,33 +1,12 @@
 package np.com.manjultamrakar.relay.app
 
-import np.com.manjultamrakar.relay.ConnectionState
-import np.com.manjultamrakar.relay.Device
-import np.com.manjultamrakar.relay.Invitation
-import np.com.manjultamrakar.relay.DeviceId
-import np.com.manjultamrakar.relay.NearbyDevice
-import np.com.manjultamrakar.relay.PairingRequest
-import np.com.manjultamrakar.relay.Permission
-import np.com.manjultamrakar.relay.Registration
-import np.com.manjultamrakar.relay.Relay
-import np.com.manjultamrakar.relay.RelayConfig
-import np.com.manjultamrakar.relay.RelayError
-import np.com.manjultamrakar.relay.RelayException
-import np.com.manjultamrakar.relay.RelayStore
-import np.com.manjultamrakar.relay.clipboard.Clip
-import np.com.manjultamrakar.relay.clipboard.ClipContent
-import np.com.manjultamrakar.relay.clipboard.Clipboard
-import np.com.manjultamrakar.relay.clipboard.SystemClipboard
-import np.com.manjultamrakar.relay.clipboard.clipboard
-import np.com.manjultamrakar.relay.currentPlatform
-import np.com.manjultamrakar.relay.secureRandomBytes
-import np.com.manjultamrakar.relay.messaging.Messaging
-import np.com.manjultamrakar.relay.transfer.FileDestination
-import np.com.manjultamrakar.relay.transfer.FileSource
-import np.com.manjultamrakar.relay.transfer.OfferedFile
-import np.com.manjultamrakar.relay.transfer.Transfer
-import np.com.manjultamrakar.relay.transfer.TransferStatus
-import np.com.manjultamrakar.relay.transfer.Transfers
-import np.com.manjultamrakar.relay.transfer.transfers
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -51,21 +30,45 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
+import np.com.manjultamrakar.relay.ConnectionState
+import np.com.manjultamrakar.relay.Device
+import np.com.manjultamrakar.relay.DeviceId
+import np.com.manjultamrakar.relay.Invitation
+import np.com.manjultamrakar.relay.NearbyDevice
+import np.com.manjultamrakar.relay.PairingRequest
+import np.com.manjultamrakar.relay.Permission
+import np.com.manjultamrakar.relay.Registration
+import np.com.manjultamrakar.relay.Relay
+import np.com.manjultamrakar.relay.RelayConfig
+import np.com.manjultamrakar.relay.RelayError
+import np.com.manjultamrakar.relay.RelayException
+import np.com.manjultamrakar.relay.RelayStore
+import np.com.manjultamrakar.relay.clipboard.Clip
+import np.com.manjultamrakar.relay.clipboard.ClipContent
+import np.com.manjultamrakar.relay.clipboard.Clipboard
+import np.com.manjultamrakar.relay.clipboard.SystemClipboard
+import np.com.manjultamrakar.relay.clipboard.clipboard
+import np.com.manjultamrakar.relay.currentPlatform
+import np.com.manjultamrakar.relay.messaging.Messaging
+import np.com.manjultamrakar.relay.secureRandomBytes
+import np.com.manjultamrakar.relay.transfer.FileDestination
+import np.com.manjultamrakar.relay.transfer.FileSource
+import np.com.manjultamrakar.relay.transfer.OfferedFile
+import np.com.manjultamrakar.relay.transfer.Transfer
+import np.com.manjultamrakar.relay.transfer.TransferStatus
+import np.com.manjultamrakar.relay.transfer.Transfers
+import np.com.manjultamrakar.relay.transfer.transfers
 
 enum class Theme { System, Light, Dark, Black }
 
@@ -78,7 +81,7 @@ data class Settings(
     val color: String = "tangerine",
     val hue: Int? = null,
     val vivid: Boolean = true,
-    val roundLetters: Boolean = true,
+    val roundLetters: Boolean = false,
     val syncClipboard: Boolean = false,
     val acceptFiles: Boolean = true,
     val background: Boolean = true,
@@ -139,6 +142,7 @@ interface AppPlatform {
 
     fun open(location: String)
     suspend fun folderOf(location: String): String? = null
+    suspend fun preview(file: FileSource, side: Int): ImageBitmap? = null
 }
 
 class Received(val from: String, val count: Int, val name: String, val location: String) {
@@ -168,6 +172,8 @@ class AppModel(private val platform: AppPlatform) {
     private val _people = MutableStateFlow<List<Recipient>>(emptyList())
     private val _selection = MutableStateFlow<Selection?>(null)
     private val _selected = MutableStateFlow(0)
+    private val _reaching = MutableStateFlow<Set<String>>(emptySet())
+    private val _texted = MutableStateFlow<Set<String>>(emptySet())
     private val _transfers = MutableStateFlow<List<Parcel>>(emptyList())
     private val cleared = MutableStateFlow<Set<Parcel>>(emptySet())
     private val names = MutableStateFlow<Map<DeviceId, String>>(emptyMap())
@@ -177,6 +183,8 @@ class AppModel(private val platform: AppPlatform) {
     private var scan: Job? = null
     private var join: Job? = null
     private val _ready = MutableStateFlow(false)
+    private val _welcome = MutableStateFlow(false)
+    private val drawing = Semaphore(2)
     private val _received = MutableSharedFlow<Received>(extraBufferCapacity = 16)
     private val _started = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val _history = MutableStateFlow<List<Past>>(emptyList())
@@ -209,6 +217,8 @@ class AppModel(private val platform: AppPlatform) {
     val settings: StateFlow<Settings> = _settings.asStateFlow()
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
+    val welcome: StateFlow<Boolean> = _welcome.asStateFlow()
+
     val invitation: StateFlow<Invitation?> = _invitation.asStateFlow()
 
     val joining: StateFlow<Joining?> = _joining.asStateFlow()
@@ -220,6 +230,10 @@ class AppModel(private val platform: AppPlatform) {
     val selection: StateFlow<Selection?> = _selection.asStateFlow()
 
     val selected: StateFlow<Int> = _selected.asStateFlow()
+
+    val reaching: StateFlow<Set<String>> = _reaching.asStateFlow()
+
+    val texted: StateFlow<Set<String>> = _texted.asStateFlow()
 
     val finding: StateFlow<Boolean> = _finding.asStateFlow()
 
@@ -234,6 +248,7 @@ class AppModel(private val platform: AppPlatform) {
     fun start() {
         run {
             _history.value = relay.store.get(KEY_HISTORY)?.let { b -> runCatching { json.decodeFromString<List<Past>>(b.decodeToString()) }.getOrNull() }.orEmpty()
+            _welcome.value = relay.store.get(KEY_SETTINGS) == null && _history.value.isEmpty()
             scope.launch { gatherTransfers() }
             scope.launch { watchTransfers() }
             startedWith = savedSettings(relay.store)
@@ -244,6 +259,7 @@ class AppModel(private val platform: AppPlatform) {
             Notes.receive(relay) { from, text -> show(from.value, nameOf(from), text) }
             relay.clipboard.loadPinned()
             relay.start()
+            if (devices.value.isNotEmpty()) _welcome.value = false
             applySync()
             scope.launch { stayVisible() }
             scope.launch { rememberNames() }
@@ -405,6 +421,7 @@ class AppModel(private val platform: AppPlatform) {
         relay.store.put(key, json.encodeToString(t.files.map { PastFile(it.path, it.size) }).encodeToByteArray())
         remember { listOf(past) + it }
         _started.update { it - t.id }
+        if (past.outcome == Outcome.Failed && end.error != RelayError.TransferRejected) say("${if (t.files.size == 1) name else "${t.files.size} files"} didn't ${if (t.outgoing) "reach" else "arrive from"} ${t.device}")
         if (done && at.isNotEmpty()) _received.emit(Received(t.device, t.files.size, name, at.first()))
     }
 
@@ -569,7 +586,16 @@ class AppModel(private val platform: AppPlatform) {
 
     fun send(to: Recipient, files: suspend () -> List<FileSource>) = run {
         val list = files()
-        if (fits(list)) deliver(to, list)
+        if (fits(list)) reaching(to) { deliver(to, list) }
+    }
+
+    private suspend fun reaching(to: Recipient, block: suspend () -> Unit) {
+        _reaching.update { it + to.key }
+        try {
+            block()
+        } finally {
+            _reaching.update { it - to.key }
+        }
     }
 
     private fun fits(list: List<FileSource>): Boolean {
@@ -621,12 +647,14 @@ class AppModel(private val platform: AppPlatform) {
         if (list.isEmpty()) return@run
         val all = (_selection.value as? Selection.Files)?.files.orEmpty() + list
         if (!fits(all)) return@run
+        _texted.value = emptySet()
         _selection.value = Selection.Files(all)
         _selected.update { it + 1 }
     }
 
     fun selectText(text: String) {
         if (text.isBlank()) return
+        _texted.value = emptySet()
         _selection.value = Selection.Text(text)
         _selected.update { it + 1 }
     }
@@ -640,7 +668,12 @@ class AppModel(private val platform: AppPlatform) {
     }
 
     fun clearSelection() {
+        _texted.value = emptySet()
         _selection.value = null
+    }
+
+    fun unselect(file: FileSource) = _selection.update { now ->
+        if (now !is Selection.Files) now else (now.files - file).let { if (it.isEmpty()) null else Selection.Files(it) }
     }
 
     fun showScanLink() {
@@ -661,10 +694,16 @@ class AppModel(private val platform: AppPlatform) {
     }
 
     fun sendSelection(to: Recipient) = run {
-        when (val s = _selection.value) {
-            is Selection.Files -> deliver(to, s.files)
-            is Selection.Text -> deliverText(to, s.text)
-            null -> Unit
+        if (to.key in _reaching.value) return@run
+        reaching(to) {
+            when (val s = _selection.value) {
+                is Selection.Files -> deliver(to, s.files)
+                is Selection.Text -> {
+                    deliverText(to, s.text)
+                    if (_selection.value === s) _texted.update { it + to.key }
+                }
+                null -> Unit
+            }
         }
     }
 
@@ -729,6 +768,20 @@ class AppModel(private val platform: AppPlatform) {
     fun remove(clip: Clip) = run { relay.clipboard.remove(clip.id) }
     fun clearClips() = run { relay.clipboard.clear() }
     fun setPrivate(on: Boolean) = relay.clipboard.setPrivateMode(on)
+
+    fun endWelcome() {
+        if (_welcome.compareAndSet(true, false)) change { it }
+    }
+
+    suspend fun preview(file: FileSource, side: Int): ImageBitmap? = drawing.withPermit {
+        try {
+            platform.preview(file, side)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun change(edit: (Settings) -> Settings) = run {
         _settings.update(edit)

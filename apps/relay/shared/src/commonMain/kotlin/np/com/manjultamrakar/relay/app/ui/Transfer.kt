@@ -1,11 +1,10 @@
 package np.com.manjultamrakar.relay.app.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,9 +13,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.Outcome
 import np.com.manjultamrakar.relay.app.Parcel
@@ -24,8 +24,6 @@ import np.com.manjultamrakar.relay.app.Past
 import np.com.manjultamrakar.relay.app.PastFile
 import np.com.manjultamrakar.relay.app.dateAndTime
 import np.com.manjultamrakar.relay.app.lasting
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun TransferScreen(model: AppModel, id: String, shell: Shell, close: () -> Unit) {
@@ -77,20 +75,19 @@ private fun exactTime(millis: Long) = dateAndTime(millis, Clock.System.now().toE
 
 @Composable
 private fun Details(title: String, files: List<PastFile>?, count: Int, shell: Shell, close: () -> Unit, open: (() -> Unit)?, facts: @Composable () -> Unit) =
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PageHeading(title, shell, close)
-        LazyColumn(Modifier.widthIn(max = 880.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
+    rememberLazyListState().let { list -> Screen(title, shell, list::scrolled, close = close) { space ->
+        LazyColumn(Modifier.fillMaxSize(), list, space) {
             item {
                 SelectionContainer { Group { facts() } }
-                if (open != null) MorphTonalButton(open, Modifier.padding(margin, 12.dp)) { Text("Open") }
+                if (open != null) SoftButton(open, Modifier.padding(margin, 12.dp)) { Text("Open") }
                 Section(if (count == 1) "File" else "$count files")
                 if (files == null) Detail("The list of files wasn't kept for this transfer.", Modifier.padding(horizontal = margin))
             }
-            segments(files.orEmpty()) { f ->
+            rows(files.orEmpty()) { f ->
                 Column {
                     Text(f.path, style = MaterialTheme.typography.titleSmall)
                     Detail(size(f.size))
                 }
             }
         }
-    }
+    } }

@@ -3,7 +3,9 @@ package np.com.manjultamrakar.relay.app
 import kotlinx.coroutines.flow.StateFlow
 import np.com.manjultamrakar.relay.transfer.FileSource
 
-data class QuickShareDevice(val id: String, val name: String, val phone: Boolean, val address: String, val port: Int)
+data class QuickShareDevice(val id: String, val name: String, val phone: Boolean, val address: String, val port: Int) {
+    val key get() = "quickshare:$id"
+}
 
 interface QuickShare {
     val devices: StateFlow<List<QuickShareDevice>>

@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-internal class QuickShareParcel(override val device: String, override val outgoing: Boolean, override val files: List<OfferedFile>, private val scope: CoroutineScope) : Parcel {
+internal class QuickShareParcel(override val device: String, override val outgoing: Boolean, override val files: List<OfferedFile>, private val scope: CoroutineScope, override val peer: String? = null) : Parcel {
     private val locations = MutableStateFlow<List<String>>(emptyList())
     private val shownCode = MutableStateFlow<String?>(null)
     val progress = Progress(files.sumOf { it.size })
@@ -274,7 +274,7 @@ class QuickShareLan(private val phone: Boolean) : QuickShare {
 
     override fun send(to: QuickShareDevice, files: List<FileSource>): Parcel {
         val a = active.value ?: throw RelayException(RelayError.DeviceOffline)
-        val parcel = QuickShareParcel(to.name, true, files.map { OfferedFile(it.path, it.size, it.mimeType) }, a.scope)
+        val parcel = QuickShareParcel(to.name, true, files.map { OfferedFile(it.path, it.size, it.mimeType) }, a.scope, to.key)
         parcel.job = a.scope.launch(start = CoroutineStart.LAZY) {
             try {
                 connected(a, to) { link, scan ->

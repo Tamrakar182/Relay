@@ -18,7 +18,7 @@ and Android that uses it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-send-dark.png">
-  <img src="docs/images/mac-send-light.png" alt="The Mac app, ready to send, with a phone among its favorites" width="800">
+  <img src="docs/images/mac-send-light.png" alt="The Mac app sending a file to a phone" width="800">
 </picture>
 
 <table><tr>

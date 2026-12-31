@@ -37,7 +37,6 @@ import np.com.manjultamrakar.relay.clipboard.DesktopClipboard
 import np.com.manjultamrakar.relay.direct.direct
 import np.com.manjultamrakar.relay.transfer.FileSource
 import np.com.manjultamrakar.relay.transfer.FolderDestination
-import np.com.manjultamrakar.relay.transfer.asSources
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -72,6 +71,8 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
 
     override suspend fun folderOf(location: String): String? = File(location).parent
 
+    override suspend fun preview(file: FileSource, side: Int) = previewOf(file, side, quickLook = mac)
+
     override fun open(location: String) {
         val f = File(location)
         val d = Desktop.getDesktop()
@@ -84,7 +85,7 @@ private val mac = System.getProperty("os.name").startsWith("Mac")
 @OptIn(ExperimentalComposeUiApi::class)
 private fun filesIn(event: DragAndDropEvent): (suspend () -> List<FileSource>)? {
     val files = (event.dragData() as? DragData.FilesList)?.readFiles()?.map { File(URI(it)) }.orEmpty()
-    return if (files.isEmpty()) null else ({ files.flatMap { it.asSources() } })
+    return if (files.isEmpty()) null else ({ files.flatMap { it.asLocalSources() } })
 }
 
 private var lock: FileLock? = null
@@ -129,7 +130,7 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
         }
         fun pick(target: String) {
             val files = FileDialog(window, "Choose files", FileDialog.LOAD).apply { isMultipleMode = true; isVisible = true }.files.toList()
-            if (files.isNotEmpty()) model.picked(target) { files.flatMap { it.asSources() } }
+            if (files.isNotEmpty()) model.picked(target) { files.flatMap { it.asLocalSources() } }
         }
         fun pickFolder(target: String) {
             val key = "apple.awt.fileDialogForDirectories"
@@ -139,7 +140,7 @@ internal fun runApp(model: AppModel, exitProcess: Boolean = true, hidden: Boolea
             } finally {
                 System.clearProperty(key)
             }
-            if (folders.isNotEmpty()) model.picked(target) { folders.flatMap { it.asSources() } }
+            if (folders.isNotEmpty()) model.picked(target) { folders.flatMap { it.asLocalSources() } }
         }
         val ready by model.ready.collectAsState()
         var notify by remember { mutableStateOf<(String) -> Unit>({}) }

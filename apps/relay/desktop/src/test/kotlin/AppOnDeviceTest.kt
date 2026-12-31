@@ -22,6 +22,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.security.MessageDigest
 import javax.imageio.ImageIO
+import kotlin.io.path.createTempDirectory
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,7 +61,7 @@ class AppOnDeviceTest : PhoneTest() {
             direct { lan(discovery = false) }
             approvePairing = { waitFor(it.verificationCode.chunked(3).joinToString(" ")); true }
         }
-        val file = File.createTempFile("relay app ", ".bin").apply { writeBytes(Random(3).nextBytes(20_000_000)) }
+        val file = File(createTempDirectory().toFile(), "relay app ${Random.nextInt(10_000)}.bin").apply { writeBytes(Random(3).nextBytes(20_000_000)) }
         relay.start()
         try {
             withTimeout(180.seconds) {
@@ -73,12 +74,13 @@ class AppOnDeviceTest : PhoneTest() {
                 } else {
                     adb("shell", "am start -W -a android.intent.action.VIEW -d '$code' np.com.manjultamrakar.relay.app")
                 }
-                tap(if (camera != null) "Add" else "Pair")
+                if (camera != null) tap("Get started")
+                tap(if (camera != null) "Add device" else "Pair")
                 val again = launch {
                     while (true) {
                         delay(4.seconds)
-                        for (text in listOf("Try again", if (camera != null) "Favorites" else continue)) {
-                            if (relay.devices.value.isEmpty() && find(text) != null) tap(if (text == "Try again") text else "Add")
+                        for (text in listOf("Try again", if (camera != null) "Devices" else continue)) {
+                            if (relay.devices.value.isEmpty() && find(text) != null) tap(if (text == "Try again") text else "Add device")
                         }
                     }
                 }
@@ -94,8 +96,11 @@ class AppOnDeviceTest : PhoneTest() {
                 t.await()
                 assertReceived(file)
                 tap("Receive")
+                tap("History")
                 while (find("Started") == null) tap(file.name)
                 waitFor("Download/Relay")
+                adb("shell", "input keyevent BACK")
+                waitFor("Search")
                 adb("shell", "input keyevent BACK")
 
                 tap("Clipboard")

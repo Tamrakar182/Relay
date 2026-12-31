@@ -135,7 +135,13 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
   network: a file in each direction. From the Android app on that OnePlus with another phone's
   Quick Share, by hand: both directions. `QuickShareOnAndroidTest` on emulators with Android 10 and 17.
 
+- The app's second redesign, 2026-12-31: `AppOnDeviceTest` on an Android 10 emulator (debug build), `WindowTest` on
+  the Mac, and pictures of every screen, including long names, 1,200 files and large text on a narrow screen.
+  Previews of a PNG, a HEIC photo and an MP4 on emulators with Android 10 and 17, and of PNG and HEIC on the Mac.
+
 ## Not verified
+
+- The app's second redesign on a real phone, and its release build on Android beyond building it.
 
 - Quick Share with a real phone: text, several files, cancelling, and the code that the phone scans.
   `QuickSharePhoneTest` hasn't been run.

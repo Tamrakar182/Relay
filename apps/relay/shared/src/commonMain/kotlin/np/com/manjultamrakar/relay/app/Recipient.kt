@@ -9,6 +9,7 @@ sealed interface Recipient {
     val key: String
     val name: String
     val phone: Boolean
+    val keys: Set<String> get() = setOf(key)
 
     class Favorite(val device: Device) : Recipient {
         override val key get() = device.id.value
@@ -17,13 +18,14 @@ sealed interface Recipient {
     }
 
     class Nearby(val relay: NearbyDevice?, val localSend: LocalSendDevice?) : Recipient {
-        override val key get() = relay?.id?.value ?: "localsend:${localSend!!.fingerprint}"
+        override val key get() = relay?.id?.value ?: localSend!!.key
+        override val keys get() = setOfNotNull(relay?.id?.value, localSend?.key)
         override val name get() = relay?.name ?: localSend!!.name
         override val phone get() = relay?.platform?.isPhone ?: localSend!!.phone
     }
 
     class QuickShare(val device: QuickShareDevice) : Recipient {
-        override val key get() = "quickshare:${device.id}"
+        override val key get() = device.key
         override val name get() = device.name
         override val phone get() = device.phone
     }

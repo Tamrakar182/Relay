@@ -2,7 +2,7 @@ package np.com.manjultamrakar.relay.app.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,7 +28,6 @@ internal fun OtherNetworks(model: AppModel, s: Settings, status: StateFlow<Tailn
     val now by status.collectAsState()
     val restart by model.restartNeeded.collectAsState()
     var editing by remember { mutableStateOf(false) }
-    Section("Other networks")
     Group {
         Toggle(
             "Join Tailscale without its app",
@@ -36,10 +35,10 @@ internal fun OtherNetworks(model: AppModel, s: Settings, status: StateFlow<Tailn
             s.tailscale,
         ) { on -> model.change { it.copy(tailscale = on) } }
         if (s.tailscale) Tile({ editing = true }) {
-            Text("Server", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.titleMedium)
+            Text("Server", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyLarge)
             Text(
                 s.tailscaleServer.ifEmpty { "Tailscale" }.substringAfter("://"), Modifier.weight(1f), textAlign = TextAlign.End,
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         if (restart) RestartTile(shell) else if (s.tailscale) JoinState(now, model::say)
@@ -50,7 +49,7 @@ internal fun OtherNetworks(model: AppModel, s: Settings, status: StateFlow<Tailn
 @Composable
 internal fun RestartTile(shell: Shell) = Tile {
     Detail("Quit Relay and open it again to apply this.", Modifier.weight(1f).padding(end = 16.dp))
-    shell.quit?.let { quit -> MorphTonalButton(quit) { Text("Quit") } }
+    shell.quit?.let { quit -> SoftButton(quit) { Text("Quit") } }
 }
 
 @Composable
@@ -67,7 +66,7 @@ private fun JoinState(status: TailnetStatus, say: (String) -> Unit) = Tile {
         Modifier.weight(1f).padding(end = 16.dp),
         if (status == TailnetStatus.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (status is TailnetStatus.NeedsLogin && isWebAddress(status.url)) MorphTonalButton({
+    if (status is TailnetStatus.NeedsLogin && isWebAddress(status.url)) SoftButton({
         try {
             browser.openUri(status.url)
         } catch (_: IllegalArgumentException) {
@@ -82,13 +81,13 @@ private fun ServerDialog(current: String, close: () -> Unit, save: (String) -> U
     val url = typed.trim().trimEnd('/')
     AlertDialog(
         close,
-        { MorphButton({ close(); save(url) }, enabled = url.isEmpty() || isWebAddress(url)) { Text("Save") } },
-        dismissButton = { MorphTextButton(close) { Text("Cancel") } },
+        { MainButton({ close(); save(url) }, enabled = url.isEmpty() || isWebAddress(url)) { Text("Save") } },
+        dismissButton = { QuietButton(close) { Text("Cancel") } },
         title = { Text("Server") },
         text = {
             OutlinedTextField(
                 typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text("Address of your Headscale server") },
-                supportingText = { Text("Leave it empty to use Tailscale.") }, singleLine = true, shape = RoundedCornerShape(24.dp),
+                supportingText = { Text("Leave it empty to use Tailscale.") }, singleLine = true, shape = CircleShape,
             )
         },
     )

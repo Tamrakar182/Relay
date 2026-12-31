@@ -1,13 +1,13 @@
 package np.com.manjultamrakar.relay.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,9 +43,9 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
             if (events.size > 100) events.removeAt(events.lastIndex)
         }
     }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PageHeading(d.name, shell, close)
-        LazyColumn(Modifier.widthIn(max = 880.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
+    val list = rememberLazyListState()
+    Screen(d.name, shell, list::scrolled, close = close) { space ->
+        LazyColumn(Modifier.fillMaxSize(), list, space) {
             item {
                 SelectionContainer {
                     Group {
@@ -73,17 +73,17 @@ internal fun ConnectionScreen(model: AppModel, id: String, shell: Shell, close: 
                 }
                 Row(Modifier.fillMaxWidth().padding(margin, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("The report holds no names, addresses or contents.", Modifier.weight(1f).padding(end = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MorphTonalButton({ model.copyReport(d) }) { Text("Copy report") }
+                    SoftButton({ model.copyReport(d) }) { Text("Copy report") }
                 }
                 Section("Lately")
                 if (events.isEmpty()) Text("Nothing yet", Modifier.padding(margin, 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            segments(events.toList()) { e ->
+            rows(events.toList()) { e ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(e.name.replace('.', ' ').replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            listOfNotNull(e.error, e.durationMicros.microseconds.toString(), e.attributes["bytes"]?.toLongOrNull()?.let(::size)).joinToString(" · "),
+                            listOfNotNull(e.error, e.durationMicros.microseconds.toString(), e.attributes["bytes"]?.toLongOrNull()?.let(::size)).joinToString(", "),
                             color = if (e.error != null && e.error != "Cancelled") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -110,7 +110,7 @@ private fun setupTime(s: ConnectionStatistics): String? {
 }
 
 @Composable
-internal fun Fact(name: String, value: String) = Tile {
-    Detail(name, Modifier.weight(0.4f))
-    Text(value, Modifier.weight(0.6f), style = MaterialTheme.typography.titleMedium)
+internal fun Fact(name: String, value: String) = Row(Modifier.fillMaxWidth().card().padding(margin, 12.dp), Arrangement.spacedBy(16.dp)) {
+    Detail(name, Modifier.weight(0.42f))
+    Text(steady(value), Modifier.weight(0.58f), style = MaterialTheme.typography.bodyMedium)
 }

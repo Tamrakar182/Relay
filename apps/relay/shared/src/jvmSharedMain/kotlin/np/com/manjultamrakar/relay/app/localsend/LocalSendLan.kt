@@ -50,7 +50,7 @@ import kotlin.time.Duration.Companion.seconds
 class LocalSendLan(private val phone: Boolean, private val port: Int = PORT, private val hold: () -> AutoCloseable? = { null }) : LocalSend {
     private class Active(val scope: CoroutineScope, val client: LocalSendClient, val about: () -> About, val identity: Identity)
 
-    private inner class Outgoing(override val device: String, val address: InetAddress, sources: List<FileSource>) : Parcel {
+    private inner class Outgoing(override val device: String, override val peer: String, val address: InetAddress, sources: List<FileSource>) : Parcel {
         val progress = Progress(sources.sumOf { it.size })
         @Volatile var session: String? = null
         lateinit var job: Job
@@ -272,7 +272,7 @@ class LocalSendLan(private val phone: Boolean, private val port: Int = PORT, pri
 
     override fun send(to: LocalSendDevice, files: List<FileSource>, pin: suspend (Boolean) -> String?): Parcel {
         val a = active.value ?: throw RelayException(RelayError.DeviceOffline)
-        val parcel = Outgoing(to.name, InetAddress.getByName(to.address), files)
+        val parcel = Outgoing(to.name, to.key, InetAddress.getByName(to.address), files)
         parcel.job = a.scope.launch(start = CoroutineStart.LAZY) {
             try {
                 a.client.send(to, files, null, parcel.progress, pin) { parcel.session = it }

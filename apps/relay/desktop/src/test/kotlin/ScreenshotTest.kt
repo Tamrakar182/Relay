@@ -116,7 +116,7 @@ class ScreenshotTest : PhoneTest() {
                     draw(File(out, "mac-send-$kind.png"), mac, Tab.Send, theme)
                     for (tab in listOf(Tab.Send, Tab.Receive, Tab.Clipboard)) {
                         tabs.getValue(tab).let { (x, y) -> adb("shell", "input tap $x $y") }
-                        delay(700)
+                        delay(1_800)
                         adb("shell", "screencap -p /sdcard/relay-picture.png")
                         adb("pull", "/sdcard/relay-picture.png", File(out, "android-${tab.name.lowercase()}-$kind.png").path)
                     }

@@ -88,13 +88,16 @@ class WindowTest {
                 delay(1.seconds)
 
                 val dropped = File(dir, "dropped é.txt").apply { writeText("dropped") }
-                drop(window, dropped, Point(400, 160))
+                drop(window, dropped, Point(700, 140))
+                other.transfers.all.first { it.size == 1 }.single().await()
+                assertEquals(null, model.selection.value)
+                drop(window, dropped, Point(300, 160))
                 model.selection.first { (it as? Selection.Files)?.files?.size == 1 }
                 drop(window, dropped, Point(600, 600))
                 model.selection.first { (it as? Selection.Files)?.files?.size == 2 }
                 model.sendSelection(Recipient.Favorite(model.devices.value.single()))
-                other.transfers.all.first { it.size == 1 }.last().await()
-                assertEquals(2, File(dir, "other").listFiles()!!.count { it.readText() == "dropped" })
+                other.transfers.all.first { it.size == 2 }.last().await()
+                assertEquals(3, File(dir, "other").listFiles()!!.count { it.readText() == "dropped" })
 
                 assertEquals(1, SystemTray.getSystemTray().trayIcons.size)
                 window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING))

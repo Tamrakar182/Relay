@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+The app:
+
+- A calmer, simpler look: plain surfaces in grouped sections, with color kept for the main action, connected devices and progress.
+- Each device has its own Send button, and shows its own progress, pause, cancel and "Try again" in the same place.
+- Remove single files before sending, or add more to what you chose.
+- On the Mac, what you send and who gets it are side by side.
+- Removing a favorite asks first.
+- Photos and videos you choose show a preview.
+- Sent and received files moved to their own History screen, where you can search by file or device.
+- A short welcome screen the first time the app opens.
+- Moving between screens is animated.
+- Titles shrink into the top bar as you scroll, and Search opens from its button.
+- Settings are short rows that show their current value, each with its own page.
+- The History button shows the progress of running transfers from the Send and Receive screens.
+- A failed transfer is announced on whichever screen you are.
+- Long names, large text and narrow screens fit better.
+
 ## 0.5.0
 
 The app:

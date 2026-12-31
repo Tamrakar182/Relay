@@ -14,11 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,21 +44,30 @@ import np.com.manjultamrakar.relay.app.Ask
 import np.com.manjultamrakar.relay.app.Joining
 import np.com.manjultamrakar.relay.app.qr
 
+private sealed interface Step {
+    class Approving(val question: AppModel.Question) : Step
+    class Joining(val joining: np.com.manjultamrakar.relay.app.Joining) : Step
+    data object Scanning : Step
+}
+
 @Composable
-internal fun PairScreen(model: AppModel, shell: Shell, close: () -> Unit) {
+internal fun PairScreen(model: AppModel, shell: Shell, staysOpen: () -> Boolean, close: () -> Unit) {
     val before = remember { model.devices.value.map { it.id }.toSet() }
     val devices by model.devices.collectAsState()
     val joining by model.joining.collectAsState()
     val question = model.questions.collectAsState().value.firstOrNull { it.ask is Ask.Pair }
     LaunchedEffect(devices, joining) { if (joining == null && devices.any { it.id !in before }) close() }
     LaunchedEffect(model) { model.seekNearby() }
+    val current = question?.let { Step.Approving(it) } ?: joining?.let { Step.Joining(it) } ?: Step.Scanning
+    val last = remember { arrayOf<Step?>(null) }
+    val step = if (staysOpen() || last[0] == null) current else last[0]!!
+    last[0] = step
     Column(Modifier.fillMaxSize()) {
-        PageHeading("Add a favorite", shell, close)
-        val j = joining
-        when {
-            question != null -> Approve(question, model)
-            j != null -> Join(j, model::stopJoining)
-            else -> Codes(model, shell)
+        CompactBar("Add a device", shell, close)
+        when (step) {
+            is Step.Approving -> Approve(step.question, model)
+            is Step.Joining -> Join(step.joining, model::stopJoining)
+            Step.Scanning -> Codes(model, shell)
         }
     }
 }
@@ -81,33 +88,32 @@ private fun Approve(q: AppModel.Question, model: AppModel) {
         Text("Check that it shows the same code:")
         Digits(request.verificationCode)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MorphTextButton({ model.answer(q, false) }) { Text("Decline") }
-            MorphButton({ model.answer(q, true) }) { Text("Codes match") }
+            QuietButton({ model.answer(q, false) }) { Text("Decline") }
+            MainButton({ model.answer(q, true) }) { Text("Codes match") }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Join(j: Joining, stop: () -> Unit) {
     if (j.problem != null) return Message("Couldn't pair") {
         Text(j.problem, Modifier.widthIn(max = 420.dp), textAlign = TextAlign.Center)
-        MorphButton(stop) { Text("Try again") }
+        MainButton(stop) { Text("Try again") }
     }
     Message(j.name?.let { "Waiting for $it" } ?: "Finding the other device") {
-        if (j.code == null) LinearWavyProgressIndicator(Modifier.width(240.dp)) else {
+        if (j.code == null) LinearProgressIndicator(Modifier.width(240.dp)) else {
             Text("Check that it shows the same code, then approve it there:", textAlign = TextAlign.Center)
             Digits(j.code)
         }
-        MorphTextButton(stop) { Text("Cancel") }
+        QuietButton(stop) { Text("Cancel") }
     }
 }
 
 @Composable
 private fun Digits(code: String) = Text(
-    code.chunked(3).joinToString(" "),
-    Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(32.dp)).padding(32.dp, 20.dp),
-    style = MaterialTheme.typography.displayMedium, fontFamily = FontFamily.Monospace,
+    steady(code.chunked(3).joinToString(" ")),
+    Modifier.background(MaterialTheme.colorScheme.primaryContainer, cardShape).padding(32.dp, 20.dp),
+    style = MaterialTheme.typography.displaySmall,
     color = MaterialTheme.colorScheme.onPrimaryContainer,
 )
 
@@ -120,22 +126,22 @@ private fun Codes(model: AppModel, shell: Shell) {
         val square = if (wide) minOf(maxHeight - 48.dp, maxWidth / 2 - 48.dp, 460.dp) else minOf(maxWidth - 48.dp, 400.dp)
         val picture: @Composable () -> Unit = {
             Box(Modifier.width(square).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                if (show) MyCode(model) else scanner?.invoke(Modifier.fillMaxSize().clip(RoundedCornerShape(32.dp))) { if (it.startsWith("relay://pair/")) model.accept(it) }
+                if (show) MyCode(model) else scanner?.invoke(Modifier.fillMaxSize().clip(cardShape)) { if (it.startsWith("relay://pair/")) model.accept(it) }
             }
         }
         val words: @Composable () -> Unit = {
             Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Favorites can also reach each other from other networks, share the clipboard, and send without asking.")
+                Text("Devices you add become favorites. They can also reach each other from other networks, share the clipboard, and send without asking.")
                 Nearby(model)
                 if (scanner != null) Choice(listOf(false, true), show, { if (it) "Show my code" else "Scan a code" }, { show = it })
                 if (show) {
-                    Text("On the other device, press Add and point its camera here. The code works once, for 5 minutes. Keep it private.")
-                    MorphTonalButton(model::copyInvitation) { Text("Copy code") }
-                } else Text("On the other device, press Add and show its code. Then point this camera at it.")
+                    Text("On the other device, press Add device and point its camera here. The code works once, for 5 minutes. Keep it private.")
+                    SoftButton(model::copyInvitation) { Text("Copy code") }
+                } else Text("On the other device, press Add device and show its code. Then point this camera at it.")
                 Text("Or paste a code from the other device", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
                 var typed by remember { mutableStateOf("") }
-                OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text("Paste a code") }, singleLine = true, shape = RoundedCornerShape(24.dp))
-                MorphButton({ model.accept(typed) }, enabled = typed.isNotBlank()) { Text("Pair", maxLines = 1, overflow = TextOverflow.Clip) }
+                OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text("Paste a code") }, singleLine = true, shape = CircleShape)
+                MainButton({ model.accept(typed) }, enabled = typed.isNotBlank()) { Text("Pair", maxLines = 1, overflow = TextOverflow.Clip) }
             }
         }
         if (wide) Row(
@@ -153,13 +159,12 @@ private fun Nearby(model: AppModel) = Column(verticalArrangement = Arrangement.s
     val nearby by model.nearby.collectAsState()
     Text("Nearby", style = MaterialTheme.typography.titleMedium)
     if (nearby.isEmpty()) Text("Open this screen on another device on the same network and it appears here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    for (d in nearby) MorphTonalButton({ model.pairNearby(d) }) {
+    for (d in nearby) SoftButton({ model.pairNearby(d) }) {
         Glyph(if (d.platform == Platform.Android) Icon.Phone else Icon.Laptop)
         Text(d.name, Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MyCode(model: AppModel) {
     val invitation by model.invitation.collectAsState()
@@ -171,14 +176,14 @@ private fun MyCode(model: AppModel) {
     LaunchedEffect(invitation) { if (invitation != null) made = true }
     val code = invitation?.code
     if (code != null) QrCode(code)
-    else if (made) MorphButton({ made = false; model.invite() }) { Text("Make a new code") }
-    else LoadingIndicator()
+    else if (made) MainButton({ made = false; model.invite() }) { Text("Make a new code") }
+    else CircularProgressIndicator()
 }
 
 @Composable
 internal fun QrCode(text: String) {
     val rows = remember(text) { qr(text) }
-    Canvas(Modifier.fillMaxSize().background(Color.White, RoundedCornerShape(24.dp)).padding(20.dp)) {
+    Canvas(Modifier.fillMaxSize().background(Color.White, cardShape).padding(20.dp)) {
         val s = size.width / rows.size
         rows.forEachIndexed { y, row ->
             row.forEachIndexed { x, on -> if (on) drawRect(Color(0xFF1B1218), Offset(x * s, y * s), Size(s + 0.5f, s + 0.5f)) }

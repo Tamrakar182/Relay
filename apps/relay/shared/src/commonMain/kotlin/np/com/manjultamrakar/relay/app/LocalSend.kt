@@ -11,7 +11,9 @@ data class LocalSendDevice(
     val address: String,
     val port: Int,
     val relay: DeviceId?,
-)
+) {
+    val key get() = "localsend:$fingerprint"
+}
 
 interface LocalSend {
     val devices: StateFlow<List<LocalSendDevice>>

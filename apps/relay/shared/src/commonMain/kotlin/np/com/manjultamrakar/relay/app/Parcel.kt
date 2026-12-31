@@ -12,12 +12,13 @@ import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-private val noCode = MutableStateFlow<String?>(null)
+internal val noCode = MutableStateFlow<String?>(null)
 
 interface Parcel {
     val id: String
     val device: String
     val outgoing: Boolean
+    val peer: String? get() = null
     val files: List<OfferedFile>
     val status: StateFlow<TransferStatus>
     val savedTo: StateFlow<List<String>>
@@ -32,6 +33,7 @@ internal class RelayParcel(val transfer: Transfer, private val name: () -> Strin
     override val id get() = transfer.id
     override val device get() = name()
     override val outgoing get() = transfer.outgoing
+    override val peer get() = transfer.device.value
     override val files get() = transfer.files
     override val status get() = transfer.status
     override val savedTo get() = transfer.savedTo

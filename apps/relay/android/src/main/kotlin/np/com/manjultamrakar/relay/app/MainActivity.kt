@@ -55,6 +55,7 @@ import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Shell
 import np.com.manjultamrakar.relay.clipboard.AndroidClipboard
 import np.com.manjultamrakar.relay.direct.direct
+import np.com.manjultamrakar.relay.transfer.FileSource
 import np.com.manjultamrakar.relay.transfer.FolderDestination
 import np.com.manjultamrakar.relay.transfer.SharedStorage
 import np.com.manjultamrakar.relay.transfer.asSource
@@ -98,6 +99,8 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
             context.contentResolver.query(Uri.parse(location), arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.trimEnd('/') else null }
         }.getOrNull()
     }
+
+    override suspend fun preview(file: FileSource, side: Int) = previewOf(file, side)
 
     override fun open(location: String) = context.startActivity(viewer(location))
 
@@ -225,13 +228,14 @@ private fun Background(model: AppModel) {
     val context = LocalContext.current
     val ready by model.ready.collectAsState()
     val on = model.settings.collectAsState().value.background
+    val welcome by model.welcome.collectAsState()
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(ready, on) {
+    LaunchedEffect(ready, on, welcome) {
         if (!ready) return@LaunchedEffect
         val service = Intent(context, RelayService::class.java)
         if (!on) context.stopService(service) else {
             ContextCompat.startForegroundService(context, service)
-            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            if (!welcome && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
