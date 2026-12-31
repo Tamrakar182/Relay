@@ -61,7 +61,7 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
     private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status
     override val localSend = LocalSendLan(phone = false)
-    override val quickShare = QuickShareLan()
+    override val quickShare = QuickShareLan(phone = false)
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store

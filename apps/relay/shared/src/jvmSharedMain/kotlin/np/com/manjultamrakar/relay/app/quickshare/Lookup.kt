@@ -36,12 +36,26 @@ internal class Lookup(private val network: Local) : Closeable {
 
 private val group = InetSocketAddress(InetAddress.getByAddress(byteArrayOf(224.toByte(), 0, 0, 251.toByte())), 5353)
 
-internal fun announce(network: Local, name: String, server: String, port: Int, texts: Map<String, String>) {
-    val message = Dns.announcement(ServiceName.TYPE, name, server, port, texts, network.address.address)
-    MulticastSocket(InetSocketAddress(network.address, group.port)).use { socket ->
-        socket.networkInterface = network.network
-        socket.timeToLive = 255
-        socket.send(DatagramPacket(message, message.size, group))
+internal class Announcer(private val network: Local, private val name: String, private val port: Int, private val texts: Map<String, String>, private val heardHere: Boolean) {
+    private val server = "relay-" + network.address.hostAddress!!.replace('.', '-') + ".local."
+
+    fun announce() = send(LIFETIME_SECONDS)
+
+    fun leave() = send(0)
+
+    @Suppress("DEPRECATION")
+    private fun send(lifetime: Int) {
+        val message = Dns.announcement(ServiceName.TYPE, name, server, port, texts, network.address.address, lifetime)
+        MulticastSocket(InetSocketAddress(network.address, group.port)).use { socket ->
+            socket.networkInterface = network.network
+            socket.timeToLive = 255
+            socket.loopbackMode = !heardHere
+            socket.send(DatagramPacket(message, message.size, group))
+        }
+    }
+
+    private companion object {
+        const val LIFETIME_SECONDS = 120
     }
 }
 
@@ -58,7 +72,9 @@ internal object Dns {
         toByteArray()
     }
 
-    fun announcement(type: String, name: String, server: String, port: Int, texts: Map<String, String>, address: ByteArray): ByteArray {
+    fun announcement(type: String, name: String, server: String, port: Int, texts: Map<String, String>, address: ByteArray, lifetime: Int): ByteArray {
+        fun record(owner: ByteArray, kind: Int, data: ByteArray) =
+            owner + short(kind) + short(1) + short(0) + short(lifetime) + short(data.size) + data
         val instance = encoded("$name.$type")
         val about = texts.map { (key, value) -> "$key=$value".encodeToByteArray() }.fold(ByteArray(0)) { all, t -> all + t.size.toByte() + t }
         return byteArrayOf(0, 0, 0x84.toByte(), 0, 0, 0, 0, 4, 0, 0, 0, 0) +
@@ -72,11 +88,6 @@ internal object Dns {
 
     private fun encoded(name: String): ByteArray =
         name.trimEnd('.').split('.').map { it.encodeToByteArray() }.fold(ByteArray(0)) { all, label -> all + label.size.toByte() + label } + 0
-
-    private fun record(owner: ByteArray, kind: Int, data: ByteArray) =
-        owner + short(kind) + short(1) + short(0) + short(LIFETIME_SECONDS) + short(data.size) + data
-
-    private const val LIFETIME_SECONDS = 120
 
     fun announcements(packet: ByteArray, type: String): List<Announcement> = try {
         val ports = LinkedHashMap<String, Int>()

@@ -4,7 +4,7 @@
 
 The app:
 
-- The Mac app sends to and receives from Android's own Quick Share, on the same network. If a phone doesn't show up, choose "Quick Share code" and scan it with the phone. You can turn this off in Settings.
+- The Mac and Android apps send to and receive from Android's own Quick Share, on the same network, so the other phone doesn't need Relay. If a phone doesn't show up, choose "Quick Share code" and scan it with the phone. You can turn this off in Settings.
 - The shelf is gone. What was on it is no longer shown or shared, but its files stay in the app's private storage.
 
 The SDK:

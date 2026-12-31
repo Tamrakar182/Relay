@@ -9,8 +9,10 @@ import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECFieldFp
 import java.security.spec.ECGenParameterSpec
@@ -72,6 +74,18 @@ internal object P256 {
         return byteArrayOf(if (point.affineY.testBit(0)) 3 else 2) + ByteArray(32 - x.size) + x
     }
 
+    fun sign(key: PrivateKey, message: ByteArray): ByteArray {
+        val der = Signature.getInstance("SHA256withECDSA").run { initSign(key); update(message); sign() }
+        var at = 2
+        fun number(): ByteArray {
+            val size = der[at + 1].toInt()
+            val digits = der.copyOfRange(at + 2, at + 2 + size).takeLast(32).toByteArray()
+            at += 2 + size
+            return ByteArray(32 - digits.size) + digits
+        }
+        return number() + number()
+    }
+
     fun agree(mine: KeyPair, theirs: PublicKey): ByteArray =
         KeyAgreement.getInstance("ECDH").run { init(mine.private); doPhase(theirs, true); generateSecret() }
 
@@ -100,7 +114,7 @@ internal class SessionKeys(mine: KeyPair, theirs: PublicKey, clientInit: ByteArr
             hash = (hash + b * multiplier) % 9973
             multiplier = multiplier * 31 % 9973
         }
-        "%04d".format(kotlin.math.abs(hash))
+        kotlin.math.abs(hash).toString().padStart(4, '0')
     }
 
     fun seal(plain: ByteArray): ByteArray {

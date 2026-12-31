@@ -13,6 +13,7 @@ import np.com.manjultamrakar.relay.transfer.FileSource
 import java.net.URLConnection
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.asKotlinRandom
 
 internal suspend fun ReceiveChannel<Event>.nextFrame(vararg types: Int): Sharing {
     for (e in this) when (e) {
@@ -34,7 +35,7 @@ internal suspend fun Link.exchangePairedKeys(events: ReceiveChannel<Event>, scan
     events.nextFrame(Sharing.PAIRED_KEY_RESULT)
 }
 
-private fun newPayloadId() = SecureRandom().nextLong(1, Long.MAX_VALUE)
+private fun newPayloadId() = SecureRandom().asKotlinRandom().nextLong(1, Long.MAX_VALUE)
 
 private suspend fun Link.offer(events: ReceiveChannel<Event>, scan: ScanCode?, introduction: Introduction) {
     exchangePairedKeys(events, scan)

@@ -49,6 +49,7 @@ import androidx.core.view.WindowCompat
 import np.com.manjultamrakar.relay.AndroidStore
 import np.com.manjultamrakar.relay.RelayConfig
 import np.com.manjultamrakar.relay.app.localsend.LocalSendLan
+import np.com.manjultamrakar.relay.app.quickshare.QuickShareLan
 import np.com.manjultamrakar.relay.app.ui.App
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Shell
@@ -82,6 +83,7 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
         val lock = wifi.createMulticastLock("relay").apply { acquire() }
         AutoCloseable { lock.release() }
     }
+    override val quickShare = QuickShareLan(phone = true)
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store

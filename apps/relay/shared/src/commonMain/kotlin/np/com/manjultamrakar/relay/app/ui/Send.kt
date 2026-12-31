@@ -100,7 +100,7 @@ private fun originOf(p: Recipient) = when (p) {
 @Composable
 private fun ScanDialog(link: String, close: () -> Unit) = AlertDialog(
     close, { MorphTextButton(close) { Text("Cancel") } },
-    title = { Text("Scan with the Android phone") },
+    title = { Text("Scan with the receiving phone") },
     text = {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Box(Modifier.size(240.dp)) { QrCode(link) }

@@ -73,7 +73,7 @@ class QuickShareTest {
             return decide()
         }
         override fun message(sender: String, from: String, text: String) = messages.update { it + (from to text) }
-        val service = QuickShareLan()
+        val service = QuickShareLan(phone = false)
         val running = scope.launch { service.run(this@Person) }
         suspend fun leave() = running.cancelAndJoin()
     }
@@ -229,7 +229,7 @@ class QuickShareTest {
         val read = Dns.announcements(packet, ServiceName.TYPE).single()
         assertEquals(Triple("Phone", 53601, mapOf("n" to "a=b")), Triple(read.name, read.port, read.texts))
         for (size in packet.indices) assertTrue(Dns.announcements(packet.copyOf(size), ServiceName.TYPE).isEmpty())
-        val own = Dns.announcement(ServiceName.TYPE, "Mac", "192-168-1-2.local.", 53602, mapOf("n" to "abc", "relay" to "id"), byteArrayOf(192.toByte(), 168.toByte(), 1, 2))
+        val own = Dns.announcement(ServiceName.TYPE, "Mac", "192-168-1-2.local.", 53602, mapOf("n" to "abc", "relay" to "id"), byteArrayOf(192.toByte(), 168.toByte(), 1, 2), 120)
         val mac = Dns.announcements(own, ServiceName.TYPE).single()
         assertEquals(Triple("Mac", 53602, mapOf("n" to "abc", "relay" to "id")), Triple(mac.name, mac.port, mac.texts))
         val random = Random(7)

@@ -136,6 +136,8 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Not verified
 
+- Quick Share from the Android app to another phone's Quick Share, in either direction: its code was only run against
+  itself, on emulators with Android 10 and 17 (`QuickShareOnAndroidTest`).
 - Quick Share with a real phone: text, several files, cancelling, and the code that the phone scans.
   `QuickSharePhoneTest` hasn't been run.
 - Sending without pairing between two Relay devices over the real engine or on real devices.
@@ -191,7 +193,7 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 ## Not built
 
 - For LocalSend devices: plain HTTP, IPv6, sharing through a link, asking senders for a PIN, and favorites.
-- For Quick Share: Bluetooth, Wi-Fi Direct, receiving installed apps or Wi-Fi passwords, and sending from the Android app.
+- For Quick Share: Bluetooth, Wi-Fi Direct, receiving installed apps or Wi-Fi passwords.
 - Connecting over USB, which was dropped from the plan.
 - Settings for priorities or datagrams in the example app, the command-line tool and the MCP server.
   Only the SDK has them.

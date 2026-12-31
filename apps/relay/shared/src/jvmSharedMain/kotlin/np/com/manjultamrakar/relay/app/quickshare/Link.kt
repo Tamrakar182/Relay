@@ -3,6 +3,7 @@ package np.com.manjultamrakar.relay.app.quickshare
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -105,6 +106,7 @@ internal class Link private constructor(private val socket: Socket, private val 
         withContext(Dispatchers.IO) { block(events) }.also { coroutineContext.cancelChildren() }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun CoroutineScope.listen(): ReceiveChannel<Event> = produce(Dispatchers.IO, capacity = 4) {
         socket.soTimeout = 60_000
         try {
@@ -170,10 +172,13 @@ internal class Link private constructor(private val socket: Socket, private val 
         private const val MAX_BUFFERS = 8
         private const val P256_SHA512 = 100
         private const val NEXT_PROTOCOL = "AES_256_CBC-HMAC_SHA256"
+        private const val ANDROID = 1
         private const val APPLE = 4
         private const val WINDOWS = 3
         private const val LINUX = 100
-        private val system = System.getProperty("os.name").let { if (it.startsWith("Mac")) APPLE else if (it.startsWith("Windows")) WINDOWS else LINUX }
+        private val system = System.getProperty("os.name").orEmpty().let {
+            if (System.getProperty("java.vm.name") == "Dalvik") ANDROID else if (it.startsWith("Mac")) APPLE else if (it.startsWith("Windows")) WINDOWS else LINUX
+        }
 
         private fun DataOutputStream.writeFrame(bytes: ByteArray) {
             writeInt(bytes.size)

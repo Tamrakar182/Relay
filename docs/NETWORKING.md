@@ -13,11 +13,12 @@ The example app also finds LocalSend devices: multicast to `224.0.0.167`, port 5
 same port. IPv4 only, and only on the interface's own subnet. If another
 program holds the TCP port, it announces another one.
 
-The Mac app also finds Quick Share devices: mDNS service `_FC9F5ED42C8A._tcp` and a TCP port that changes
+The app also finds Quick Share devices: mDNS service `_FC9F5ED42C8A._tcp` and a TCP port that changes
 with every start. IPv4 only, on the interface's own subnet and bound to its address: on all addresses, macOS can hand out a
 port that another program, such as Tailscale, already uses for IPv4.
 It asks from a port of its own, so devices answer to it directly: some Wi-Fi networks don't pass a phone's multicast
-answers on to the Mac. For the same reason it announces itself every 3 seconds: it may not hear a phone's search.
+answers on to the Mac. For the same reason it announces itself every 3 seconds and doesn't answer searches, which it
+may not hear. On a phone, its announcement isn't looped back, so the phone's own Quick Share doesn't list it.
 
 Paired devices exchange current addresses each time they connect.
 

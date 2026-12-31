@@ -44,8 +44,6 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.UUID
-import javax.jmdns.JmDNS
-import javax.jmdns.ServiceInfo
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -94,7 +92,8 @@ internal class QuickShareParcel(override val device: String, override val outgoi
     }
 }
 
-class QuickShareLan : QuickShare {
+class QuickShareLan(private val phone: Boolean) : QuickShare {
+    private val kind = if (phone) Endpoint.PHONE else Endpoint.LAPTOP
     private class Active(val scope: CoroutineScope, val host: NearbyHost, val id: String)
     private class Found(val endpoint: Endpoint, val device: QuickShareDevice, val seen: TimeMark)
 
@@ -119,45 +118,47 @@ class QuickShareLan : QuickShare {
     }
 
     private suspend fun announce(networks: List<Local>, host: NearbyHost, id: String, transfers: CoroutineScope): Unit = withContext(Dispatchers.IO) {
-        val about = mapOf(ENDPOINT to base64(Endpoint(host.name, Endpoint.LAPTOP).encode()), RELAY to host.relay.value)
-        val running = ArrayList<JmDNS>()
+        val about = mapOf(ENDPOINT to base64(Endpoint(host.name, kind).encode()), RELAY to host.relay.value)
         val servers = ArrayList<ServerSocket>()
         try {
-            for (n in networks) launch { search(n, id) }
-            for (n in networks) try {
-                val server = ServerSocket(0, BACKLOG, n.address)
+            for (n in networks) {
+                launch { search(n, id) }
+                val server = try {
+                    ServerSocket(0, BACKLOG, n.address)
+                } catch (_: IOException) {
+                    continue
+                }
                 servers += server
                 launch { serve(server, host, transfers) }
-                val dns = JmDNS.create(n.address)
-                running += dns
-                val service = ServiceInfo.create(ServiceName.TYPE, ServiceName.of(id), server.localPort, 0, 0, about)
-                dns.registerService(service)
-                launch { keepAnnouncing(n, service.name, dns.hostName, server.localPort, about) }
-            } catch (_: IOException) {
+                launch { keepAnnouncing(Announcer(n, ServiceName.of(id), server.localPort, about, heardHere = !phone)) }
             }
             awaitCancellation()
         } finally {
             servers.forEach { it.close() }
             found.value = emptyMap()
             publish()
-            withContext(NonCancellable) { running.map { launch { it.close() } } }
         }
     }
 
-    private suspend fun keepAnnouncing(network: Local, name: String, server: String, port: Int, about: Map<String, String>) {
-        while (true) {
-            delay(ANNOUNCE_EVERY)
-            try {
-                announce(network, name, server, port, about)
-            } catch (_: IOException) {
+    private suspend fun keepAnnouncing(announcer: Announcer) {
+        fun quietly(send: () -> Unit) = try {
+            send()
+        } catch (_: IOException) {
+        }
+        try {
+            while (true) {
+                quietly(announcer::announce)
+                delay(ANNOUNCE_EVERY)
             }
+        } finally {
+            quietly(announcer::leave)
         }
     }
 
     private suspend fun search(network: Local, mine: String) {
         while (true) {
             try {
-                Lookup(network).use { lookup -> search(lookup, mine) }
+                Lookup(network).use { lookup -> search(lookup, network, mine) }
             } catch (_: IOException) {
                 currentCoroutineContext().ensureActive()
             }
@@ -165,7 +166,7 @@ class QuickShareLan : QuickShare {
         }
     }
 
-    private suspend fun search(lookup: Lookup, mine: String) = coroutineScope {
+    private suspend fun search(lookup: Lookup, network: Local, mine: String) = coroutineScope {
         launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
@@ -186,6 +187,7 @@ class QuickShareLan : QuickShare {
         while (true) {
             val (address, announced) = lookup.next()
             ensureActive()
+            if (phone && address == network.address) continue
             for (a in announced) add(a, address, mine)
             publish()
         }
@@ -195,8 +197,8 @@ class QuickShareLan : QuickShare {
         val id = ServiceName.idIn(announced.name) ?: return
         val endpoint = announced.texts[ENDPOINT]?.let(::fromBase64)?.let(Endpoint::decode) ?: return
         if (id == mine || RELAY in announced.texts || announced.port == 0) return
-        val phone = endpoint.kind == Endpoint.PHONE || endpoint.kind == Endpoint.TABLET || endpoint.kind == Endpoint.FOLDABLE
-        val device = QuickShareDevice(id, endpoint.name.orEmpty(), phone, address.hostAddress, announced.port)
+        val isPhone = endpoint.kind == Endpoint.PHONE || endpoint.kind == Endpoint.TABLET || endpoint.kind == Endpoint.FOLDABLE
+        val device = QuickShareDevice(id, endpoint.name.orEmpty(), isPhone, address.hostAddress ?: return, announced.port)
         val now = Found(endpoint, device, TimeSource.Monotonic.markNow())
         found.update { if (it.size < MAX_FOUND || announced.name in it) it + (announced.name to now) else it }
     }
@@ -236,7 +238,7 @@ class QuickShareLan : QuickShare {
         socket.tcpNoDelay = true
         val link = Link.accept(socket)
         val job = currentCoroutineContext()[Job]!!
-        Receiving(link, host, socket.inetAddress.hostAddress) { name, files ->
+        Receiving(link, host, socket.inetAddress.hostAddress.orEmpty()) { name, files ->
             QuickShareParcel(name, false, files, scope).also { p ->
                 p.job = job
                 p.link = link
@@ -266,7 +268,7 @@ class QuickShareLan : QuickShare {
             socket.connect(InetSocketAddress(address, to.port), 5_000)
             if (!isNear(socket.localAddress, address)) throw RelayException(RelayError.DisallowedPath)
             socket.tcpNoDelay = true
-            block(Link.connect(socket, a.id, Endpoint(a.host.name, Endpoint.LAPTOP), Endpoint(to.name, if (to.phone) Endpoint.PHONE else Endpoint.LAPTOP)), scans.value[to.id])
+            block(Link.connect(socket, a.id, Endpoint(a.host.name, kind), Endpoint(to.name, if (to.phone) Endpoint.PHONE else Endpoint.LAPTOP)), scans.value[to.id])
         }
     }
 

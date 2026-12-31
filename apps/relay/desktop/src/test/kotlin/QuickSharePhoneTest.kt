@@ -39,7 +39,7 @@ class QuickSharePhoneTest : PhoneTest() {
             }
             override fun message(sender: String, from: String, text: String) = println("text from $from: $text")
         }
-        val service = QuickShareLan()
+        val service = QuickShareLan(phone = false)
         val running = launch { service.run(host) }
         val name = "relay-quickshare-${System.currentTimeMillis()}.bin"
         val file = File(dir, name).apply { writeBytes(Random(5).nextBytes(5_000_000)) }

@@ -2,7 +2,6 @@ package np.com.manjultamrakar.relay.app.quickshare
 
 import java.security.GeneralSecurityException
 import java.security.KeyPair
-import java.security.Signature
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -103,8 +102,7 @@ internal class ScanCode {
         }
     }
 
-    fun prove(authentication: ByteArray): ByteArray =
-        Signature.getInstance("SHA256withECDSAinP1363Format").run { initSign(pair.private); update(authentication); sign() }
+    fun prove(authentication: ByteArray): ByteArray = P256.sign(pair.private, authentication)
 
     private companion object {
         const val IV = 12

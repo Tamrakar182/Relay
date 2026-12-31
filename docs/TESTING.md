@@ -20,6 +20,9 @@ tool, from [its releases](https://github.com/localsend/localsend/releases). It u
 exchanges a 5 MB file with the Quick Share of a real phone on the same Wi-Fi. It opens Quick Share on the
 phone's screen and taps there, and removes its file afterwards. An emulator's network can't pass the discovery.
 
+`:apps:relay:shared:connectedAndroidDeviceTest` runs Quick Share on an emulator or phone, against itself. On Android 17,
+install the test with `adb install -g`, or it isn't allowed on the local network.
+
 `:apps:relay:shared:jvmTest` draws every screen to `apps/relay/shared/build/screens`.
 
 `./gradlew checkKotlinAbi` fails if the public API changed. If that was intended, run
