@@ -29,6 +29,7 @@ import np.com.manjultamrakar.relay.app.desktop.resources.Res
 import np.com.manjultamrakar.relay.app.desktop.resources.icon
 import np.com.manjultamrakar.relay.app.desktop.resources.tray
 import np.com.manjultamrakar.relay.app.localsend.LocalSendLan
+import np.com.manjultamrakar.relay.app.quickshare.QuickShareLan
 import np.com.manjultamrakar.relay.app.ui.App
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Shell
@@ -56,12 +57,11 @@ internal class DesktopPlatform(private val home: File, downloads: File) : AppPla
     override val clipboardLimit = if (mac) null else "On this system, use Send clipboard: Relay can't tell which copies are secret, so it doesn't send any by itself."
     override val destination = FolderDestination(downloads)
 
-    override val shelf = FolderShelf(File(home, "shelf"))
-
     private val store = FileStore(home)
     private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status
     override val localSend = LocalSendLan(phone = false)
+    override val quickShare = QuickShareLan()
 
     override fun configure(builder: RelayConfig.Builder) {
         builder.store = store

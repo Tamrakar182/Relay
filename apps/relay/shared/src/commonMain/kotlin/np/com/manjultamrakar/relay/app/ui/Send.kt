@@ -78,8 +78,8 @@ internal fun SendScreen(model: AppModel, shell: Shell, pair: () -> Unit, details
                 )
             }
             segments(people, { "nearby/${it.key}" }, ::send) { p ->
-                val relay = p.relay
-                RecipientRow(if (p.phone) Icon.Phone else Icon.Laptop, false, p.name, if (relay != null) "Relay" else "LocalSend · ${p.localSend?.address}") {
+                val relay = (p as? Recipient.Nearby)?.relay
+                RecipientRow(if (p.phone) Icon.Phone else Icon.Laptop, false, p.name, originOf(p)) {
                     if (relay != null) MorphIconButton(Icon.Star, "Add ${p.name} to favorites", { model.pairNearby(relay) })
                 }
             }
@@ -88,7 +88,26 @@ internal fun SendScreen(model: AppModel, shell: Shell, pair: () -> Unit, details
     }
     if (writing) TextDialog("Send text", "", "Next", { writing = false }, model::selectText)
     if (addressing) AddressDialog({ addressing = false }, model::findAt)
+    model.scanLink.collectAsState().value?.let { ScanDialog(it, model::hideScanLink) }
 }
+
+private fun originOf(p: Recipient) = when (p) {
+    is Recipient.Favorite -> "Favorite"
+    is Recipient.Nearby -> if (p.relay != null) "Relay" else "LocalSend · ${p.localSend?.address}"
+    is Recipient.QuickShare -> "Quick Share"
+}
+
+@Composable
+private fun ScanDialog(link: String, close: () -> Unit) = AlertDialog(
+    close, { MorphTextButton(close) { Text("Cancel") } },
+    title = { Text("Scan with the Android phone") },
+    text = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(240.dp)) { QrCode(link) }
+            Text("Point its camera at this code and open the link. Sending starts by itself. Both devices need to be on the same Wi-Fi.")
+        }
+    },
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -123,6 +142,7 @@ private fun Pick(model: AppModel, shell: Shell, write: () -> Unit) = Column(Modi
 private fun Selected(model: AppModel, shell: Shell, s: Selection) = Surface(
     Modifier.fillMaxWidth().padding(horizontal = margin), RoundedCornerShape(32.dp), MaterialTheme.colorScheme.primaryContainer,
 ) {
+    val settings by model.settings.collectAsState()
     Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
         when (s) {
             is Selection.Files -> {
@@ -138,7 +158,7 @@ private fun Selected(model: AppModel, shell: Shell, s: Selection) = Surface(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MorphButton(model::clearSelection) { Text("Done") }
             if (s is Selection.Files) MorphTonalButton({ shell.pickFiles(AppModel.TO_SELECTION) }) { Text("Add files") }
-            MorphTonalButton(model::shelveSelection) { Text("Put on the shelf") }
+            if (model.hasQuickShare && settings.visible && settings.quickShare) MorphTonalButton(model::showScanLink) { Text("Quick Share code") }
         }
     }
 }

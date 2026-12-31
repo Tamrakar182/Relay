@@ -90,6 +90,7 @@ data class Settings(
     val quickSave: QuickSave? = null,
     val visible: Boolean = true,
     val localSend: Boolean = true,
+    val quickShare: Boolean = true,
 ) {
     val saves: QuickSave get() = quickSave ?: if (acceptFiles) QuickSave.Favorites else QuickSave.Off
 }
@@ -131,9 +132,9 @@ interface AppPlatform {
 
     val clipboardLimit: String?
     val destination: FileDestination
-    val shelf: ShelfStorage
     val tailnet: StateFlow<TailnetStatus>? get() = null
     val localSend: LocalSend? get() = null
+    val quickShare: QuickShare? get() = null
     fun configure(builder: RelayConfig.Builder)
 
     fun open(location: String)
@@ -146,7 +147,7 @@ class Received(val from: String, val count: Int, val name: String, val location:
 
 sealed interface Ask {
     class Pair(val request: PairingRequest) : Ask
-    class Files(val files: List<OfferedFile>, val from: String, val favorite: Boolean) : Ask
+    class Files(val files: List<OfferedFile>, val from: String, val favorite: Boolean, val code: String? = null) : Ask
     class Text(val text: String, val from: String, val favorite: Boolean) : Ask
     class Pin(val device: String, val wrong: Boolean) : Ask
 }
@@ -164,7 +165,7 @@ class AppModel(private val platform: AppPlatform) {
     private val _invitation = MutableStateFlow<Invitation?>(null)
     private val _joining = MutableStateFlow<Joining?>(null)
     private val _nearby = MutableStateFlow<List<NearbyDevice>>(emptyList())
-    private val _people = MutableStateFlow<List<Recipient.Nearby>>(emptyList())
+    private val _people = MutableStateFlow<List<Recipient>>(emptyList())
     private val _selection = MutableStateFlow<Selection?>(null)
     private val _selected = MutableStateFlow(0)
     private val _transfers = MutableStateFlow<List<Parcel>>(emptyList())
@@ -172,6 +173,8 @@ class AppModel(private val platform: AppPlatform) {
     private val names = MutableStateFlow<Map<DeviceId, String>>(emptyMap())
     private val pairingScreens = MutableStateFlow(0)
     private val _finding = MutableStateFlow(false)
+    private val _scanLink = MutableStateFlow<String?>(null)
+    private var scan: Job? = null
     private var join: Job? = null
     private val _ready = MutableStateFlow(false)
     private val _received = MutableSharedFlow<Received>(extraBufferCapacity = 16)
@@ -185,13 +188,12 @@ class AppModel(private val platform: AppPlatform) {
 
     val relay: Relay = Relay.create {
         namespace = "np.com.manjultamrakar.relay.app"
-        defaultPermissions = setOf(Messaging.SEND, Transfers.SEND, Clipboard.SEND, Shelf.SEE)
+        defaultPermissions = setOf(Messaging.SEND, Transfers.SEND, Clipboard.SEND)
         guestPermissions = setOf(Transfers.SEND, Notes.SEND)
         approvePairing = { r -> ask(Ask.Pair(r)).also { if (it) greet(r.id) } }
         platform.configure(this)
     }
 
-    val shelf = Shelf(relay, platform.shelf, scope)
     val devices: StateFlow<List<Device>> get() = relay.devices
     val transfers: StateFlow<List<Parcel>> = _transfers.asStateFlow()
     val clips: StateFlow<List<Clip>> get() = relay.clipboard.history
@@ -200,6 +202,8 @@ class AppModel(private val platform: AppPlatform) {
     val tailnet: StateFlow<TailnetStatus>? get() = platform.tailnet
     val platformIsPhone: Boolean get() = currentPlatform.isPhone
     val hasLocalSend: Boolean get() = platform.localSend != null
+    val hasQuickShare: Boolean get() = platform.quickShare != null
+    val scanLink: StateFlow<String?> = _scanLink.asStateFlow()
     val restartNeeded: StateFlow<Boolean> = _restartNeeded.asStateFlow()
     val questions: StateFlow<List<Question>> = _questions.asStateFlow()
     val settings: StateFlow<Settings> = _settings.asStateFlow()
@@ -211,7 +215,7 @@ class AppModel(private val platform: AppPlatform) {
 
     val nearby: StateFlow<List<NearbyDevice>> = _nearby.asStateFlow()
 
-    val people: StateFlow<List<Recipient.Nearby>> = _people.asStateFlow()
+    val people: StateFlow<List<Recipient>> = _people.asStateFlow()
 
     val selection: StateFlow<Selection?> = _selection.asStateFlow()
 
@@ -235,16 +239,11 @@ class AppModel(private val platform: AppPlatform) {
             startedWith = savedSettings(relay.store)
             _settings.value = startedWith
             relay.transfers.receiveInto(platform.destination) { offer ->
-                shelf.wants(offer.transferId) || mayReceive(offer.files, offer.from.value, nameOf(offer.from), favorite = devices.value.any { it.id == offer.from })
+                mayReceive(offer.files, offer.from.value, nameOf(offer.from), favorite = devices.value.any { it.id == offer.from })
             }
             Notes.receive(relay) { from, text -> show(from.value, nameOf(from), text) }
             relay.clipboard.loadPinned()
-            shelf.start()
             relay.start()
-            if (relay.store.get(KEY_SHELF_OFFERED) == null) {
-                for (d in relay.devices.value) relay.setPermissions(d.id, d.permissions + Shelf.SEE)
-                relay.store.put(KEY_SHELF_OFFERED, byteArrayOf(1))
-            }
             applySync()
             scope.launch { stayVisible() }
             scope.launch { rememberNames() }
@@ -264,11 +263,15 @@ class AppModel(private val platform: AppPlatform) {
                 if (on) relay.pairing.beVisible { r -> ask(Ask.Pair(r)).also { if (it) greet(r.id) } }
             }
         }
-        val other = platform.localSend ?: return@coroutineScope
-        _settings.map { it.visible && it.localSend }.distinctUntilChanged().collectLatest { on ->
+        platform.localSend?.let { launch { keepRunning({ s -> s.localSend }) { it.run(Host()) } } }
+        platform.quickShare?.let { launch { keepRunning({ s -> s.quickShare }) { it.run(Host()) } } }
+    }
+
+    private suspend fun keepRunning(wanted: (Settings) -> Boolean, service: suspend () -> Unit) {
+        _settings.map { it.visible && wanted(it) }.distinctUntilChanged().collectLatest { on ->
             while (on) {
                 try {
-                    other.run(LocalSendSide())
+                    service()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -278,22 +281,22 @@ class AppModel(private val platform: AppPlatform) {
         }
     }
 
-    private inner class LocalSendSide : LocalSendHost {
+    private inner class Host : NearbyHost {
         override val name get() = this@AppModel.relay.deviceName
         override val relay get() = this@AppModel.relay.deviceId!!
         override val store get() = this@AppModel.relay.store
         override val destination get() = platform.destination
-        override suspend fun accept(sender: String, from: String, files: List<OfferedFile>) = mayReceive(files, sender, from, favorite = false)
+        override suspend fun accept(sender: String, from: String, files: List<OfferedFile>, code: String?) = mayReceive(files, sender, from, favorite = false, code)
         override fun message(sender: String, from: String, text: String) { show(sender, from, text) }
     }
 
-    private suspend fun mayReceive(files: List<OfferedFile>, sender: String, from: String, favorite: Boolean): Boolean {
+    private suspend fun mayReceive(files: List<OfferedFile>, sender: String, from: String, favorite: Boolean, code: String? = null): Boolean {
         val s = _settings.value
         return when {
             !favorite && !s.visible -> false
             s.saves == QuickSave.Everyone || s.saves == QuickSave.Favorites && favorite -> true
             favorite -> ask(Ask.Files(files, from, true))
-            else -> askAboutStranger(sender, Ask.Files(files, from, false))
+            else -> askAboutStranger(sender, Ask.Files(files, from, false, code))
         }
     }
 
@@ -331,21 +334,21 @@ class AppModel(private val platform: AppPlatform) {
     }
 
     private suspend fun gatherPeople() {
-        combine(_nearby, platform.localSend?.devices ?: flowOf(emptyList()), devices) { near, others, paired ->
+        combine(_nearby, platform.localSend?.devices ?: flowOf(emptyList()), platform.quickShare?.devices ?: flowOf(emptyList()), devices) { near, others, sharing, paired ->
             val known = paired.map { it.id }.toSet()
             val open = near.filter { it.acceptsGuests && it.id !in known }
             val byRelay = others.filter { it.relay != null }.associateBy { it.relay }
             val taken = known + open.map { it.id }
-            (open.map { Recipient.Nearby(it, byRelay[it.id]) } + others.filter { it.relay == null || it.relay !in taken }.map { Recipient.Nearby(null, it) })
+            (open.map { Recipient.Nearby(it, byRelay[it.id]) } + others.filter { it.relay == null || it.relay !in taken }.map { Recipient.Nearby(null, it) } + sharing.map { Recipient.QuickShare(it) })
                 .sortedWith(compareBy({ it.name.lowercase() }, { it.key }))
         }.collect { _people.value = it }
     }
 
     private suspend fun gatherTransfers() {
         val known = HashMap<Transfer, RelayParcel>()
-        combine(relay.transfers.all, platform.localSend?.parcels ?: flowOf(emptyList()), cleared) { mine, others, gone ->
+        combine(relay.transfers.all, platform.localSend?.parcels ?: flowOf(emptyList()), platform.quickShare?.parcels ?: flowOf(emptyList()), cleared) { mine, others, sharing, gone ->
             known.keys.retainAll(mine.toSet())
-            (mine.map { t -> known.getOrPut(t) { RelayParcel(t) { nameOf(t.device) } } } + others).filter { it !in gone }
+            (mine.map { t -> known.getOrPut(t) { RelayParcel(t) { nameOf(t.device) } } } + others + sharing).filter { it !in gone }
         }.collect { now ->
             val before = _transfers.value
             _transfers.value = before.filter { it in now } + now.filter { it !in before }
@@ -579,6 +582,7 @@ class AppModel(private val platform: AppPlatform) {
         when (to) {
             is Recipient.Favorite -> relay.transfers.send(to.device.id, files)
             is Recipient.Nearby -> reach(to, { relay.transfers.send(it, files) }) { service, d -> service.send(d, files) { wrong -> askFor(Ask.Pin(d.name, wrong)) } }
+            is Recipient.QuickShare -> platform.quickShare?.send(to.device, files)
         }
     }
 
@@ -605,7 +609,6 @@ class AppModel(private val platform: AppPlatform) {
     fun picked(target: String, files: suspend () -> List<FileSource>) {
         when (target) {
             TO_SELECTION -> select(files)
-            TO_SHELF -> shelveFiles(files)
             else -> recipient(target)?.let { send(it, files) } ?: say("That device is gone")
         }
     }
@@ -640,13 +643,21 @@ class AppModel(private val platform: AppPlatform) {
         _selection.value = null
     }
 
-    fun shelveSelection() {
-        when (val s = _selection.value) {
-            is Selection.Files -> shelveFiles { s.files }
-            is Selection.Text -> shelveText(s.text)
-            null -> return
+    fun showScanLink() {
+        val service = platform.quickShare ?: return
+        if (scan?.isActive == true) return
+        scan = run {
+            val device = try {
+                withTimeoutOrNull(10.minutes) { service.awaitScan { _scanLink.value = it } }
+            } finally {
+                _scanLink.value = null
+            }
+            if (device != null) sendSelection(Recipient.QuickShare(device))
         }
-        clearSelection()
+    }
+
+    fun hideScanLink() {
+        scan?.cancel()
     }
 
     fun sendSelection(to: Recipient) = run {
@@ -664,6 +675,7 @@ class AppModel(private val platform: AppPlatform) {
             to is Recipient.Favorite -> relay.clipboard.send(to.device.id, relay.clipboard.add(ClipContent(text)))
             text.encodeToByteArray().size > Notes.MAX_BYTES -> return deliver(to, listOf(BytesSource("Text.txt", "text/plain", text.encodeToByteArray())))
             to is Recipient.Nearby -> reach(to, { Notes.send(relay, it, text) }) { service, d -> service.sendText(d, text) { wrong -> askFor(Ask.Pin(d.name, wrong)) } }
+            to is Recipient.QuickShare -> platform.quickShare?.sendText(to.device, text)
         }
         say("Sent to ${to.name}")
     }
@@ -681,20 +693,6 @@ class AppModel(private val platform: AppPlatform) {
     }
 
     fun open(location: String) = run { platform.open(location) }
-
-    fun shelveFiles(files: suspend () -> List<FileSource>) = run {
-        val list = files()
-        if (list.size > Shelf.MAX_FILES) return@run say("The shelf takes ${Shelf.MAX_FILES} files at a time.")
-        shelf.addFiles(list)
-        if (list.isNotEmpty()) say("On the shelf")
-    }
-
-    fun shelveText(text: String) = run { shelf.addText(text); say("On the shelf") }
-    fun unshelve(item: ShelfItem) = run { shelf.remove(setOf(item.id)) }
-    fun keep(item: ShelfItem, on: Boolean) = run { shelf.keep(item.id, on) }
-    fun fetch(from: DeviceId, item: ShelfItem) = run { shelf.fetch(from, item) }
-    fun send(to: DeviceId, item: ShelfItem) = if (item.text != null) sendText(to, item.text) else send(to) { shelf.sources(item) }
-    fun copy(item: ShelfItem) = run { platform.clipboard.write(ClipContent(item.text ?: return@run)); say("Copied") }
 
     fun sendText(to: DeviceId, text: String) = run {
         relay.clipboard.send(to, relay.clipboard.add(ClipContent(text)))
@@ -767,12 +765,10 @@ class AppModel(private val platform: AppPlatform) {
         private const val KEY_HISTORY = "app-history"
         private const val KEY_FILES = "app-history-files-"
         private const val MAX_PLACES = 50
-        private const val KEY_SHELF_OFFERED = "app-shelf-offered"
         private const val MAX_HISTORY = 200
         private const val MAX_STRANGERS = 4
         private const val MAX_NAMES = 500
         const val TO_SELECTION = "selection"
-        const val TO_SHELF = "shelf"
         private val json = Json { ignoreUnknownKeys = true }
 
         suspend fun savedSettings(store: RelayStore): Settings =

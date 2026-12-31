@@ -24,18 +24,22 @@ import np.com.manjultamrakar.relay.app.ui.Tab
 import np.com.manjultamrakar.relay.clipboard.ClipContent
 import np.com.manjultamrakar.relay.clipboard.SystemClipboard
 import np.com.manjultamrakar.relay.testing.SimulatedNetwork
+import np.com.manjultamrakar.relay.transfer.FileSource
 import np.com.manjultamrakar.relay.transfer.FolderDestination
 import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
 import np.com.manjultamrakar.relay.transfer.asSources
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.EncodedImageFormat
@@ -57,7 +61,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-private class Fake(val name: String, val net: SimulatedNetwork, val folder: File) : AppPlatform {
+private class FakeQuickShare : QuickShare {
+    val scanned = CompletableDeferred<QuickShareDevice>()
+    val texts = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    override val devices = MutableStateFlow(listOf(QuickShareDevice("abcd", "Hall Tablet", true, "192.168.1.9", 5000)))
+    override val parcels = MutableStateFlow<List<Parcel>>(emptyList())
+    override suspend fun run(host: NearbyHost) = awaitCancellation()
+    override suspend fun awaitScan(show: (String) -> Unit): QuickShareDevice {
+        show("https://quickshare.google/qrcode#key=AAACabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ")
+        return scanned.await()
+    }
+    override fun send(to: QuickShareDevice, files: List<FileSource>) = error("only text is sent here")
+    override suspend fun sendText(to: QuickShareDevice, text: String) = texts.update { it + (to.name to text) }
+}
+
+private class Fake(val name: String, val net: SimulatedNetwork, val folder: File, override val quickShare: FakeQuickShare? = null) : AppPlatform {
     val saved = InMemoryStore()
     @Volatile var copied: ClipContent? = null
     override val clipboard = object : SystemClipboard {
@@ -68,7 +86,6 @@ private class Fake(val name: String, val net: SimulatedNetwork, val folder: File
     override val clipboardLimit: String? = null
     override val destination = FolderDestination(folder)
     override val tailnet = MutableStateFlow<TailnetStatus>(TailnetStatus.Off)
-    override val shelf = FolderShelf(File(folder.path + "-shelf"))
     override fun configure(builder: RelayConfig.Builder) {
         builder.device { name = this@Fake.name }
         builder.applyName(runBlocking { AppModel.savedSettings(saved) })
@@ -169,6 +186,29 @@ class AppTest {
             draw("hidden", mac.model, 400, 820, tab = Tab.Receive)
             searching.cancel()
             mac.model.stop(); phone.model.stop()
+        }
+    }
+
+    @Test
+    fun aPhoneThatScansTheCodeGetsTheSelection(): Unit = runBlocking(Dispatchers.Default) {
+        withTimeout(30.seconds) {
+            val sharing = FakeQuickShare()
+            val mac = AppModel(Fake("Studio Mac", net, File(dir, "scan"), sharing)).apply { start(); ready.first { it } }
+            assertEquals("Hall Tablet", mac.people.first { it.isNotEmpty() }.single().name)
+            mac.selectText("Meet at 6?")
+            draw("quickshare-selected", mac)
+            mac.showScanLink()
+            mac.scanLink.first { it != null }
+            draw("quickshare-code", mac)
+            mac.hideScanLink()
+            mac.scanLink.first { it == null }
+            assertTrue(sharing.texts.value.isEmpty())
+            while (mac.scanLink.value == null) { mac.showScanLink(); delay(10) }
+            sharing.scanned.complete(QuickShareDevice("efgh", "Pocket Phone", true, "192.168.1.8", 5000))
+            assertEquals("Pocket Phone" to "Meet at 6?", sharing.texts.first { it.isNotEmpty() }.single())
+            mac.scanLink.first { it == null }
+            draw("quickshare-settings", mac, 400, 2300, tab = Tab.Settings)
+            mac.stop()
         }
     }
 
@@ -287,44 +327,6 @@ class AppTest {
             seeking.forEach { it.cancel() }
         }
         mac.stop(); phone.stop()
-    }
-
-    @Test
-    fun theShelfIsSeenAndFetchedFromOtherDevices(): Unit = test { mac, phone ->
-        for (d in listOf(mac, phone)) d.model.change { it.copy(acceptFiles = false) }
-        val file = File(dir, "plan é.pdf").apply { writeBytes(Random(9).nextBytes(400_000)) }
-        val bytes = file.readBytes()
-        mac.model.shelveFiles { file.asSources() }
-        mac.model.shelf.mine.first { it.size == 1 }
-        mac.model.shelveText("https://kotlinlang.org")
-        val seen = phone.model.shelf.others.first { it[mac.id]?.size == 2 }.getValue(mac.id)
-        assertEquals(listOf("https://kotlinlang.org", null), seen.map { it.text })
-        file.delete()
-        draw("shelf", phone.model, 400, 820, tab = Tab.Shelf)
-        draw("shelf-mine", mac.model, tab = Tab.Shelf)
-
-        phone.model.fetch(mac.id, seen[1])
-        val got = phone.model.received.first()
-        assertContentEquals(bytes, File(got.location).readBytes())
-        assertEquals("plan é.pdf", got.name)
-
-        val item = mac.model.shelf.mine.value.last()
-        mac.model.keep(item, true)
-        phone.model.shelf.others.first { l -> l[mac.id]!!.any { it.expiresAtMillis == null } }
-        mac.model.unshelve(item)
-        phone.model.shelf.others.first { it[mac.id]?.size == 1 }
-        while (File(mac.platform.folder.path + "-shelf").list()!!.isNotEmpty()) delay(5)
-        phone.model.fetch(mac.id, item)
-        assertTrue("gone" in phone.model.messages.first { "Paired" !in it })
-
-        mac.model.allow(mac.model.devices.value.single(), Shelf.SEE, false)
-        mac.model.devices.first { Shelf.SEE !in it.single().permissions }
-        mac.model.shelveText("private")
-        mac.model.shelf.mine.first { it.size == 2 }
-        delay(300)
-        assertTrue(phone.model.shelf.others.value.values.flatten().none { it.text == "private" })
-        mac.model.stop()
-        AppModel(mac.platform).apply { start(); ready.first { it }; assertEquals(2, shelf.mine.value.size); stop() }
     }
 
     @Test

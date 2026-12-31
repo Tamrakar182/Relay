@@ -51,7 +51,7 @@ import np.com.manjultamrakar.relay.app.AppModel
 import np.com.manjultamrakar.relay.app.Ask
 import np.com.manjultamrakar.relay.app.summary
 
-enum class Tab(val icon: Icon) { Send(Icon.Send), Receive(Icon.Receive), Clipboard(Icon.Clipboard), Shelf(Icon.Shelf), Settings(Icon.Settings) }
+enum class Tab(val icon: Icon) { Send(Icon.Send), Receive(Icon.Receive), Clipboard(Icon.Clipboard), Settings(Icon.Settings) }
 
 private enum class Page { Pair, Licenses, Connection, Transfer }
 
@@ -89,7 +89,7 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxSize().takesFiles(shell, RoundedCornerShape(12.dp), colors.primary) { files ->
-            if (tab == Tab.Shelf && shown == null) model.shelveFiles(files) else model.select(files)
+            model.select(files)
         },
         color = colors.background,
     ) {
@@ -115,7 +115,6 @@ fun App(model: AppModel, shell: Shell, start: Tab = Tab.Send) {
                                 Tab.Send -> SendScreen(model, shell, { page = Page.Pair }, { about = it.id.value; page = Page.Connection }, ::showTransfer, m)
                                 Tab.Receive -> ReceiveScreen(model, ::showTransfer, m)
                                 Tab.Clipboard -> ClipboardScreen(model, m)
-                                Tab.Shelf -> ShelfScreen(model, shell, m)
                                 Tab.Settings -> SettingsScreen(model, shell, { page = Page.Licenses }, m)
                             }
                         }
@@ -158,6 +157,7 @@ private fun Files(model: AppModel, q: AppModel.Question, a: Ask.Files) = AlertDi
             Text(size(a.files.sumOf { it.size }), style = MaterialTheme.typography.titleMedium)
             a.files.take(5).forEach { Text("${it.path}  ·  ${size(it.size)}", maxLines = 2, overflow = TextOverflow.Ellipsis) }
             if (a.files.size > 5) Text("and ${a.files.size - 5} more")
+            a.code?.let { Text("Code $it. The other device shows the same one.") }
             Sender(a.favorite)
         }
     },

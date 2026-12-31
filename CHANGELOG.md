@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+The app:
+
+- The Mac app sends to and receives from Android's own Quick Share, on the same network. If a phone doesn't show up, choose "Quick Share code" and scan it with the phone. You can turn this off in Settings.
+- The shelf is gone. What was on it is no longer shown or shared, but its files stay in the app's private storage.
+
+The SDK:
+
+- A received file no longer stays on "connection lost" after it was saved, when the connection closes right at the end.
+- `FolderDestination`: files that arrive at the same time no longer make each other fail.
+
 ## 0.4.0
 
 The app:

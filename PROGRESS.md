@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-30. "Verified" means a test or a run on the named system showed it. Everything else
+Updated 2026-12-31. "Verified" means a test or a run on the named system showed it. Everything else
 is under "Not verified" or "Not built".
 
 ## Phase 0 gate: passed
@@ -23,7 +23,6 @@ is under "Not verified" or "Not built".
 | Messages beside a bulk stream                                                                                                                                                                    | Median 0.7 ms, worst 5 ms                                                                     | Median under 3 ms, worst 11 ms                                   |
 | Coordination over an existing Tailscale network, data direct on `en0`                                                                                                                            | Yes, as the receiver                                                                          | Yes, API 29 as the caller                                        |
 | Pairing with a device nearby, without a code, found over real multicast                                                                                                                          | Two instances on one Mac                                                                      | Two instances on one emulator                                    |
-| Example app's shelf: fetches a file from a computer, and shows it text shared from another app                                                                                                   | As a stand-in for the app                                                                     | Yes                                                              |
 | Clipboard module: read, write, change events, secret marker                                                                                                                                      | On private pasteboards only                                                                   | Yes, while focused                                               |
 | Example app: pair by scanning a QR code in the app                                                                                                                                               | -                                                                                             | Emulator with a still picture as its camera, API 37              |
 | Example app: pair from a link, receive a clip and a 20 MB file, through its screens                                                                                                              | As the sender, without its window                                                             | Yes                                                              |
@@ -70,7 +69,7 @@ On a simulated network, on the JVM only: saved messages that outlast a restart, 
 arrive once while links flap, clipboard sync without echoes, simultaneous copies settling on one
 (8,000 at random moments; before the fix, about 1 in 600 left the two clipboards different), expiry,
 pins after a restart, two app models against each other, both people having to agree when pairing
-nearby, a changed nonce being refused, the shelf, the MCP tools with their confirmations and allowed
+nearby, a changed nonce being refused, the MCP tools with their confirmations and allowed
 folders, stream backpressure and rate limits, service versions and withdrawal, permissions,
 single-use and expiring invitations, simultaneous dials, message order and de-duplication while
 links flap, expiry, RPC timeouts and cancellation, resume after both apps restart, changed source
@@ -131,8 +130,14 @@ Since 0.3.0, on the Mac and on emulators with Android 10 and 17:
 
 The native libraries got 1 to 3% smaller, because unused Tailscale features are left out.
 
+- Quick Share, 2026-12-31: between two instances on one Mac over real multicast, files in folders, text, declining,
+  cancelling from either side and malformed input. With a OnePlus on Android 16, by hand on one Wi-Fi
+  network: a file in each direction.
+
 ## Not verified
 
+- Quick Share with a real phone: text, several files, cancelling, and the code that the phone scans.
+  `QuickSharePhoneTest` hasn't been run.
 - Sending without pairing between two Relay devices over the real engine or on real devices.
 - LocalSend's own apps on phones and computers: only its command-line tool was tried. Also untried: its PIN,
   finding devices from Android by multicast (an emulator's network doesn't pass it), and receiving from
@@ -165,7 +170,6 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 - The MCP server with a real MCP client, or with a real device. Its tests speak the protocol
   themselves, on a simulated network. The installed program was started, listed its tools, refused a
   second copy and ended with its client.
-- Dragging something onto the shelf by hand.
 - The Mac's real clipboard, kept out of the tests on purpose. The system camera opening an
   invitation.
 - `AndroidStore`, `Uri.asSource`, files above 4 GB, battery use, and how phone makers' own battery
@@ -187,13 +191,13 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 ## Not built
 
 - For LocalSend devices: plain HTTP, IPv6, sharing through a link, asking senders for a PIN, and favorites.
+- For Quick Share: Bluetooth, Wi-Fi Direct, receiving installed apps or Wi-Fi passwords, and sending from the Android app.
 - Connecting over USB, which was dropped from the plan.
 - Settings for priorities or datagrams in the example app, the command-line tool and the MCP server.
   Only the SDK has them.
 - Turning Tailscale on or off in the example app without restarting it
 - Applying a new device name in the example app without restarting it
-- In the example app: choosing the shortcut's keys, dragging items out of the shelf, selecting
-  several. Android lets only the app in front read the clipboard, so in the background it is sent
+- In the example app: choosing the shortcut's keys, selecting several clips. Android lets only the app in front read the clipboard, so in the background it is sent
   with the notification's button.
 - Automatic clipboard capture on Windows and Linux, which can't tell secrets apart yet
 - An Android sample

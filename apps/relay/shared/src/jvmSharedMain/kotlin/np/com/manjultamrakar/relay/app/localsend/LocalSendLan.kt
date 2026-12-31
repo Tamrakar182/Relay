@@ -30,7 +30,7 @@ import np.com.manjultamrakar.relay.RelayException
 import np.com.manjultamrakar.relay.app.BytesSource
 import np.com.manjultamrakar.relay.app.LocalSend
 import np.com.manjultamrakar.relay.app.LocalSendDevice
-import np.com.manjultamrakar.relay.app.LocalSendHost
+import np.com.manjultamrakar.relay.app.NearbyHost
 import np.com.manjultamrakar.relay.app.Parcel
 import np.com.manjultamrakar.relay.app.Progress
 import np.com.manjultamrakar.relay.transfer.FileSource
@@ -77,7 +77,7 @@ class LocalSendLan(private val phone: Boolean, private val port: Int = PORT, pri
     override val devices = _devices.asStateFlow()
     override val parcels = _parcels.asStateFlow()
 
-    override suspend fun run(host: LocalSendHost) = coroutineScope {
+    override suspend fun run(host: NearbyHost) = coroutineScope {
         val identity = Identity.load(host.store)
         val server = withContext(Dispatchers.IO) {
             try {

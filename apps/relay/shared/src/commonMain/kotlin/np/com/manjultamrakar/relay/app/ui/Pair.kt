@@ -125,7 +125,7 @@ private fun Codes(model: AppModel, shell: Shell) {
         }
         val words: @Composable () -> Unit = {
             Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Favorites can also reach each other from other networks, share the clipboard and shelf, and send without asking.")
+                Text("Favorites can also reach each other from other networks, share the clipboard, and send without asking.")
                 Nearby(model)
                 if (scanner != null) Choice(listOf(false, true), show, { if (it) "Show my code" else "Scan a code" }, { show = it })
                 if (show) {
@@ -176,7 +176,7 @@ private fun MyCode(model: AppModel) {
 }
 
 @Composable
-private fun QrCode(text: String) {
+internal fun QrCode(text: String) {
     val rows = remember(text) { qr(text) }
     Canvas(Modifier.fillMaxSize().background(Color.White, RoundedCornerShape(24.dp)).padding(20.dp)) {
         val s = size.width / rows.size

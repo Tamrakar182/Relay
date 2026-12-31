@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import np.com.manjultamrakar.relay.RelayError
 import np.com.manjultamrakar.relay.RelayException
-import np.com.manjultamrakar.relay.app.LocalSendHost
+import np.com.manjultamrakar.relay.app.NearbyHost
 import np.com.manjultamrakar.relay.app.Parcel
 import np.com.manjultamrakar.relay.app.Progress
 import np.com.manjultamrakar.relay.transfer.OfferedFile
@@ -39,7 +39,7 @@ import kotlin.time.TimeSource
 
 internal class LocalSendServer(
     private val identity: Identity,
-    private val host: LocalSendHost,
+    private val host: NearbyHost,
     private val about: () -> About,
     private val scope: CoroutineScope,
     private val registered: (About, InetAddress) -> Unit,

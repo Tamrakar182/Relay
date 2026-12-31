@@ -58,7 +58,7 @@ public fun File.asSources(): List<FileSource> {
 public class FolderDestination(folder: File) : FileDestination {
     private val root = folder.absoluteFile
     private val partials = File(root, ".relay-partial")
-    private val naming = Mutex()
+    private val changingFolders = Mutex()
 
     override suspend fun freeSpace(): Long? = withContext(Dispatchers.IO) {
         root.mkdirs()
@@ -67,9 +67,11 @@ public class FolderDestination(folder: File) : FileDestination {
 
     override suspend fun open(key: String, path: String, size: Long): FileDestination.PartialFile = withContext(Dispatchers.IO) {
         require(key.all { it.isLetterOrDigit() || it == '-' }) { "invalid key" }
-        if (!partials.isDirectory && !partials.mkdirs()) throw IOException("can't create the partial folder")
         val file = File(partials, key)
-        Partial(file, RandomAccessFile(file, "rw"), path)
+        changingFolders.withLock {
+            if (!partials.isDirectory && !partials.mkdirs()) throw IOException("can't create the partial folder")
+            Partial(file, RandomAccessFile(file, "rw"), path)
+        }
     }
 
     private inner class Partial(private val file: File, private val io: RandomAccessFile, private val path: String) : FileDestination.PartialFile {
@@ -84,7 +86,7 @@ public class FolderDestination(folder: File) : FileDestination {
 
         override suspend fun commit(): String = withContext(Dispatchers.IO) {
             io.close()
-            naming.withLock {
+            changingFolders.withLock {
                 val wanted = File(root, path)
                 val folder = wanted.parentFile ?: throw RelayException(RelayError.MalformedData, "unsafe path")
                 folder.mkdirs()
@@ -111,8 +113,10 @@ public class FolderDestination(folder: File) : FileDestination {
 
         override suspend fun discard(): Unit = withContext(Dispatchers.IO) {
             io.close()
-            file.delete()
-            partials.delete()
+            changingFolders.withLock {
+                file.delete()
+                partials.delete()
+            }
         }
 
         override fun close() = io.close()

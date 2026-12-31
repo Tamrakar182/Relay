@@ -74,8 +74,6 @@ private class AndroidPlatform(private val context: Context) : AppPlatform {
     override val clipboardLimit = "Android shows Relay what you copy only while Relay is on screen."
     override val destination = if (Build.VERSION.SDK_INT >= 29) SharedStorage(context) else FolderDestination(File(context.getExternalFilesDir(null) ?: context.filesDir, "received"))
 
-    override val shelf = FolderShelf(File(context.noBackupFilesDir, "shelf"))
-
     private val store = AndroidStore(context)
     private val embedded = EmbeddedTailnet()
     override val tailnet get() = embedded.status

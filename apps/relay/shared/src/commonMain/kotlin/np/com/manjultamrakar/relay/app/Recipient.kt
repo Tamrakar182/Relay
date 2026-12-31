@@ -21,6 +21,12 @@ sealed interface Recipient {
         override val name get() = relay?.name ?: localSend!!.name
         override val phone get() = relay?.platform?.isPhone ?: localSend!!.phone
     }
+
+    class QuickShare(val device: QuickShareDevice) : Recipient {
+        override val key get() = "quickshare:${device.id}"
+        override val name get() = device.name
+        override val phone get() = device.phone
+    }
 }
 
 internal val Platform.isPhone get() = this == Platform.Android || this == Platform.Ios

@@ -4,9 +4,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.FileStore
 import np.com.manjultamrakar.relay.Relay
 import np.com.manjultamrakar.relay.RelayError
@@ -14,9 +16,16 @@ import np.com.manjultamrakar.relay.RelayException
 import np.com.manjultamrakar.relay.testing.SimulatedNetwork
 import np.com.manjultamrakar.relay.testing.pair
 import np.com.manjultamrakar.relay.testing.testRelay
+import np.com.manjultamrakar.relay.transport.ActiveTransport
+import np.com.manjultamrakar.relay.transport.Link
+import np.com.manjultamrakar.relay.transport.RelayStream
+import np.com.manjultamrakar.relay.transport.RelayTransport
+import np.com.manjultamrakar.relay.transport.TransportHost
 import java.io.File
 import java.nio.file.Files
 import java.util.Random
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -94,6 +103,64 @@ class TransferTest {
         val sent = net.deliveredBytes - before
         assertTrue(sent < 34_000_000, "sent $sent bytes for a 24 MB file")
     }
+
+    private class Faulty(private val real: RelayTransport, private val failure: (String) -> Boolean) : RelayTransport {
+        override suspend fun start(seed: ByteArray, host: TransportHost): ActiveTransport {
+            val active = real.start(seed, host)
+            return object : ActiveTransport by active {
+                override suspend fun dial(peer: DeviceId, hints: List<String>): Link {
+                    val link = active.dial(peer, hints)
+                    return object : Link by link {
+                        override suspend fun accept(): RelayStream? = link.accept()?.let(::FaultyStream)
+                    }
+                }
+            }
+        }
+
+        private inner class FaultyStream(private val stream: RelayStream) : RelayStream by stream {
+            override suspend fun write(from: ByteArray, offset: Int, length: Int) {
+                if (failure("write")) throw RelayException(RelayError.ConnectionLost)
+                stream.write(from, offset, length)
+            }
+
+            override suspend fun finish() {
+                if (failure("finish")) throw RelayException(RelayError.ConnectionLost)
+                stream.finish()
+            }
+        }
+    }
+
+    private fun whenTheEndFails(at: String, dropLinks: Boolean) = runBlocking(Dispatchers.Default) {
+        val saved = File(inbox, "photo.jpg")
+        val failed = AtomicBoolean()
+        val a = relay("Desktop")
+        val b = relay("Phone") {
+            transport = Faulty(net.transport()) { step ->
+                (step == at && saved.exists() && failed.compareAndSet(false, true)).also { if (it && dropLinks) net.dropLinks() }
+            }
+        }
+        a.start(); b.start()
+        a.transfers
+        val asked = AtomicInteger()
+        b.transfers.receiveInto(FolderDestination(inbox)) { asked.incrementAndGet(); true }
+        pair(a, b)
+        withTimeout(20.seconds) {
+            a.transfers.send(b.deviceId!!, file("photo.jpg", 600_000).asSources()).await()
+            b.transfers.all.first { it.isNotEmpty() }.first().await()
+            delay(300)
+            assertTrue(failed.get())
+            assertEquals(1, asked.get())
+            assertEquals(listOf(TransferStatus.Phase.Completed), b.transfers.all.value.map { it.status.value.phase })
+            assertEquals(listOf(saved.path), inbox.listFiles()!!.filter { it.isFile }.map { it.path })
+        }
+        a.stop(); b.stop()
+    }
+
+    @Test
+    fun aSavedFileIsCompleteWhenTheSenderClosesFirst() = whenTheEndFails("finish", dropLinks = false)
+
+    @Test
+    fun aSavedFileIsNotReceivedTwiceWhenTheConnectionDropsAtTheEnd() = whenTheEndFails("write", dropLinks = true)
 
     @Test
     fun guestsResumeAfterDropsToo() = runBlocking(Dispatchers.Default) {
@@ -277,6 +344,25 @@ class TransferTest {
         a.start()
         assertEquals(RelayError.TransferCancelled, failure(a.transfers.send(id, f.asSources(), t.id)))
         assertTrue(partials().isEmpty())
+    }
+
+    @Test
+    fun manyFilesCanEndAndBeginAtOnce() = runBlocking(Dispatchers.IO) {
+        val destination = FolderDestination(inbox)
+        withTimeout(30.seconds) {
+            (0 until 16).map { worker ->
+                launch {
+                    repeat(200) { n ->
+                        destination.open("$worker-$n", "$worker/$n.bin", 1).use { out ->
+                            out.write(0, byteArrayOf(1), 0, 1)
+                            if (n % 2 == 0) out.commit() else out.discard()
+                        }
+                    }
+                }
+            }.joinAll()
+        }
+        assertEquals(16 * 100, inbox.walk().count { it.isFile })
+        assertFalse(File(inbox, ".relay-partial").exists())
     }
 
     @Test

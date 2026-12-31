@@ -71,6 +71,7 @@ internal fun transfersOf(model: AppModel, outgoing: Boolean): Pair<List<Parcel>,
 private fun TransferRow(model: AppModel, t: Parcel) {
     val s by t.status.collectAsState()
     val saved by t.savedTo.collectAsState()
+    val code by t.code.collectAsState()
     val history by model.history.collectAsState()
     val started by model.started.collectAsState()
     val at = if (s.phase.isFinal) history.firstOrNull { it.id == t.id }?.atMillis else started[t.id]
@@ -84,7 +85,7 @@ private fun TransferRow(model: AppModel, t: Parcel) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                progressOf(t, s),
+                listOfNotNull(progressOf(t, s), code?.takeIf { s.phase == Phase.Waiting }?.let { "code $it" }).joinToString(" · "),
                 Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
             )
             if (t.canPause && s.phase == Phase.Paused) MorphTextButton(t::resume) { Text("Resume") }

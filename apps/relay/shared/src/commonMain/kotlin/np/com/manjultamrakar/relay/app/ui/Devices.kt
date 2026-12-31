@@ -36,7 +36,6 @@ import np.com.manjultamrakar.relay.DataPath
 import np.com.manjultamrakar.relay.Device
 import np.com.manjultamrakar.relay.Platform
 import np.com.manjultamrakar.relay.app.AppModel
-import np.com.manjultamrakar.relay.app.Shelf
 import np.com.manjultamrakar.relay.app.explain
 import np.com.manjultamrakar.relay.app.isPhone
 import np.com.manjultamrakar.relay.clipboard.Clipboard
@@ -122,7 +121,7 @@ private fun EditDialog(model: AppModel, d: Device, close: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                for ((label, p) in listOf("May send files here" to Transfers.SEND, "May use the clipboard here" to Clipboard.SEND, "May see this device's shelf" to Shelf.SEE)) {
+                for ((label, p) in listOf("May send files here" to Transfers.SEND, "May use the clipboard here" to Clipboard.SEND)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(label, Modifier.weight(1f))
                         Switch(p in now.permissions, { model.allow(now, p, it) })

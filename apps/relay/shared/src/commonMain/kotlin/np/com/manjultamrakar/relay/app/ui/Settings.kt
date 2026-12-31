@@ -64,6 +64,7 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, licenses: () -> Unit,
             Group {
                 Toggle("Visible to everyone nearby", "Any device on this network sees this device's name and can ask to send something. When off, only favorites can.", s.visible) { on -> model.change { it.copy(visible = on) } }
                 if (model.hasLocalSend && s.visible) Toggle("LocalSend devices", "Send to and receive from the LocalSend app too.", s.localSend) { on -> model.change { it.copy(localSend = on) } }
+                if (model.hasQuickShare && s.visible) Toggle("Quick Share devices", "Send to and receive from Android's own sharing too, on the same Wi-Fi.", s.quickShare) { on -> model.change { it.copy(quickShare = on) } }
             }
             Section("Sharing")
             Group {

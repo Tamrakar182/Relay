@@ -6,8 +6,6 @@ import np.com.manjultamrakar.relay.clipboard.ClipContent
 import np.com.manjultamrakar.relay.clipboard.Clipboard
 import np.com.manjultamrakar.relay.clipboard.clipboard
 import np.com.manjultamrakar.relay.direct.direct
-import np.com.manjultamrakar.relay.services.registerService
-import np.com.manjultamrakar.relay.services.service
 import np.com.manjultamrakar.relay.transfer.Transfers
 import np.com.manjultamrakar.relay.transfer.asSources
 import np.com.manjultamrakar.relay.transfer.transfers
@@ -18,8 +16,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assume.assumeTrue
 import java.awt.Color
 import java.awt.image.BufferedImage
@@ -64,12 +60,6 @@ class AppOnDeviceTest : PhoneTest() {
             direct { lan(discovery = false) }
             approvePairing = { waitFor(it.verificationCode.chunked(3).joinToString(" ")); true }
         }
-        val shelved = File.createTempFile("relay shelf ", ".bin").apply { writeBytes(Random(6).nextBytes(3_000_000)) }
-        relay.registerService(Shelf.SERVICE, permission = Transfers.SEND) {
-            request<Unit, List<ShelfItem>>("list") { listOf(ShelfItem("one", shelved.name, shelved.length())) }
-            request<JsonObject, Boolean>("get") { want -> relay.transfers.send(from, shelved.asSources(), want.getValue("transfer").jsonPrimitive.content); true }
-            event<Unit>("changed") {}
-        }
         val file = File.createTempFile("relay app ", ".bin").apply { writeBytes(Random(3).nextBytes(20_000_000)) }
         relay.start()
         try {
@@ -108,18 +98,6 @@ class AppOnDeviceTest : PhoneTest() {
                 waitFor("Download/Relay")
                 adb("shell", "input keyevent BACK")
 
-                tap("Shelf")
-                waitFor(shelved.name)
-                tap("Get")
-                relay.transfers.all.first { l -> l.any { it.files.first().path == shelved.name } }.first { it.files.first().path == shelved.name }.await()
-                assertReceived(shelved)
-                adb("shell", "am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT shared-to-shelf -p np.com.manjultamrakar.relay.app")
-                tap("Put on the shelf")
-                var there = emptyList<ShelfItem>()
-                while (there.isEmpty()) { delay(200); there = relay.service(phone.id, Shelf.SERVICE).request("list", Unit) }
-                assertEquals("shared-to-shelf", there.single().text)
-                println("shelf: both ways")
-
                 tap("Clipboard")
                 tap("Copy")
                 delay(1.seconds)
@@ -153,7 +131,7 @@ class AppOnDeviceTest : PhoneTest() {
             }
         } finally {
             relay.stop()
-            file.delete(); shelved.delete()
+            file.delete()
         }
     }
 }

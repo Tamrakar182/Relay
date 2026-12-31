@@ -25,7 +25,6 @@ and Android that uses it.
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-send-dark.png"><img src="docs/images/android-send-light.png" alt="The Android app connected to a Mac over the local network" width="100%"></picture></td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-receive-dark.png"><img src="docs/images/android-receive-light.png" alt="The Android app receiving a video from the Mac" width="100%"></picture></td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-clipboard-dark.png"><img src="docs/images/android-clipboard-light.png" alt="Text and a link sent from the Mac, in the clipboard history" width="100%"></picture></td>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/android-shelf-dark.png"><img src="docs/images/android-shelf-light.png" alt="Files and text on the Mac&#39;s shelf, ready to fetch" width="100%"></picture></td>
 </tr></table>
 
 > [!WARNING]
@@ -38,11 +37,12 @@ verified and what hasn't.
 
 - Send files, folders and text to devices on the same network, without pairing. The receiver is asked first.
 - Works with [LocalSend](https://localsend.org): each sees the other and can send to it.
+- The Mac app speaks Android's own Quick Share over Wi-Fi, so an Android phone needs no extra app. To send
+  to a phone that doesn't show up, scan the code the Mac shows. Not yet tried with a real phone.
 - Add your own devices as favorites, by scanning a code or comparing six digits. They reach each other
   from other networks too, and can send without asking.
 - Between Relay devices, transfers pause, resume, and survive a lost connection or a restart.
 - Share the clipboard with favorites. What password managers mark as secret is left out.
-- Put things on the shelf for your favorites to fetch when they want.
 - Runs in the background, from the menu bar or a notification.
 - Find your devices on other networks over your Tailscale or Headscale network, if you turn it on.
 

@@ -11,7 +11,6 @@ kotlin {
         commonMain.dependencies {
             api(project(":relay:clipboard"))
             api(project(":relay:messaging"))
-            api(project(":relay:services"))
             api(project(":relay:transfer"))
             api(libs.compose.foundation)
             api(libs.compose.material3)
@@ -23,6 +22,7 @@ kotlin {
             implementation(libs.zxing)
             implementation(project(":transport:direct"))
         } }
+        jvmMain.dependencies { implementation(libs.jmdns) }
         jvmTest.dependencies {
             implementation(project(":relay:testing"))
             implementation(libs.compose.ui)

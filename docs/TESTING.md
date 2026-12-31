@@ -16,6 +16,10 @@
 `RELAY_LOCALSEND_CLI=<path>` makes `LocalSendTest` exchange files with the real LocalSend command-line
 tool, from [its releases](https://github.com/localsend/localsend/releases). It uses real multicast.
 
+`RELAY_QUICKSHARE=1 RELAY_APP_DEVICE=<serial> ./gradlew :apps:relay:desktop:test --tests '*QuickSharePhoneTest*'`
+exchanges a 5 MB file with the Quick Share of a real phone on the same Wi-Fi. It opens Quick Share on the
+phone's screen and taps there, and removes its file afterwards. An emulator's network can't pass the discovery.
+
 `:apps:relay:shared:jvmTest` draws every screen to `apps/relay/shared/build/screens`.
 
 `./gradlew checkKotlinAbi` fails if the public API changed. If that was intended, run

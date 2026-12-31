@@ -40,7 +40,6 @@ class ScreenshotTest : PhoneTest() {
         }
         override val clipboardLimit: String? = null
         override val destination = FolderDestination(File(dir, "in"))
-        override val shelf = FolderShelf(File(dir, "shelf"))
         override fun configure(builder: RelayConfig.Builder) {
             builder.device { name = "Studio Mac" }
             builder.store = InMemoryStore()
@@ -96,8 +95,6 @@ class ScreenshotTest : PhoneTest() {
                 val phone = mac.devices.first { it.singleOrNull()?.state == ConnectionState.Connected }.single()
                 mac.rename(phone, "Pixel")
 
-                mac.shelveFiles { file("Floor plan.pdf", 2_400_000).asSources() }
-                mac.shelveText("Paint for the hall: RAL 7016, two coats")
                 mac.sendText(Recipient.Favorite(phone), "https://kotlinlang.org/docs/multiplatform.html")
                 mac.sendText(Recipient.Favorite(phone), "Train leaves at 9:42, platform 3")
                 mac.send(phone.id) { file("Trip plan.pdf", 840_000).asSources() }
@@ -115,8 +112,9 @@ class ScreenshotTest : PhoneTest() {
                 for (theme in listOf(Theme.Light, Theme.Dark)) {
                     val kind = theme.name.lowercase()
                     adb("shell", "cmd uimode night ${if (theme == Theme.Dark) "yes" else "no"}")
+                    delay(2.seconds)
                     draw(File(out, "mac-send-$kind.png"), mac, Tab.Send, theme)
-                    for (tab in listOf(Tab.Send, Tab.Receive, Tab.Clipboard, Tab.Shelf)) {
+                    for (tab in listOf(Tab.Send, Tab.Receive, Tab.Clipboard)) {
                         tabs.getValue(tab).let { (x, y) -> adb("shell", "input tap $x $y") }
                         delay(700)
                         adb("shell", "screencap -p /sdcard/relay-picture.png")

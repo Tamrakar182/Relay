@@ -421,6 +421,14 @@ public class Transfers internal constructor(private val relay: Relay) {
         }
         s.finish()
         s.expect<Complete>(FrameType.TRANSFER_COMPLETE)
+        withTimeoutOrNull(CLOSING_TIME) { endedCleanly(s) }
+    }
+
+    private suspend fun endedCleanly(s: RelayStream): Boolean = try {
+        while (s.readFrame() != null) {}
+        true
+    } catch (_: RelayException) {
+        false
     }
 
     private suspend fun readChunk(r: FileSource.Reader, m: Manifest, file: Int, c: Long, body: ByteArray): ByteArray {
@@ -503,7 +511,11 @@ public class Transfers internal constructor(private val relay: Relay) {
             relay.store.remove(key)
             cp = null
         }
-        val t = _all.value.lastOrNull { !it.outgoing && it.id == manifest.transferId && it.device == from && !it.status.value.phase.isFinal }
+        val alreadySaved = cp?.filesDone == manifest.files.size
+        val t = _all.value.lastOrNull {
+            val phase = it.status.value.phase
+            !it.outgoing && it.id == manifest.transferId && it.device == from && (!phase.isFinal || alreadySaved && phase == TransferStatus.Phase.Completed)
+        }
             ?: Transfer(manifest.transferId, from, false, manifest.offered()).also { n -> _all.update { it + n } }
         t.job = currentCoroutineContext()[Job]
         val refusal = launch {
@@ -531,11 +543,8 @@ public class Transfers internal constructor(private val relay: Relay) {
             t.startAt(manifest.files.take(cp.filesDone).sumOf { it.size }, cp.filesDone)
             var state: Checkpoint = cp
             for (i in state.filesDone until manifest.files.size) state = receiveFile(s, t, state, i, from, to.destination, key)
-            s.send(FrameType.TRANSFER_COMPLETE, Complete())
-            s.finish()
-            while (s.readFrame() != null) {}
-            relay.store.remove(key)
-            t.mutable.update { it.copy(phase = TransferStatus.Phase.Completed, bytesDone = it.bytesTotal, bytesPerSecond = 0, error = null) }
+            t.mutable.update { if (it.phase.isFinal) it else it.copy(phase = TransferStatus.Phase.Completed, bytesDone = it.bytesTotal, bytesPerSecond = 0, error = null) }
+            if (confirmed(s)) relay.store.remove(key)
             refusal.cancel()
         } catch (e: Throwable) {
             val error = (e as? RelayException)?.error
@@ -551,6 +560,14 @@ public class Transfers internal constructor(private val relay: Relay) {
             }
             throw e
         }
+    }
+
+    private suspend fun confirmed(s: RelayStream): Boolean = try {
+        s.send(FrameType.TRANSFER_COMPLETE, Complete())
+        s.finish()
+        endedCleanly(s)
+    } catch (_: RelayException) {
+        false
     }
 
     private suspend fun receiveFile(s: RelayStream, t: Transfer, from: Checkpoint, i: Int, device: DeviceId, dest: FileDestination, key: String): Checkpoint {
@@ -636,6 +653,7 @@ public class Transfers internal constructor(private val relay: Relay) {
         private const val CHUNK = 256 * 1024
         private const val HASH = 32
         private const val CHECKPOINT_BYTES = 16L * 1024 * 1024
+        private val CLOSING_TIME = 5.seconds
         private val FATAL = setOf(
             RelayError.TransferRejected, RelayError.TransferCancelled, RelayError.SourceChanged, RelayError.InsufficientStorage,
             RelayError.PermissionDenied, RelayError.NotPaired, RelayError.ServiceUnavailable, RelayError.MalformedData,

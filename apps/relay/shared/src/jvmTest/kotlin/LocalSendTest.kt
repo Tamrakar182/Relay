@@ -37,7 +37,7 @@ class LocalSendTest {
     private val dir = Files.createTempDirectory("localsend").toFile()
     private val port = ServerSocket(0).use { it.localPort }
 
-    private inner class Person(override val name: String, scope: CoroutineScope, port: Int = this.port) : LocalSendHost {
+    private inner class Person(override val name: String, scope: CoroutineScope, port: Int = this.port) : NearbyHost {
         val inbox = File(dir, name)
         val asked = MutableStateFlow<List<Pair<String, List<OfferedFile>>>>(emptyList())
         val messages = MutableStateFlow<List<Pair<String, String>>>(emptyList())
@@ -45,7 +45,7 @@ class LocalSendTest {
         override val relay = DeviceId("relay-of-$name")
         override val store = InMemoryStore()
         override val destination = FolderDestination(inbox)
-        override suspend fun accept(sender: String, from: String, files: List<OfferedFile>): Boolean { asked.update { it + (from to files) }; return decide() }
+        override suspend fun accept(sender: String, from: String, files: List<OfferedFile>, code: String?): Boolean { asked.update { it + (from to files) }; return decide() }
         override fun message(sender: String, from: String, text: String) = messages.update { it + (from to text) }
         val service = LocalSendLan(phone = false, port)
         val running = scope.launch { service.run(this@Person) }

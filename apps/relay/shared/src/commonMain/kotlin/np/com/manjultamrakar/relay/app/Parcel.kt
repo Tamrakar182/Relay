@@ -12,6 +12,8 @@ import np.com.manjultamrakar.relay.transfer.TransferStatus.Phase
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
+private val noCode = MutableStateFlow<String?>(null)
+
 interface Parcel {
     val id: String
     val device: String
@@ -19,6 +21,7 @@ interface Parcel {
     val files: List<OfferedFile>
     val status: StateFlow<TransferStatus>
     val savedTo: StateFlow<List<String>>
+    val code: StateFlow<String?> get() = noCode
     val canPause: Boolean get() = false
     fun pause() {}
     fun resume() {}
