@@ -132,12 +132,11 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 - Quick Share, 2026-12-31: between two instances on one Mac over real multicast, files in folders, text, declining,
   cancelling from either side and malformed input. With a OnePlus on Android 16, by hand on one Wi-Fi
-  network: a file in each direction.
+  network: a file in each direction. From the Android app on that OnePlus with another phone's
+  Quick Share, by hand: both directions. `QuickShareOnAndroidTest` on emulators with Android 10 and 17.
 
 ## Not verified
 
-- Quick Share from the Android app to another phone's Quick Share, in either direction: its code was only run against
-  itself, on emulators with Android 10 and 17 (`QuickShareOnAndroidTest`).
 - Quick Share with a real phone: text, several files, cancelling, and the code that the phone scans.
   `QuickSharePhoneTest` hasn't been run.
 - Sending without pairing between two Relay devices over the real engine or on real devices.

@@ -7,7 +7,7 @@ run() {
   local d=$1 log=$tmp/$1
   for _ in $(seq 60); do [[ $("$adb" -s "$d" shell getprop sys.boot_completed) == 1* ]] && break; sleep 1; done
   echo "== $d, API $("$adb" -s "$d" shell getprop ro.build.version.sdk)" >"$log.out"
-  "$adb" -s "$d" install -r -t "$apk" >"$log.install" 2>&1 || { cat "$log.install" >>"$log.out"; return 1; }
+  "$adb" -s "$d" install -r -g -t "$apk" >"$log.install" 2>&1 || { cat "$log.install" >>"$log.out"; return 1; }
   "$adb" -s "$d" logcat -c
   "$adb" -s "$d" shell am instrument -w "$pkg/androidx.test.runner.AndroidJUnitRunner" >>"$log.out" 2>&1
   "$adb" -s "$d" logcat -d | grep -E 'System.out|FATAL|Fatal signal|panic:' | tail -20 >>"$log.out"

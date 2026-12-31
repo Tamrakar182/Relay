@@ -38,7 +38,7 @@ verified and what hasn't.
 - Send files, folders and text to devices on the same network, without pairing. The receiver is asked first.
 - Works with [LocalSend](https://localsend.org): each sees the other and can send to it.
 - Speaks Android's own Quick Share over Wi-Fi, so the other phone needs no extra app. If it doesn't show up,
-  scan the code that Relay shows with it. Tried between a Mac and a phone, not yet between two phones.
+  scan the code that Relay shows with it.
 - Add your own devices as favorites, by scanning a code or comparing six digits. They reach each other
   from other networks too, and can send without asking.
 - Between Relay devices, transfers pause, resume, and survive a lost connection or a restart.
