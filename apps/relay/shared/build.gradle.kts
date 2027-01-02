@@ -8,6 +8,15 @@ kotlin {
         androidResources { enable = true }
         withDeviceTestBuilder { sourceSetTreeName = "test" }.configure { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     }
+    if (providers.gradleProperty("ios").isPresent) for (target in listOf(iosArm64(), iosSimulatorArm64())) {
+        target.binaries.framework {
+            baseName = "RelayApp"
+            isStatic = true
+        }
+        target.compilations.getByName("main").cinterops.create("local") {
+            definitionFile.set(layout.projectDirectory.file("src/nativeInterop/cinterop/local.def"))
+        }
+    }
     sourceSets {
         commonMain.dependencies {
             api(project(":relay:clipboard"))
@@ -18,10 +27,10 @@ kotlin {
             api(libs.compose.ui)
             implementation(libs.compose.resources)
             implementation(libs.material.kolor)
+            implementation(project(":transport:direct"))
         }
         named("jvmSharedMain") { dependencies {
             implementation(libs.zxing)
-            implementation(project(":transport:direct"))
         } }
         getByName("androidDeviceTest").dependencies {
             implementation(kotlin("test"))

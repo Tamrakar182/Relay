@@ -7,7 +7,9 @@ min_api=26
 
 build() {
   local target=$1 file=librelaynet.so dir=$out/$1
-  local flags=(-tags "relay_jni $("$root/scripts/tailscale-tags.sh")" -buildmode=c-shared -trimpath)
+  local mode=c-shared jni_tag=relay_jni
+  [[ $target != ios-* ]] || { mode=c-archive; jni_tag=relay_local; }
+  local flags=(-tags "$jni_tag $("$root/scripts/tailscale-tags.sh")" -buildmode=$mode -trimpath)
   local ld='-s -w -buildid='
   case $target in
     macos-arm64)
@@ -15,6 +17,12 @@ build() {
       export GOOS=darwin GOARCH=arm64 CGO_CFLAGS="-O2 -I$jh/include -I$jh/include/darwin"
       export MACOSX_DEPLOYMENT_TARGET=13.0
       file=librelaynet.dylib ;;
+    ios-arm64|ios-simulator-arm64)
+      local sdk=iphoneos triple=arm64-apple-ios15.0
+      [[ $target == ios-arm64 ]] || { sdk=iphonesimulator; triple+=-simulator; }
+      export GOOS=ios GOARCH=arm64 CGO_CFLAGS="-O2"
+      CC="$(xcrun --sdk $sdk -f clang) -target $triple -isysroot $(xcrun --sdk $sdk --show-sdk-path)"; export CC
+      file=librelaynet.a ;;
     linux-x86_64)
       local jh=${JAVA_HOME:?set JAVA_HOME}
       export GOOS=linux GOARCH=amd64 CGO_CFLAGS="-O2 -I$jh/include -I$jh/include/linux" ;;
@@ -41,7 +49,7 @@ build() {
   export CGO_ENABLED=1
   mkdir -p "$dir"
   (cd "$root/native/relaynet" && go build "${flags[@]}" -ldflags "$ld" -o "$dir/$file" ./bindings)
-  rm -f "$dir"/*.h
+  [[ $target == ios-* ]] || rm -f "$dir"/*.h
   echo "$target: $(du -h "$dir/$file" | cut -f1)"
 }
 

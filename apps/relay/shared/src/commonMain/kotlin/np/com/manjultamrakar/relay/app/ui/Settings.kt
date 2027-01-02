@@ -87,7 +87,7 @@ internal fun SettingsScreen(model: AppModel, shell: Shell, open: (Topic) -> Unit
                 if (name != model.relay.deviceName) RestartTile(shell)
             }
             Group {
-                for (t in listOfNotNull(Topic.Nearby, Topic.Clipboard, Topic.Background, Topic.Networks.takeIf { model.tailnet != null })) Entry(t.icon, t.title, summary(t, model, s, shell)) { open(t) }
+                for (t in listOfNotNull(Topic.Nearby, Topic.Clipboard, Topic.Background.takeIf { shell.background.isNotEmpty() }, Topic.Networks.takeIf { model.tailnet != null })) Entry(t.icon, t.title, summary(t, model, s, shell)) { open(t) }
             }
             Group {
                 Entry(Topic.Appearance.icon, Topic.Appearance.title, summary(Topic.Appearance, model, s, shell)) { open(Topic.Appearance) }
@@ -113,7 +113,7 @@ internal fun TopicScreen(model: AppModel, topic: Topic, shell: Shell, close: () 
         Column(Modifier.verticalScroll(scroll).padding(space)) {
             when (topic) {
                 Topic.Nearby -> Group {
-                    Toggle("Visible to everyone nearby", "Any device on this network sees this device's name and can ask to send something. When off, only favorites can.", s.visible) { on -> model.change { it.copy(visible = on) } }
+                    Toggle("Visible to everyone nearby", "Any device on this network sees this device's name and can ask to send something. When off, only favorites can." + (if (shell.background.isEmpty()) " Works while Relay is open." else ""), s.visible) { on -> model.change { it.copy(visible = on) } }
                     if (model.hasLocalSend && s.visible) Toggle("LocalSend devices", "Send to and receive from the LocalSend app too.", s.localSend) { on -> model.change { it.copy(localSend = on) } }
                     if (model.hasQuickShare && s.visible) Toggle("Quick Share devices", "Send to and receive from Android's own sharing too, on the same Wi-Fi.", s.quickShare) { on -> model.change { it.copy(quickShare = on) } }
                 }

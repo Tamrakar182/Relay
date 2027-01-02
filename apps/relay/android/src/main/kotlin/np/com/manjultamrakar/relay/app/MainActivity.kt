@@ -21,14 +21,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -52,6 +46,7 @@ import np.com.manjultamrakar.relay.RelayConfig
 import np.com.manjultamrakar.relay.app.localsend.LocalSendLan
 import np.com.manjultamrakar.relay.app.quickshare.QuickShareLan
 import np.com.manjultamrakar.relay.app.ui.App
+import np.com.manjultamrakar.relay.app.ui.PairLink
 import np.com.manjultamrakar.relay.app.ui.RelayTheme
 import np.com.manjultamrakar.relay.app.ui.Shell
 import np.com.manjultamrakar.relay.clipboard.AndroidClipboard
@@ -259,21 +254,12 @@ private fun Background(model: AppModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Share(model: AppModel, i: Intent, close: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val ready by model.ready.collectAsState()
     if (!ready) return
-    if (i.action == Intent.ACTION_VIEW) {
-        AlertDialog(
-            close, { Button({ close(); model.accept(i.dataString.orEmpty()) }, ButtonDefaults.shapes()) { Text("Pair") } },
-            dismissButton = { TextButton(close, ButtonDefaults.shapes()) { Text("Cancel") } },
-            title = { Text("Add this device to your favorites?") },
-            text = { Text("Only continue if you just scanned an invitation from your own device.") },
-        )
-        return
-    }
+    if (i.action == Intent.ACTION_VIEW) return PairLink(model, i.dataString.orEmpty(), close)
     val files = IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
         ?: listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
     val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()

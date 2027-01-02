@@ -131,6 +131,8 @@ sealed interface TailnetStatus {
     data object Failed : TailnetStatus
 }
 
+private val alwaysAwake: StateFlow<Boolean> = MutableStateFlow(true)
+
 interface AppPlatform {
     val clipboard: SystemClipboard
 
@@ -142,6 +144,7 @@ interface AppPlatform {
     val tailnet: StateFlow<TailnetStatus>? get() = null
     val localSend: LocalSend? get() = null
     val quickShare: QuickShare? get() = null
+    val awake: StateFlow<Boolean> get() = alwaysAwake
     fun configure(builder: RelayConfig.Builder)
 
     fun open(location: String)
@@ -290,7 +293,7 @@ class AppModel(private val platform: AppPlatform) {
     }
 
     private suspend fun keepRunning(wanted: (Settings) -> Boolean, service: suspend () -> Unit) {
-        _settings.map { it.visible && wanted(it) }.distinctUntilChanged().collectLatest { on ->
+        combine(_settings, platform.awake) { s, awake -> awake && s.visible && wanted(s) }.distinctUntilChanged().collectLatest { on ->
             while (on) {
                 try {
                     service()

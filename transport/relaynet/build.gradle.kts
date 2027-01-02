@@ -24,6 +24,15 @@ kotlin {
         }
     }
 
+    if (providers.gradleProperty("ios").isPresent) for ((target, library) in listOf(iosArm64() to "ios-arm64", iosSimulatorArm64() to "ios-simulator-arm64")) {
+        val folder = nativeDir.dir(library).asFile
+        target.compilations.getByName("main").cinterops.create("relaynet") {
+            definitionFile.set(layout.projectDirectory.file("src/nativeInterop/cinterop/relaynet.def"))
+            includeDirs(folder)
+            extraOpts("-libraryPath", folder.path)
+        }
+    }
+
     sourceSets {
         commonMain {
             resources.srcDir(stageLicenses)

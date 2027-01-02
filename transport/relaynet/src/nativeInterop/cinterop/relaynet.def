@@ -1,0 +1,5 @@
+package = np.com.manjultamrakar.relay.nativenet.engine
+headers = librelaynet.h
+headerFilter = librelaynet.h
+staticLibraries = librelaynet.a
+linkerOpts = -framework CoreFoundation -framework Security -lresolv

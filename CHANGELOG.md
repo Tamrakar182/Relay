@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+The app:
+
+- An app for iPhone and iPad with iOS 15 or later, installed with AltStore, SideStore or Sideloadly. It pairs with Relay on Android and the Mac, and works with LocalSend and Quick Share. It receives only while it is open.
+
 ## 0.5.1
 
 The app:

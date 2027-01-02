@@ -15,7 +15,8 @@ import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.InMemoryStore
 import np.com.manjultamrakar.relay.RelayError
 import np.com.manjultamrakar.relay.RelayException
-import np.com.manjultamrakar.relay.app.localsend.localNetworks
+import np.com.manjultamrakar.relay.app.net.inet
+import np.com.manjultamrakar.relay.app.net.localNetworks
 import np.com.manjultamrakar.relay.app.quickshare.Dns
 import np.com.manjultamrakar.relay.app.quickshare.Endpoint
 import np.com.manjultamrakar.relay.app.quickshare.QuickShareLan
@@ -91,13 +92,13 @@ class QuickShareTest {
 
     private suspend fun addressOf(person: Person): QuickShareDevice {
         val network = localNetworks().first()
-        val dns = JmDNS.create(network.address)
+        val dns = JmDNS.create(network.address.inet)
         try {
             while (true) {
                 val info = dns.list(ServiceName.TYPE, 1000).firstOrNull { i ->
-                    i.getPropertyString("relay") == person.relay.value && i.inet4Addresses.any { it == network.address }
+                    i.getPropertyString("relay") == person.relay.value && i.inet4Addresses.any { it == network.address.inet }
                 }
-                if (info != null) return QuickShareDevice(ServiceName.idIn(info.name)!!, person.name, false, network.address.hostAddress, info.port)
+                if (info != null) return QuickShareDevice(ServiceName.idIn(info.name)!!, person.name, false, network.address.toString(), info.port)
             }
         } finally {
             dns.close()
@@ -203,12 +204,12 @@ class QuickShareTest {
     @Test
     fun aPhoneThatAnnouncesItselfIsListed() = test {
         val a = Person("Ann", this)
-        val dns = JmDNS.create(localNetworks().first().address)
+        val dns = JmDNS.create(localNetworks().first().address.inet)
         try {
             val about = mapOf("n" to base64(Endpoint("Test Phone", Endpoint.PHONE).encode()))
             dns.registerService(ServiceInfo.create(ServiceName.TYPE, ServiceName.of("tEsT"), 4321, 0, 0, about))
             val phone = a.service.devices.first { l -> l.any { it.id == "tEsT" } }.first { it.id == "tEsT" }
-            assertEquals(QuickShareDevice("tEsT", "Test Phone", true, localNetworks().first().address.hostAddress, 4321), phone)
+            assertEquals(QuickShareDevice("tEsT", "Test Phone", true, localNetworks().first().address.toString(), 4321), phone)
         } finally {
             dns.close()
         }

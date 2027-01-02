@@ -14,6 +14,11 @@ kotlin {
     jvmToolchain(catalogNumber("java"))
     compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     jvm()
+    val ios = providers.gradleProperty("ios").isPresent
+    if (ios) {
+        iosArm64()
+        iosSimulatorArm64()
+    }
     android {
         namespace = "np.com.manjultamrakar.relay." + project.path.removePrefix(":").replace(':', '.').replace('-', '_')
         compileSdk = catalogNumber("compileSdk")
@@ -29,6 +34,7 @@ kotlin {
         }
     }
     sourceSets {
+        if (ios) iosTest.dependencies { implementation(kotlin("test")) }
         named("jvmSharedTest").get().dependencies {
             implementation(kotlin("test-junit"))
             implementation(libs.findLibrary("coroutines-test").get())

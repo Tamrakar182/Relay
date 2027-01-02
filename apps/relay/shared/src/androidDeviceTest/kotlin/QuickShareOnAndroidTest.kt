@@ -14,7 +14,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import np.com.manjultamrakar.relay.DeviceId
 import np.com.manjultamrakar.relay.InMemoryStore
-import np.com.manjultamrakar.relay.app.localsend.localNetworks
+import np.com.manjultamrakar.relay.app.net.localNetworks
+import np.com.manjultamrakar.relay.app.net.network
 import np.com.manjultamrakar.relay.app.quickshare.Dns
 import np.com.manjultamrakar.relay.app.quickshare.QuickShareLan
 import np.com.manjultamrakar.relay.app.quickshare.ScanCode

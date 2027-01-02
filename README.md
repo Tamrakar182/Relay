@@ -15,10 +15,10 @@ No account, and no server that ever carries your data.
 
 </div>
 
-**Get it for:** [Android](#android) · [macOS](#macos) · [Command line and MCP](#command-line-tool-and-mcp-server) · [Kotlin SDK](#the-sdk)
+**Get it for:** [Android](#android) · [iPhone](#iphone-and-ipad) · [macOS](#macos) · [Command line and MCP](#command-line-tool-and-mcp-server) · [Kotlin SDK](#the-sdk)
 
-Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Mac
-and Android that uses it.
+Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Android,
+iPhone and the Mac that uses it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-send-dark.png">
@@ -36,6 +36,7 @@ and Android that uses it.
 Android 10 and 17 and on one Android 16 phone over Wi-Fi. It hasn't been tried on a real mobile
 network, and has had no outside security review. [PROGRESS.md](PROGRESS.md) lists what has been
 verified and what hasn't.
+> The iPhone app is new and has only run in the iOS simulator.
 
 ## The app
 
@@ -49,7 +50,7 @@ verified and what hasn't.
   from other networks too, and can send without asking.
 - Between Relay devices, transfers pause, resume, and survive a lost connection or a restart.
 - Share the clipboard with favorites. What password managers mark as secret is left out.
-- Runs in the background, from the menu bar or a notification.
+- Runs in the background, from the menu bar or a notification. On iPhone it works while it is open.
 - Find your devices on other networks over your Tailscale or Headscale network, if you turn it on.
 
 There are also a command-line tool, `relay`, and an [MCP server](docs/MCP.md) that lets an AI
@@ -66,6 +67,21 @@ For 64-bit phones with Android 8 or later. It was tried on Android 10, 16 and 17
 
 - **APK:** download `relay-<version>.apk` from the [latest release](https://github.com/Tamrakar182/Relay/releases/latest) and open it on the phone.
 - **Obtainium:** installs Relay from GitHub and tells you about updates. Install [Obtainium](https://github.com/ImranR98/Obtainium) first, then tap the button on your phone.
+
+### iPhone and iPad
+
+[![Download the IPA](https://img.shields.io/badge/Download-IPA-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Tamrakar182/Relay/releases/latest)
+[![How to install it](https://img.shields.io/badge/How%20to-Install-D9480F?style=for-the-badge)](docs/INSTALL_IOS.md)
+
+For iOS and iPadOS 15 or later. Relay isn't in the App Store, so you sign and install it with your own Apple Account.
+
+- **AltStore or SideStore:** add this source, which also brings updates:
+  ```
+  https://github.com/Tamrakar182/Relay/releases/latest/download/altstore.json
+  ```
+- **Sideloadly:** download `relay-<version>.ipa` from the [latest release](https://github.com/Tamrakar182/Relay/releases/latest) and install it from a computer.
+
+With a free Apple Account, the app has to be renewed every 7 days. [The guide](docs/INSTALL_IOS.md) explains how, and what works differently on iPhone.
 
 ### macOS
 
@@ -97,7 +113,7 @@ brew install tamrakar182/tap/relay-mcp
 
 ### Other devices
 
-There is no app for iPhone, Windows or Linux. They can exchange files with Relay through [LocalSend](https://localsend.org) on the same network. So far that was only tried with LocalSend's command-line tool.
+There is no app for Windows or Linux. They can exchange files with Relay through [LocalSend](https://localsend.org) on the same network. So far that was only tried with LocalSend's command-line tool.
 
 A copy you [build yourself](#build) has another signature: uninstall it before installing a released Android app, and the other way around.
 
@@ -169,7 +185,7 @@ data. Leave it out to stay on networks you can already reach.
 ## Build
 
 Needs JDK 21, Go 1.27.5 or newer, and for Android the SDK with NDK 28.2. The Mac library needs an
-Apple silicon Mac.
+Apple silicon Mac, and the iPhone app also Xcode.
 
 ```sh
 scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
@@ -178,6 +194,9 @@ scripts/build-native.sh macos-arm64 android-arm64 android-x86_64
 ./gradlew :apps:relay:android:installDebug    # Android app
 ./gradlew :apps:cli:installDist               # then apps/cli/build/install/relay/bin/relay help
 ```
+
+For the iPhone app in the simulator, open `apps/relay/ios/Relay.xcodeproj` in Xcode after running
+`scripts/build-native.sh ios-simulator-arm64`. `scripts/build-native.sh ios-arm64 && scripts/build-ios.sh` makes the `.ipa`.
 
 ## Documentation
 

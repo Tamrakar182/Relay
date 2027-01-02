@@ -31,7 +31,7 @@ public fun RelayConfig.Builder.direct(context: Context, block: DirectBuilder.() 
 
 private const val MAX_RESOLVES = 10
 
-private class AndroidNetwork(private val context: Context) : PlatformNetwork {
+private class AndroidNetwork(private val context: Context) : JvmNetwork() {
     override val addressCheck = 30.seconds
 
     @OptIn(FlowPreview::class)

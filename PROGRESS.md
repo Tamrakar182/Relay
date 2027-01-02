@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-31. "Verified" means a test or a run on the named system showed it. Everything else
+Updated 2027-01-02. "Verified" means a test or a run on the named system showed it. Everything else
 is under "Not verified" or "Not built".
 
 ## Phase 0 gate: passed
@@ -148,8 +148,15 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 - The camera no longer starts when pairing from a link ends: under load, on a simulated network on the Mac, it did in
   14 of 52 runs before the fix and in none of 52 after.
 
+- The iPhone app, 2027-01-02, in the iOS 27 simulator: paired with the Mac app from a link, received a 60 MB file intact,
+  sent a photo from Apple's picker, and reconnected and received after 20 seconds in the background. A Mac read the code it
+  shows. `EndToEndOnIosTest` and `OtherAppsOnIosTest` cover the engine, LocalSend and Quick Share there, against themselves.
+
 ## Not verified
 
+- The iPhone app on a real iPhone or iPad, and on any iOS before 27: scanning with the camera, finding devices over real Wi-Fi,
+  mobile data, Tailscale, and installing it with AltStore, SideStore or Sideloadly.
+- The iPhone app with LocalSend's own apps or an Android phone's Quick Share.
 - Choosing the save folder on a real phone, on a memory card, on Android 8 and 9, and with the Mac's own picker.
 - The app's second redesign on a real phone, and its release build on Android beyond building it.
 
@@ -210,6 +217,7 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 
 ## Not built
 
+- On iPhone: receiving in the background, and sending from other apps' share sheet.
 - For LocalSend devices: plain HTTP, IPv6, sharing through a link, asking senders for a PIN, and favorites.
 - For Quick Share: Bluetooth, Wi-Fi Direct, receiving installed apps or Wi-Fi passwords.
 - Connecting over USB, which was dropped from the plan.

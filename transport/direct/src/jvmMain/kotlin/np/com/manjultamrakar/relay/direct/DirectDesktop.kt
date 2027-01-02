@@ -15,7 +15,7 @@ public fun RelayConfig.Builder.direct(block: DirectBuilder.() -> Unit) {
     transport = DirectTransport(DirectBuilder().apply(block), DesktopNetwork)
 }
 
-private object DesktopNetwork : PlatformNetwork {
+private object DesktopNetwork : JvmNetwork() {
     override val addressCheck = 5.seconds
 
     override fun acquire(): AutoCloseable? = null

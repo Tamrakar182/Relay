@@ -43,12 +43,17 @@ type Policy struct {
 
 var physicalPrefixes = map[string][]string{
 	"darwin": {"en"},
+	"ios":    {"en", "pdp_ip"},
 	"linux":  {"en", "eth", "wl"},
 }
 
 var tunnelPrefixes = []string{"tun", "tap", "wg", "ppp", "ipsec", "tailscale", "utun", "dummy"}
 
 var tailscaleULA = netip.MustParsePrefix("fd7a:115c:a1e0::/48")
+
+func isMobileName(goos, name string) bool {
+	return goos == "ios" && strings.HasPrefix(name, "pdp_ip")
+}
 
 func isPhysicalName(goos, name string) bool {
 	if goos == "android" {
@@ -119,7 +124,7 @@ func systemInterfaces() ([]Interface, error) {
 	}
 	var out []Interface
 	for _, i := range ifs {
-		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagPointToPoint != 0 {
+		if i.Flags&net.FlagUp == 0 || i.Flags&net.FlagPointToPoint != 0 && !isMobileName(runtime.GOOS, i.Name) {
 			continue
 		}
 		as, err := i.Addrs()

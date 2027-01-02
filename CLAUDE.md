@@ -16,7 +16,7 @@ Kotlin Multiplatform SDK for direct device-to-device communication, with a Go en
 - `transport/relaynet`: Kotlin wrapper over the engine. `transport/direct`: connects it to the SDK.
 - `relay/core`, `messaging`, `rpc`, `streaming`, `services`, `transfer`, `clipboard`: the SDK. `relay/testing`: simulated network.
 - `samples/desktop`: a separate project that uses the packaged library.
-- `apps/mcp`: MCP server, see docs/MCP.md. `apps/cli`: command-line tool. `apps/relay`: example app (`shared`, `desktop`, `android`). Public API only.
+- `apps/mcp`: MCP server, see docs/MCP.md. `apps/cli`: command-line tool. `apps/relay`: example app (`shared`, `desktop`, `android`, `ios`). Public API only.
 
 ## Commands
 
@@ -25,6 +25,10 @@ Set `JAVA_HOME` to JDK 21. Rebuild native libraries after changing Go code; Grad
     scripts/build-native.sh macos-arm64
     ./gradlew :relay:core:jvmTest :relay:messaging:jvmTest :relay:rpc:jvmTest :relay:streaming:jvmTest :relay:services:jvmTest :relay:transfer:jvmTest :relay:clipboard:jvmTest :apps:relay:shared:jvmTest :apps:mcp:test :transport:direct:jvmTest
     (cd native/relaynet && go vet ./... && go test -race ./...)
+
+iOS targets exist only with `-Pios`. Build their engine with `scripts/build-native.sh ios-arm64 ios-simulator-arm64`.
+
+    ./gradlew -Pios :transport:direct:iosSimulatorArm64Test :apps:relay:shared:iosSimulatorArm64Test
 
 After changing the public API on purpose, run `./gradlew updateKotlinAbi`.
 

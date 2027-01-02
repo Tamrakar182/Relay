@@ -7,6 +7,10 @@ kotlin {
         }
     }
     sourceSets {
+        if (providers.gradleProperty("ios").isPresent) iosTest.dependencies {
+            implementation(project(":relay:messaging"))
+            implementation(project(":relay:transfer"))
+        }
         commonMain.dependencies {
             api(project(":relay:core"))
             implementation(project(":transport:relaynet"))

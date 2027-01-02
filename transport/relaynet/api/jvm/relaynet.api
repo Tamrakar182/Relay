@@ -1,3 +1,18 @@
+public final class np/com/manjultamrakar/relay/nativenet/NativeBuffer {
+	public fun <init> (I)V
+	public fun <init> (Ljava/nio/ByteBuffer;)V
+	public final fun add ([BII)V
+	public final fun getLeft ()I
+	public final fun startFilling ()V
+	public final fun startReading ()V
+	public final fun take ([BII)V
+}
+
+public final class np/com/manjultamrakar/relay/nativenet/NativeBuffer_jvmKt {
+	public static final fun read (Lnp/com/manjultamrakar/relay/nativenet/NativeStream;Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun write (Lnp/com/manjultamrakar/relay/nativenet/NativeStream;Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class np/com/manjultamrakar/relay/nativenet/NativeError : java/lang/Enum {
 	public static final field AuthenticationFailed Lnp/com/manjultamrakar/relay/nativenet/NativeError;
 	public static final field Cancelled Lnp/com/manjultamrakar/relay/nativenet/NativeError;
@@ -51,7 +66,7 @@ public final class np/com/manjultamrakar/relay/nativenet/NativeSession : np/com/
 	public final fun info ()Ljava/lang/String;
 	public final fun openStream-8Mi8wO0 (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun openStream-8Mi8wO0$default (Lnp/com/manjultamrakar/relay/nativenet/NativeSession;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public final fun receiveDatagram (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun receiveDatagram (Lnp/com/manjultamrakar/relay/nativenet/NativeBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendDatagram ([B)Z
 	public final fun states ()Lkotlinx/coroutines/flow/Flow;
 }
@@ -75,9 +90,9 @@ public final class np/com/manjultamrakar/relay/nativenet/NativeSessionState : ja
 
 public final class np/com/manjultamrakar/relay/nativenet/NativeStream : np/com/manjultamrakar/relay/nativenet/NativeHandle {
 	public final fun finish ()V
-	public final fun read (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun read (Lnp/com/manjultamrakar/relay/nativenet/NativeBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setPriority (I)V
-	public final fun write (Ljava/nio/ByteBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun write (Lnp/com/manjultamrakar/relay/nativenet/NativeBuffer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class np/com/manjultamrakar/relay/nativenet/RelayNet {

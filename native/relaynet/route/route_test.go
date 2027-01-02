@@ -20,6 +20,7 @@ func TestInterfaceNames(t *testing.T) {
 	}{
 		{"darwin", "en0", true}, {"darwin", "utun4", false}, {"darwin", "bridge100", false},
 		{"darwin", "awdl0", false}, {"darwin", "ppp0", false}, {"darwin", "feth1", false},
+		{"ios", "en0", true}, {"ios", "pdp_ip0", true}, {"ios", "utun4", false}, {"ios", "awdl0", false},
 		{"linux", "wlp3s0", true}, {"linux", "enp4s0", true}, {"linux", "eth0", true},
 		{"linux", "tailscale0", false}, {"linux", "wg0", false}, {"linux", "tun0", false},
 		{"linux", "docker0", false}, {"linux", "veth12", false},

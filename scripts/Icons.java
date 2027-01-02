@@ -33,15 +33,32 @@ public class Icons {
         g.scale(size / 1024.0, size / 1024.0);
         g.setPaint(new GradientPaint(0, 100, TOP, 0, 924, BOTTOM));
         g.fill(new RoundRectangle2D.Double(100, 100, 824, 824, 370, 370));
-        g.translate(512, 512);
-        g.scale(824 / 48.0 * .84, 824 / 48.0 * .84);
+        g.translate(100, 100);
+        pigeon(g, 824);
+        g.dispose();
+        return image;
+    }
+
+    static BufferedImage square(int size) {
+        var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setPaint(new GradientPaint(0, 0, TOP, 0, size, BOTTOM));
+        g.fillRect(0, 0, size, size);
+        pigeon(g, size);
+        g.dispose();
+        return image;
+    }
+
+    static void pigeon(Graphics2D g, double size) {
+        g.translate(size / 2, size / 2);
+        g.scale(size / 48.0 * .84, size / 48.0 * .84);
         g.translate(-24, -24);
         for (var f : PIGEON) {
             g.setColor(new Color(PAPER.getRed(), PAPER.getGreen(), PAPER.getBlue(), (int) Math.round(f.alpha * 255)));
             g.fill(shape(f));
         }
-        g.dispose();
-        return image;
     }
 
     static String number(double d) {
@@ -75,6 +92,7 @@ public class Icons {
         }
         ImageIO.write(tile(512), "png", Path.of("apps/relay/desktop/src/main/composeResources/drawable/icon.png").toFile());
         ImageIO.write(tile(256), "png", Path.of("docs/images/icon.png").toFile());
+        ImageIO.write(square(1024), "png", Path.of("apps/relay/ios/Relay/Assets.xcassets/AppIcon.appiconset/icon.png").toFile());
 
         var res = Path.of("apps/relay/android/src/main/res/drawable");
         Files.writeString(res.resolve("ic_launcher_foreground.xml"), vector(108, 72 / 48.0 * .74, "#FFF8F4", false));

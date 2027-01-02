@@ -61,7 +61,9 @@ and bug form send people there.
     - On your own Mac, in a few minutes: `git switch --detach v<version> && scripts/publish-mac.sh`
     - On GitHub, which can keep you waiting for a Mac:
       `gh workflow run mac-app.yml --ref v<version>`
-5. Publish the SDK to Maven Central from a Mac, as described below.
+5. Add the iPhone app from a Mac with Xcode: `git switch --detach v<version> && scripts/publish-ios.sh`. It uploads an
+   unsigned `.ipa` and the source that AltStore and SideStore read.
+6. Publish the SDK to Maven Central from a Mac, as described below.
 
 Homebrew's files hold the checksums of those in the release. If you ever replace one by hand, run
 `scripts/update-tap.sh` afterwards.
@@ -83,6 +85,8 @@ Homebrew's files hold the checksums of those in the release. If you ever replace
 | `relay-<version>-mac-arm64.dmg`    | `mac-app.yml` | The Mac app, with its own Java. Not notarized: that needs a paid Apple developer account |
 | `relay-cli-…zip`, `relay-mcp-…zip` | `mac-app.yml` | The command-line tool and MCP server. They need Java 21                                  |
 | `relay-sdk-<version>.zip`          | `mac-app.yml` | The SDK as a Maven repository in a folder                                                |
+| `relay-<version>.ipa`              | `publish-ios.sh` | The iPhone app, unsigned: the tool that installs it signs it                          |
+| `altstore.json`                    | `publish-ios.sh` | Tells AltStore and SideStore about the version                                        |
 
 To only build the Mac files, run
 `scripts/build-native.sh macos-arm64 android-arm64 android-x86_64`, then `scripts/build-mac.sh`. Use
@@ -91,6 +95,13 @@ a JDK such as Temurin: Homebrew's can't make a Mac app that runs elsewhere.
 macOS refuses versions below 1.0, so until then the Mac app calls itself 1.0.0.
 
 `java scripts/Icons.java` draws the icon again, in every size and format.
+
+## iPhone
+
+The iOS targets are only there with `-Pios`, which the Xcode project passes, so other builds don't need Xcode. The SDK isn't
+published for iOS. `scripts/build-ios.sh` makes the files in `build/ios/release` without uploading them.
+
+The latest release must always have `altstore.json`, or the source stops working. Add the iPhone app to every release.
 
 ## Maven Central
 
@@ -107,7 +118,3 @@ and press **Publish**. A published version can't be changed or removed.
 
 This needs `mavenCentralUsername`, `mavenCentralPassword`, `signingInMemoryKey` and
 `signingInMemoryKeyPassword` in `~/.gradle/gradle.properties`.
-
-## Not set up
-
-- **iPhone.** Neither the SDK nor the app has an iOS version.

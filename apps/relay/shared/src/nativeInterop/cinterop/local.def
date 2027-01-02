@@ -1,0 +1,20 @@
+package = np.com.manjultamrakar.relay.app.net.engine
+---
+#include <stdint.h>
+
+extern void rn_free(int64_t handle);
+extern int64_t rn_local_listen(void* host, int64_t hostSize, int64_t port);
+extern int64_t rn_local_port(int64_t listener);
+extern int64_t rn_local_accept(int64_t listener);
+extern int64_t rn_local_conn_new(void);
+extern int64_t rn_local_connect(int64_t connection, void* host, int64_t hostSize, int64_t port, int64_t timeoutMs);
+extern void rn_local_timeout(int64_t connection, int64_t timeoutMs);
+extern int64_t rn_local_secure(int64_t connection, void* key, int64_t keySize, void* certificate, int64_t certificateSize, void* expected, int64_t expectedSize, int64_t server, void* out, int64_t size);
+extern int64_t rn_local_address(int64_t connection, int64_t remote, void* out, int64_t size);
+extern int64_t rn_local_read(int64_t connection, void* into, int64_t size);
+extern int64_t rn_local_write(int64_t connection, void* from, int64_t size);
+extern int64_t rn_local_identity(void* key, int64_t keySize, void* certificate, int64_t certificateSize, void* sizes);
+extern int64_t rn_local_p256(void* privateKey, void* publicKey);
+extern int64_t rn_local_agree(void* privateKey, void* publicKey, void* out);
+extern int64_t rn_local_sign(void* privateKey, void* message, int64_t size, void* out);
+extern int64_t rn_local_open_gcm(void* key, int64_t keySize, void* nonce, int64_t nonceSize, void* sealed, int64_t sealedSize, void* about, int64_t aboutSize, void* out, int64_t size);
