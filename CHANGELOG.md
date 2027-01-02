@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
 The app:
 
 - An app for iPhone and iPad with iOS 15 or later, installed with AltStore, SideStore or Sideloadly. It pairs with Relay on Android and the Mac, and works with LocalSend and Quick Share. It receives only while it is open.
+
+The SDK:
+
+- In `relay-relaynet`, `NativeStream.read` and `write` and `receiveDatagram` take a `NativeBuffer`. Extensions named `read` and `write` still take a `ByteBuffer`. Recompile code that uses them. The other modules are unchanged.
 
 ## 0.5.1
 

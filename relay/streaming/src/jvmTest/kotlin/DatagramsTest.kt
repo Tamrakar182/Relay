@@ -121,12 +121,14 @@ class DatagramsTest {
                 stopped.complete(Unit)
             }
         }
-        a.onDatagrams("brief") { send(bytes("only")) }
+        a.onDatagrams("brief") { send(bytes("only")); incoming.first() }
         a.onDatagrams("boom") { error("detail") }
         b.datagrams(a.deviceId!!, "idle") { incoming.first() }
         stopped.await()
         b.datagrams(a.deviceId!!, "brief") {
-            assertEquals(listOf("only"), incoming.toList().map { it.decodeToString() })
+            assertEquals("only", incoming.first().decodeToString())
+            send(bytes("seen"))
+            assertEquals(emptyList(), incoming.toList())
             assertEquals(DatagramResult.Closed, send(bytes("late")))
         }
         error(RelayError.HandlerFailed) { b.datagrams(a.deviceId!!, "boom") { incoming.collect {} } }

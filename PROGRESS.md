@@ -89,7 +89,7 @@ out of time, and a device was sometimes refused when it dialed within millisecon
 made. The second has not been fixed. Here, `StreamsTest` and `EndToEndTest` passed 6 of 6 runs on an Android 10
 emulator, and 3 of 6 whole runs passed while an emulator and a phone were tested at once. `release.yml` published 0.1.0 to 0.5.0. The Mac
 files and Homebrew were updated by hand from a Mac up to 0.4.0; 0.5.0 has no Mac files. The first try at 0.5.0 published nothing: its workflow
-stopped at `endingOnEitherSideReachesTheOther`, described below. On Maven Central there is only the
+stopped at `endingOnEitherSideReachesTheOther`, which expected a datagram sent just before the end to always arrive. Fixed in 0.5.2. On Maven Central there is only the
 SDK 0.2.0.
 
 Since 0.3.0, on the Mac and on emulators with Android 10 and 17:
@@ -176,10 +176,7 @@ The native libraries got 1 to 3% smaller, because unused Tailscale features are 
 - Embedded Tailscale with Headscale, and its battery use.
 - The example app's own device name on real devices and in a real tailnet. In a test on a simulated
   network, a new name reached a paired device after a restart.
-- `endingOnEitherSideReachesTheOther` fails now and then on the Mac (1 in 15 runs before the device
-  name change). It expects a datagram sent just before the end to arrive, and it sometimes doesn't.
-  It also stopped the first try at releasing 0.5.0 on GitHub, and hasn't been fixed.
-- Two other tests failed once each on GitHub and passed in other runs: `connectionsAreCountedAndSummedUpWhenTheyEnd`
+- Two tests failed once each on GitHub and passed in other runs: `connectionsAreCountedAndSummedUpWhenTheyEnd`
   and `aHigherPriorityGoesFirst`. The causes weren't looked into.
 - `WindowTest` failed once while a release build ran beside it, and passed 4 of 4 runs alone.
 - Priorities and datagrams on a real network. Their numbers come from one computer.
