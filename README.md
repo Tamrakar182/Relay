@@ -9,9 +9,13 @@
 No account, and no server that ever carries your data.
 
 [![CI](https://github.com/Tamrakar182/Relay/actions/workflows/ci.yml/badge.svg)](https://github.com/Tamrakar182/Relay/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Tamrakar182/Relay?color=D9480F)](https://github.com/Tamrakar182/Relay/releases)
+[![Maven Central](https://img.shields.io/maven-central/v/np.com.manjultamrakar.relay/relay-direct?label=Maven%20Central&color=D9480F)](https://central.sonatype.com/artifact/np.com.manjultamrakar.relay/relay-direct)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-D9480F)](LICENSE)
 
 </div>
+
+**Get it for:** [Android](#android) · [macOS](#macos) · [Command line and MCP](#command-line-tool-and-mcp-server) · [Kotlin SDK](#the-sdk)
 
 Relay is a Kotlin Multiplatform SDK for building that into your own app, and an example app for Mac
 and Android that uses it.
@@ -53,22 +57,49 @@ assistant send things to your devices, asking you each time.
 
 ## Install
 
-- **Android:** download `relay-<version>.apk`
-  from [Releases](https://github.com/Tamrakar182/Relay/releases) and open it on the phone. It needs
-  Android 8 or later, and was tried on 10, 16 and 17.
-- **Mac with Apple silicon:** download `relay-<version>-mac-arm64.dmg`, open it and drag Relay to
-  Applications. Or, with [Homebrew](https://brew.sh):
-  `brew install --cask tamrakar182/tap/relay-app`. It isn't notarized by Apple, so macOS refuses to
-  open it at first: go to System Settings, Privacy & Security, and choose Open Anyway.
-- **Command-line tool and MCP server,** on a Mac with Apple silicon:
+### Android
 
-  ```sh
-  brew install tamrakar182/tap/relay-cli
-  brew install tamrakar182/tap/relay-mcp
-  ```
+[![Download the APK](https://img.shields.io/badge/Download-APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Tamrakar182/Relay/releases/latest)
+[![Get it on Obtainium](https://img.shields.io/badge/Obtainium-Get%20updates-D9480F?style=for-the-badge&logo=obtainium&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Tamrakar182/Relay/)
 
-A copy you build yourself has another signature: uninstall it before installing one from Releases,
-and the other way around. There is no iPhone app.
+For 64-bit phones with Android 8 or later. It was tried on Android 10, 16 and 17.
+
+- **APK:** download `relay-<version>.apk` from the [latest release](https://github.com/Tamrakar182/Relay/releases/latest) and open it on the phone.
+- **Obtainium:** installs Relay from GitHub and tells you about updates. Install [Obtainium](https://github.com/ImranR98/Obtainium) first, then tap the button on your phone.
+
+### macOS
+
+[![Install with Homebrew](https://img.shields.io/badge/Homebrew-relay--app-FBB040?style=for-the-badge&logo=homebrew&logoColor=white)](https://github.com/Tamrakar182/homebrew-tap)
+[![Download the .dmg](https://img.shields.io/badge/Download-.dmg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Tamrakar182/Relay/releases/latest)
+
+For Macs with Apple silicon and macOS 13 or later. With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask tamrakar182/tap/relay-app
+```
+
+Or download `relay-<version>-mac-arm64.dmg` from the [latest release](https://github.com/Tamrakar182/Relay/releases/latest), open it and drag Relay to Applications.
+
+Apple hasn't checked the app, so the first time, macOS blocks it: allow it under **System Settings > Privacy & Security > Open Anyway**.
+
+### Command-line tool and MCP server
+
+[![Install with Homebrew](https://img.shields.io/badge/Homebrew-relay--cli%20%C2%B7%20relay--mcp-FBB040?style=for-the-badge&logo=homebrew&logoColor=white)](https://github.com/Tamrakar182/homebrew-tap)
+
+Also for Macs with Apple silicon. Homebrew installs the Java they need:
+
+```sh
+brew install tamrakar182/tap/relay-cli
+brew install tamrakar182/tap/relay-mcp
+```
+
+`relay help` lists the commands, and [the MCP guide](docs/MCP.md) shows how to connect an assistant. Without Homebrew, take the `.zip` files from the [latest release](https://github.com/Tamrakar182/Relay/releases/latest) and install Java 21 yourself.
+
+### Other devices
+
+There is no app for iPhone, Windows or Linux. They can exchange files with Relay through [LocalSend](https://localsend.org) on the same network. So far that was only tried with LocalSend's command-line tool.
+
+A copy you [build yourself](#build) has another signature: uninstall it before installing a released Android app, and the other way around.
 
 ## The SDK
 
